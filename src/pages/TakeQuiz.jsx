@@ -1,0 +1,1008 @@
+// src/pages/TakeQuiz.jsx
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  Clock, Send, AlertCircle, Loader, ArrowLeft, 
+  CheckCircle2, Menu, X, ChevronLeft, ChevronRight,
+  AlertTriangle, FileText
+} from 'lucide-react';
+
+const API_BASE_URL = 'https://a2.onetradebot.com/api';
+
+const TakeQuiz = () => {
+  const { examId } = useParams();
+  const navigate = useNavigate();
+
+  const [examData, setExamData] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [timeLeft, setTimeLeft] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [showSidebar, setShowSidebar] = useState(true);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+
+  const token = localStorage.getItem('accessToken');
+
+  // Initialize exam
+  useEffect(() => {
+    const initializeExam = async () => {
+      try {
+        if (!token) {
+          navigate('/login');
+          return;
+        }
+
+        // Start the exam
+        const startRes = await fetch(`${API_BASE_URL}/exam/start/${examId}`, {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (!startRes.ok) {
+          const errorData = await startRes.json();
+          throw new Error(errorData.message || "Failed to start exam");
+        }
+
+        const attemptData = await startRes.json();
+
+        // Get questions
+        const questionsRes = await fetch(`${API_BASE_URL}/exam/questions/${examId}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!questionsRes.ok) {
+          throw new Error("Failed to load questions");
+        }
+
+        const questionsData = await questionsRes.json();
+        setQuestions(questionsData || []);
+
+        // Get exam details
+        const examRes = await fetch(`${API_BASE_URL}/exams/details/${examId}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (examRes.ok) {
+          const examDetails = await examRes.json();
+          setExamData(examDetails);
+          
+          // Calculate time left from endTime
+          if (attemptData.endTime) {
+            const endTime = new Date(attemptData.endTime).getTime();
+            const now = Date.now();
+            const remainingSeconds = Math.floor((endTime - now) / 1000);
+            setTimeLeft(Math.max(0, remainingSeconds));
+          } else {
+            setTimeLeft((examDetails.duration || 30) * 60);
+          }
+        } else {
+          setTimeLeft(1800); // 30 minutes default
+        }
+
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    initializeExam();
+  }, [examId, token, navigate]);
+
+  // Countdown timer
+  useEffect(() => {
+    if (timeLeft === null || timeLeft <= 0) return;
+
+    const timerId = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(timerId);
+          handleFinalSubmit(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timerId);
+  }, [timeLeft]);
+
+  // Format time
+  const formatTime = (seconds) => {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    
+    if (h > 0) {
+      return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
+
+  // Select answer
+  const handleSelectAnswer = async (questionId, optionText) => {
+    setAnswers(prev => ({
+      ...prev,
+      [questionId]: optionText
+    }));
+
+    // Auto-save
+    await saveAnswerToBackend(questionId, optionText);
+  };
+
+  // Save answer to backend
+  const saveAnswerToBackend = async (questionId, answer) => {
+    setSaving(true);
+    try {
+      await fetch(`${API_BASE_URL}/exam/save-answer`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          examId,
+          questionId,
+          answer
+        })
+      });
+    } catch (err) {
+      console.error('Failed to save answer:', err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Final submit
+  const handleFinalSubmit = useCallback(async (auto = false) => {
+    if (submitting) return;
+
+    if (!auto) {
+      setShowConfirmModal(true);
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/exam/submit/${examId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      const result = await res.json();
+
+      if (!res.ok) throw new Error(result.message || "Submission failed");
+
+      navigate('/my-results', { 
+        state: { message: 'Exam submitted successfully!' }
+      });
+
+    } catch (err) {
+      alert("Error: " + err.message);
+      setSubmitting(false);
+    }
+  }, [submitting, examId, token, navigate]);
+
+  const confirmSubmit = () => {
+    setShowConfirmModal(false);
+    handleFinalSubmit(true);
+  };
+
+  // Navigation
+  const goToNext = () => {
+    if (currentIndex < questions.length - 1) {
+      setCurrentIndex(prev => prev + 1);
+    }
+  };
+
+  const goToPrev = () => {
+    if (currentIndex > 0) {
+      setCurrentIndex(prev => prev - 1);
+    }
+  };
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <Loader className="w-12 h-12 animate-spin text-blue-600 mx-auto mb-4" />
+          <p className="text-gray-600 font-medium">Loading exam...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-red-50 to-red-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md text-center">
+          <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+          <h2 className="text-2xl font-bold text-gray-800 mb-2">Error</h2>
+          <p className="text-gray-600 mb-6">{error}</p>
+          <button
+            onClick={() => navigate('/browse-quizzes')}
+            className="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition"
+          >
+            Back to Quizzes
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // No questions
+  if (questions.length === 0) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md text-center">
+          <FileText className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+          <h2 className="text-2xl font-bold text-gray-800 mb-2">No Questions</h2>
+          <p className="text-gray-600 mb-6">This exam doesn't have any questions yet.</p>
+          <button
+            onClick={() => navigate('/browse-quizzes')}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+          >
+            Back to Quizzes
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const currentQuestion = questions[currentIndex];
+  const selectedAnswer = answers[currentQuestion?._id];
+  const answeredCount = Object.keys(answers).length;
+  const unansweredCount = questions.length - answeredCount;
+  const progress = (answeredCount / questions.length) * 100;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+      {/* Header */}
+      <div className="bg-white shadow-md sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <button
+                onClick={() => setShowSidebar(!showSidebar)}
+                className="lg:hidden p-2 hover:bg-gray-100 rounded-lg transition"
+              >
+                {showSidebar ? <X size={20} /> : <Menu size={20} />}
+              </button>
+              <div>
+                <h1 className="text-xl font-bold text-gray-800">
+                  {examData?.title || 'Quiz Exam'}
+                </h1>
+                <p className="text-sm text-gray-500">
+                  {examData?.subject?.name || examData?.category?.name || 'Exam'}
+                </p>
+              </div>
+            </div>
+
+            {/* Timer */}
+            <div className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-lg font-bold ${
+              timeLeft <= 300 
+                ? 'bg-red-100 text-red-700 animate-pulse' 
+                : timeLeft <= 600
+                ? 'bg-yellow-100 text-yellow-700'
+                : 'bg-blue-100 text-blue-700'
+            }`}>
+              <Clock className="w-5 h-5" />
+              {formatTime(timeLeft)}
+            </div>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="mt-3">
+            <div className="flex justify-between text-xs text-gray-600 mb-1">
+              <span>Progress: {answeredCount}/{questions.length}</span>
+              <span>{Math.round(progress)}%</span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2">
+              <div
+                className="bg-gradient-to-r from-blue-500 to-indigo-600 h-2 rounded-full transition-all duration-500"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 py-6">
+        <div className="flex gap-6">
+          {/* Question Navigation Sidebar */}
+          <div className={`${
+            showSidebar ? 'w-64' : 'w-0 lg:w-64'
+          } transition-all duration-300 overflow-hidden flex-shrink-0`}>
+            <div className="bg-white rounded-xl shadow-lg p-5 sticky top-24">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-bold text-gray-800 flex items-center gap-2">
+                  <FileText size={18} />
+                  Questions
+                </h3>
+                <button
+                  onClick={() => setShowSidebar(false)}
+                  className="lg:hidden text-gray-500 hover:text-gray-700"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              
+              <div className="grid grid-cols-5 gap-10 max-h-[60vh] overflow-y-auto mb-4 p-1">
+                {questions.map((q, idx) => {
+                  const isAnswered = answers[q._id];
+                  const isCurrent = idx === currentIndex;
+                  return (
+                    <button
+                      key={q._id}
+                      onClick={() => setCurrentIndex(idx)}
+                      className={`w-10 h-10 rounded-lg font-semibold text-sm transition-all transform hover:scale-110 ${
+                        isCurrent 
+                          ? 'ring-2 ring-blue-500 ring-offset-2' 
+                          : ''
+                      } ${
+                        isAnswered 
+                          ? 'bg-gradient-to-br from-green-500 to-green-600 text-white shadow-md' 
+                          : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-4 border-t space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-green-600" />
+                    <span className="text-gray-700">Answered</span>
+                  </div>
+                  <span className="font-bold text-green-600">{answeredCount}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-gray-400" />
+                    <span className="text-gray-700">Remaining</span>
+                  </div>
+                  <span className="font-bold text-gray-600">{unansweredCount}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Content */}
+          <div className="flex-1 min-w-0">
+            {/* Question Number & Save Indicator */}
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <span className="px-4 py-2 bg-white rounded-lg shadow-sm text-sm font-semibold text-gray-700">
+                  Question {currentIndex + 1} of {questions.length}
+                </span>
+                {saving && (
+                  <span className="flex items-center gap-2 text-blue-600 text-sm animate-pulse">
+                    <Loader className="w-4 h-4 animate-spin" />
+                    Saving...
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Question Card */}
+            <div className="bg-white rounded-2xl shadow-xl p-8 mb-6">
+              <div className="mb-8">
+                <h2 className="text-2xl font-semibold text-gray-800 leading-relaxed">
+                  {currentQuestion?.questionText || currentQuestion?.text || currentQuestion?.question}
+                </h2>
+              </div>
+
+              <div className="space-y-3">
+                {currentQuestion?.options?.map((option, idx) => {
+                  const optionText = option.text || option;
+                  const optionId = option._id || optionText;
+                  const isSelected = selectedAnswer === optionText || selectedAnswer === optionId;
+                  
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => handleSelectAnswer(currentQuestion._id, optionText)}
+                      className={`w-full text-left p-5 rounded-xl border-2 transition-all transform hover:scale-[1.02] ${
+                        isSelected
+                          ? 'border-blue-500 bg-gradient-to-r from-blue-50 to-indigo-50 shadow-lg'
+                          : 'border-gray-200 hover:border-blue-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
+                          isSelected 
+                            ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md' 
+                            : 'bg-gray-100 text-gray-600 border-2 border-gray-300'
+                        }`}>
+                          {String.fromCharCode(65 + idx)}
+                        </div>
+                        <span className={`flex-1 text-lg ${isSelected ? 'font-medium text-blue-900' : 'text-gray-700'}`}>
+                          {optionText}
+                        </span>
+                        {isSelected && (
+                          <CheckCircle2 className="w-6 h-6 text-blue-600" />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Navigation Buttons */}
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+              <button
+                onClick={() => {
+                  if (window.confirm('Are you sure you want to exit? Your progress will be saved.')) {
+                    navigate('/browse-quizzes');
+                  }
+                }}
+                className="flex items-center gap-2 px-6 py-3 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition"
+              >
+                <ArrowLeft size={18} />
+                Exit Exam
+              </button>
+
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={goToPrev}
+                  disabled={currentIndex === 0}
+                  className="flex items-center gap-2 px-6 py-3 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  <ChevronLeft size={18} />
+                  Previous
+                </button>
+
+                {currentIndex < questions.length - 1 ? (
+                  <button
+                    onClick={goToNext}
+                    className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 shadow-lg transition"
+                  >
+                    Next
+                    <ChevronRight size={18} />
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleFinalSubmit(false)}
+                    disabled={submitting}
+                    className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 shadow-lg disabled:opacity-50 transition"
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader className="animate-spin" size={18} />
+                        Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <Send size={18} />
+                        Submit Exam
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Confirm Submit Modal */}
+      {showConfirmModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 transform animate-scale-in">
+            <div className="text-center mb-6">
+              <AlertTriangle className="w-16 h-16 text-yellow-500 mx-auto mb-4" />
+              <h3 className="text-2xl font-bold text-gray-800 mb-2">Submit Exam?</h3>
+              <p className="text-gray-600">
+                You have answered <span className="font-bold text-green-600">{answeredCount}</span> out of{' '}
+                <span className="font-bold">{questions.length}</span> questions.
+              </p>
+              {unansweredCount > 0 && (
+                <p className="text-red-600 mt-2 font-medium">
+                  {unansweredCount} question{unansweredCount > 1 ? 's' : ''} remain unanswered!
+                </p>
+              )}
+            </div>
+            
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowConfirmModal(false)}
+                className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition"
+              >
+                Review Again
+              </button>
+              <button
+                onClick={confirmSubmit}
+                className="flex-1 px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 shadow-lg transition"
+              >
+                Yes, Submit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Time Warning Modal */}
+      {timeLeft !== null && timeLeft <= 60 && timeLeft > 0 && (
+        <div className="fixed bottom-4 right-4 bg-red-600 text-white px-6 py-4 rounded-lg shadow-2xl animate-bounce z-50">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-6 h-6" />
+            <div>
+              <p className="font-bold">Time Running Out!</p>
+              <p className="text-sm">Only {timeLeft} seconds left</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default TakeQuiz;
+
+
+// import { useState, useEffect } from 'react'
+// import { useNavigate } from 'react-router-dom'
+// import { 
+//   Clock, 
+//   CheckCircle, 
+//   AlertTriangle, 
+//   ArrowRight, 
+//   ArrowLeft,
+//   Flag,
+//   Send
+// } from 'lucide-react'
+
+// const TakeQuiz = () => {
+//   const navigate = useNavigate()
+//   const [currentQuestion, setCurrentQuestion] = useState(0)
+//   const [answers, setAnswers] = useState({})
+//   const [timeLeft, setTimeLeft] = useState(30 * 60) // 30 minutes in seconds
+//   const [isSubmitted, setIsSubmitted] = useState(false)
+//   const [showConfirm, setShowConfirm] = useState(false)
+//   const [flaggedQuestions, setFlaggedQuestions] = useState(new Set())
+
+//   const quiz = {
+//     title: 'Physics Fundamentals',
+//     subject: 'Physics',
+//     totalQuestions: 10,
+//     duration: 30,
+//     questions: [
+//       {
+//         id: 1,
+//         question: "What is Newton's second law of motion?",
+//         type: "mcq",
+//         options: [
+//           "F = ma",
+//           "E = mc²",
+//           "V = IR", 
+//           "P = mv"
+//         ],
+//         correctAnswer: 0
+//       },
+//       {
+//         id: 2,
+//         question: "Which of the following is a unit of energy?",
+//         type: "mcq",
+//         options: [
+//           "Newton",
+//           "Joule",
+//           "Watt",
+//           "Pascal"
+//         ],
+//         correctAnswer: 1
+//       },
+//       {
+//         id: 3,
+//         question: "What is the speed of light in vacuum?",
+//         type: "mcq",
+//         options: [
+//           "3 × 10⁸ m/s",
+//           "3 × 10⁶ m/s",
+//           "3 × 10⁹ m/s",
+//           "3 × 10⁷ m/s"
+//         ],
+//         correctAnswer: 0
+//       },
+//       {
+//         id: 4,
+//         question: "Which law states that energy cannot be created or destroyed?",
+//         type: "mcq",
+//         options: [
+//           "Newton's First Law",
+//           "Law of Conservation of Energy",
+//           "Ohm's Law",
+//           "Boyle's Law"
+//         ],
+//         correctAnswer: 1
+//       },
+//       {
+//         id: 5,
+//         question: "What is the SI unit of force?",
+//         type: "mcq",
+//         options: [
+//           "Pascal",
+//           "Joule",
+//           "Newton",
+//           "Watt"
+//         ],
+//         correctAnswer: 2
+//       },
+//       {
+//         id: 6,
+//         question: "Which of the following describes acceleration?",
+//         type: "mcq",
+//         options: [
+//           "Rate of change of position",
+//           "Rate of change of velocity",
+//           "Rate of change of displacement",
+//           "Rate of change of momentum"
+//         ],
+//         correctAnswer: 1
+//       },
+//       {
+//         id: 7,
+//         question: "What happens to kinetic energy when velocity doubles?",
+//         type: "mcq",
+//         options: [
+//           "It doubles",
+//           "It halves",
+//           "It quadruples",
+//           "It remains the same"
+//         ],
+//         correctAnswer: 2
+//       },
+//       {
+//         id: 8,
+//         question: "Which type of wave requires a medium to travel?",
+//         type: "mcq",
+//         options: [
+//           "Light waves",
+//           "Radio waves",
+//           "Sound waves",
+//           "X-rays"
+//         ],
+//         correctAnswer: 2
+//       },
+//       {
+//         id: 9,
+//         question: "What is the formula for gravitational potential energy?",
+//         type: "mcq",
+//         options: [
+//           "½mv²",
+//           "mgh",
+//           "F×d",
+//           "ma"
+//         ],
+//         correctAnswer: 1
+//       },
+//       {
+//         id: 10,
+//         question: "Which principle explains how airplanes generate lift?",
+//         type: "mcq",
+//         options: [
+//           "Archimedes' Principle",
+//           "Pascal's Principle",
+//           "Bernoulli's Principle",
+//           "Newton's Principle"
+//         ],
+//         correctAnswer: 2
+//       }
+//     ]
+//   }
+
+//   useEffect(() => {
+//     if (timeLeft > 0 && !isSubmitted) {
+//       const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000)
+//       return () => clearTimeout(timer)
+//     } else if (timeLeft === 0 && !isSubmitted) {
+//       handleSubmit()
+//     }
+//   }, [timeLeft, isSubmitted])
+
+//   const formatTime = (seconds) => {
+//     const mins = Math.floor(seconds / 60)
+//     const secs = seconds % 60
+//     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+//   }
+
+//   const handleAnswerSelect = (questionIndex, answerIndex) => {
+//     setAnswers({
+//       ...answers,
+//       [questionIndex]: answerIndex
+//     })
+//   }
+
+//   const handleNext = () => {
+//     if (currentQuestion < quiz.questions.length - 1) {
+//       setCurrentQuestion(currentQuestion + 1)
+//     }
+//   }
+
+//   const handlePrevious = () => {
+//     if (currentQuestion > 0) {
+//       setCurrentQuestion(currentQuestion - 1)
+//     }
+//   }
+
+//   const handleQuestionJump = (index) => {
+//     setCurrentQuestion(index)
+//   }
+
+//   const toggleFlag = (index) => {
+//     const newFlagged = new Set(flaggedQuestions)
+//     if (newFlagged.has(index)) {
+//       newFlagged.delete(index)
+//     } else {
+//       newFlagged.add(index)
+//     }
+//     setFlaggedQuestions(newFlagged)
+//   }
+
+//   const handleSubmit = () => {
+//     setIsSubmitted(true)
+//     // Calculate results
+//     let correct = 0
+//     quiz.questions.forEach((question, index) => {
+//       if (answers[index] === question.correctAnswer) {
+//         correct++
+//       }
+//     })
+//     const score = Math.round((correct / quiz.questions.length) * 100)
+    
+//     // Navigate to results page with score
+//     setTimeout(() => {
+//       navigate('/my-results', { 
+//         state: { 
+//           score, 
+//           correct, 
+//           total: quiz.questions.length,
+//           quizTitle: quiz.title 
+//         }
+//       })
+//     }, 2000)
+//   }
+
+//   const getQuestionStatus = (index) => {
+//     if (answers[index] !== undefined) return 'answered'
+//     if (flaggedQuestions.has(index)) return 'flagged'
+//     return 'unanswered'
+//   }
+
+//   const getStatusColor = (status) => {
+//     switch (status) {
+//       case 'answered': return 'bg-green-500 text-white'
+//       case 'flagged': return 'bg-yellow-500 text-white'
+//       case 'current': return 'bg-blue-500 text-white'
+//       default: return 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+//     }
+//   }
+
+//   const answeredCount = Object.keys(answers).length
+//   const unansweredCount = quiz.questions.length - answeredCount
+
+//   if (isSubmitted) {
+//     return (
+//       <div className="min-h-screen flex items-center justify-center bg-gray-50">
+//         <div className="bg-white rounded-xl p-8 card-shadow text-center max-w-md w-full">
+//           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+//             <Send className="w-8 h-8 text-green-600" />
+//           </div>
+//           <h2 className="text-xl font-bold text-gray-900 mb-2">Quiz Submitted!</h2>
+//           <p className="text-gray-600 mb-4">Your answers have been recorded and are being processed.</p>
+//           <div className="animate-spin w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full mx-auto"></div>
+//         </div>
+//       </div>
+//     )
+//   }
+
+//   return (
+//     <div className="min-h-screen bg-gray-50">
+//       {/* Confirmation Modal */}
+//       {showConfirm && (
+//         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+//           <div className="bg-white rounded-xl max-w-md w-full p-6">
+//             <div className="flex items-center space-x-3 mb-4">
+//               <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
+//                 <AlertTriangle className="w-6 h-6 text-yellow-600" />
+//               </div>
+//               <div>
+//                 <h3 className="text-lg font-semibold text-gray-900">Submit Quiz?</h3>
+//                 <p className="text-sm text-gray-600">This action cannot be undone</p>
+//               </div>
+//             </div>
+            
+//             <div className="bg-gray-50 rounded-lg p-4 mb-4">
+//               <div className="flex justify-between text-sm mb-2">
+//                 <span className="text-gray-600">Answered:</span>
+//                 <span className="font-medium text-green-600">{answeredCount} questions</span>
+//               </div>
+//               <div className="flex justify-between text-sm">
+//                 <span className="text-gray-600">Unanswered:</span>
+//                 <span className="font-medium text-red-600">{unansweredCount} questions</span>
+//               </div>
+//             </div>
+
+//             <div className="flex space-x-3">
+//               <button
+//                 onClick={() => setShowConfirm(false)}
+//                 className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+//               >
+//                 Cancel
+//               </button>
+//               <button
+//                 onClick={() => {
+//                   setShowConfirm(false)
+//                   handleSubmit()
+//                 }}
+//                 className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+//               >
+//                 Submit
+//               </button>
+//             </div>
+//           </div>
+//         </div>
+//       )}
+
+//       {/* Header */}
+//       <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
+//         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+//           <div className="flex items-center justify-between py-4">
+//             <div>
+//               <h1 className="text-xl font-semibold text-gray-900">{quiz.title}</h1>
+//               <p className="text-sm text-gray-600">{quiz.subject}</p>
+//             </div>
+//             <div className="flex items-center space-x-6">
+//               <div className="flex items-center space-x-2">
+//                 <Clock className="w-5 h-5 text-gray-500" />
+//                 <span className={`font-mono text-lg font-medium ${timeLeft < 300 ? 'text-red-600' : 'text-gray-900'}`}>
+//                   {formatTime(timeLeft)}
+//                 </span>
+//               </div>
+//               <button
+//                 onClick={() => setShowConfirm(true)}
+//                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+//               >
+//                 Submit Quiz
+//               </button>
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+
+//       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+//         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+//           {/* Question Navigation */}
+//           <div className="lg:col-span-1">
+//             <div className="bg-white rounded-xl p-4 card-shadow sticky top-24">
+//               <h3 className="font-medium text-gray-900 mb-4">Questions</h3>
+              
+//               <div className="grid grid-cols-4 gap-2 mb-4">
+//                 {quiz.questions.map((_, index) => (
+//                   <button
+//                     key={index}
+//                     onClick={() => handleQuestionJump(index)}
+//                     className={`w-10 h-10 rounded-lg text-sm font-medium ${
+//                       index === currentQuestion 
+//                         ? getStatusColor('current')
+//                         : getStatusColor(getQuestionStatus(index))
+//                     }`}
+//                   >
+//                     {index + 1}
+//                   </button>
+//                 ))}
+//               </div>
+
+//               <div className="space-y-2 text-sm">
+//                 <div className="flex items-center justify-between">
+//                   <div className="flex items-center space-x-2">
+//                     <div className="w-3 h-3 bg-green-500 rounded"></div>
+//                     <span>Answered</span>
+//                   </div>
+//                   <span className="font-medium">{answeredCount}</span>
+//                 </div>
+//                 <div className="flex items-center justify-between">
+//                   <div className="flex items-center space-x-2">
+//                     <div className="w-3 h-3 bg-gray-200 rounded"></div>
+//                     <span>Not Answered</span>
+//                   </div>
+//                   <span className="font-medium">{unansweredCount}</span>
+//                 </div>
+//               </div>
+//             </div>
+//           </div>
+
+//           {/* Question Area */}
+//           <div className="lg:col-span-3">
+//             <div className="bg-white rounded-xl p-6 card-shadow">
+//               <div className="flex items-center justify-between mb-6">
+//                 <span className="text-sm font-medium text-gray-500">
+//                   Question {currentQuestion + 1} of {quiz.questions.length}
+//                 </span>
+//                 <button
+//                   onClick={() => toggleFlag(currentQuestion)}
+//                   className={`p-2 rounded-lg ${
+//                     flaggedQuestions.has(currentQuestion)
+//                       ? 'bg-yellow-100 text-yellow-600'
+//                       : 'bg-gray-100 text-gray-600'
+//                   }`}
+//                 >
+//                   <Flag className="w-5 h-5" />
+//                 </button>
+//               </div>
+
+//               <div className="mb-8">
+//                 <p className="text-lg text-gray-900 mb-6">{quiz.questions[currentQuestion].question}</p>
+                
+//                 <div className="space-y-3">
+//                   {quiz.questions[currentQuestion].options.map((option, index) => (
+//                     <button
+//                       key={index}
+//                       onClick={() => handleAnswerSelect(currentQuestion, index)}
+//                       className={`w-full text-left p-4 rounded-lg border-2 ${
+//                         answers[currentQuestion] === index
+//                           ? 'border-blue-500 bg-blue-50'
+//                           : 'border-gray-200 hover:border-gray-300'
+//                       }`}
+//                     >
+//                       <div className="flex items-center space-x-3">
+//                         <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+//                           answers[currentQuestion] === index
+//                             ? 'border-blue-500 bg-blue-500'
+//                             : 'border-gray-300'
+//                         }`}>
+//                           {answers[currentQuestion] === index && (
+//                             <div className="w-2 h-2 bg-white rounded-full"></div>
+//                           )}
+//                         </div>
+//                         <span>{option}</span>
+//                       </div>
+//                     </button>
+//                   ))}
+//                 </div>
+//               </div>
+
+//               <div className="flex justify-between pt-6 border-t">
+//                 <button
+//                   onClick={handlePrevious}
+//                   disabled={currentQuestion === 0}
+//                   className="flex items-center space-x-2 px-4 py-2 bg-gray-100 rounded-lg hover:bg-gray-200 disabled:opacity-50"
+//                 >
+//                   <ArrowLeft className="w-4 h-4" />
+//                   <span>Previous</span>
+//                 </button>
+
+//                 <button
+//                   onClick={handleNext}
+//                   disabled={currentQuestion === quiz.questions.length - 1}
+//                   className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+//                 >
+//                   <span>Next</span>
+//                   <ArrowRight className="w-4 h-4" />
+//                 </button>
+//               </div>
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+//     </div>
+//   )
+// }
+
+// export default TakeQuiz

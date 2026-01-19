@@ -1,0 +1,920 @@
+import {
+  AlertCircle,
+  Award,
+  BookOpen,
+  Calendar,
+  CheckCircle,
+  Clock,
+  Edit,
+  Filter,
+  Loader,
+  Plus,
+  Search,
+  Target,
+  Trash2,
+  TrendingUp,
+  Users,
+  XCircle
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
+const API_BASE_URL = 'https://a2.onetradebot.com/api'
+
+const MyQuizzes = () => {
+  const navigate = useNavigate()
+  const token = localStorage.getItem('accessToken')
+  
+  const [quizzes, setQuizzes] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [categoryFilter, setCategoryFilter] = useState('all')
+  const [selectedQuiz, setSelectedQuiz] = useState(null)
+  const [showModal, setShowModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [showAssignModal, setShowAssignModal] = useState(false)
+  const [availableQuestions, setAvailableQuestions] = useState([])
+  const [categories, setCategories] = useState([])
+  const [subjects, setSubjects] = useState([])
+  const [categoryFilterAssign, setCategoryFilterAssign] = useState('')
+  const [subjectFilterAssign, setSubjectFilterAssign] = useState('')
+  const [selectedQuestions, setSelectedQuestions] = useState([])
+  const [assignLoading, setAssignLoading] = useState(false)
+  const [editFormData, setEditFormData] = useState({
+    title: '',
+    duration: '',
+    fee: '',
+    negativeMarking: ''
+  })
+
+  // Get current user ID from token
+  const getCurrentUserId = () => {
+    if (!token) return null
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]))
+      return payload.id
+    } catch (e) {
+      return null
+    }
+  }
+
+  const currentUserId = getCurrentUserId()
+
+  // Fetch exams from API
+  useEffect(() => {
+    fetchMyQuizzes()
+  }, [])
+
+  const fetchMyQuizzes = async () => {
+    try {
+      setLoading(true)
+      const res = await fetch(`${API_BASE_URL}/exams/list`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        // Filter exams created by current user
+        const myExams = data.filter(exam => 
+          exam.createdBy === currentUserId || exam.createdBy?._id === currentUserId
+        )
+        setQuizzes(myExams)
+      } else {
+        console.error('Failed to fetch exams')
+      }
+    } catch (err) {
+      console.error('Error fetching exams:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Delete exam
+  const handleDelete = async (examId) => {
+    if (!window.confirm('Are you sure you want to delete this exam?')) return
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/exams/delete/${examId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      if (res.ok) {
+        alert('Exam deleted successfully!')
+        fetchMyQuizzes() // Refresh list
+      } else {
+        const error = await res.json()
+        alert('Failed to delete: ' + error.message)
+      }
+    } catch (err) {
+      alert('Error: ' + err.message)
+    }
+  }
+
+  // Toggle publish status
+  const handleTogglePublish = async (examId, currentStatus) => {
+    try {
+      const endpoint = currentStatus ? 'unpublish' : 'publish'
+      const res = await fetch(`${API_BASE_URL}/exams/${endpoint}/${examId}`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      if (res.ok) {
+        alert(`Exam ${currentStatus ? 'unpublished' : 'published'} successfully!`)
+        fetchMyQuizzes() // Refresh list
+      } else {
+        const error = await res.json()
+        alert('Failed to update: ' + error.message)
+      }
+    } catch (err) {
+      alert('Error: ' + err.message)
+    }
+  }
+
+  // Fetch available questions for assignment with filters
+  const fetchQuestions = async (categoryId = '', subjectId = '') => {
+    try {
+      let url = `${API_BASE_URL}/questions/filter?`;
+      if (categoryId) url += `category=${categoryId}&`;
+      if (subjectId) url += `subject=${subjectId}&`;
+      const res = await fetch(url, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setAvailableQuestions(Array.isArray(data) ? data : [])
+      }
+    } catch (err) {
+      console.error('Error fetching questions:', err)
+    }
+  }
+
+  // Fetch categories
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/categories/list`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setCategories(Array.isArray(data) ? data : [])
+      }
+    } catch (err) {
+      console.error('Error fetching categories:', err)
+    }
+  }
+
+  // Fetch subjects (optionally by category)
+  const fetchSubjects = async (categoryId = '') => {
+    try {
+      let url = `${API_BASE_URL}/subjects/list`;
+      const res = await fetch(url, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        let data = await res.json()
+        if (categoryId) {
+          data = data.filter(sub => sub.category?._id === categoryId)
+        }
+        setSubjects(Array.isArray(data) ? data : [])
+      }
+    } catch (err) {
+      console.error('Error fetching subjects:', err)
+    }
+  }
+
+  // Open assign questions modal
+  const openAssignModal = (quiz) => {
+    setSelectedQuiz(quiz)
+    // Pre-select already assigned questions
+    const assignedIds = quiz.questions?.map(q => typeof q === 'object' ? q._id : q) || []
+    setSelectedQuestions(assignedIds)
+    setShowAssignModal(true)
+    fetchCategories()
+    fetchSubjects()
+    fetchQuestions()
+    setCategoryFilterAssign('')
+    setSubjectFilterAssign('')
+  }
+
+  // Toggle question selection
+  const toggleQuestionSelection = (questionId) => {
+    setSelectedQuestions(prev => {
+      if (prev.includes(questionId)) {
+        return prev.filter(id => id !== questionId)
+      } else {
+        return [...prev, questionId]
+      }
+    })
+  }
+
+  // Assign questions to exam
+  const handleAssignQuestions = async () => {
+    if (selectedQuestions.length === 0) {
+      alert('Please select at least one question')
+      return
+    }
+
+    try {
+      setAssignLoading(true)
+      const res = await fetch(`${API_BASE_URL}/exams/assign-questions/${selectedQuiz._id}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ questions: selectedQuestions })
+      })
+
+      if (res.ok) {
+        alert(`${selectedQuestions.length} questions assigned successfully!`)
+        setShowAssignModal(false)
+        setSelectedQuestions([])
+        fetchMyQuizzes() // Refresh list
+      } else {
+        const error = await res.json()
+        alert('Failed to assign questions: ' + error.message)
+      }
+    } catch (err) {
+      alert('Error: ' + err.message)
+    } finally {
+      setAssignLoading(false)
+    }
+  }
+
+  // Update exam details
+  const handleUpdate = async (examId, updateData) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/exams/update/${examId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(updateData)
+      })
+
+      if (res.ok) {
+        alert('Exam updated successfully!')
+        setShowEditModal(false)
+        fetchMyQuizzes() // Refresh list
+        return true
+      } else {
+        const error = await res.json()
+        alert('Failed to update: ' + error.message)
+        return false
+      }
+    } catch (err) {
+      alert('Error: ' + err.message)
+      return false
+    }
+  }
+
+  // Open edit modal
+  const openEditModal = (quiz) => {
+    setSelectedQuiz(quiz)
+    setEditFormData({
+      title: quiz.title || '',
+      duration: quiz.duration || '',
+      fee: quiz.fee || 0,
+      negativeMarking: quiz.negativeMarking || 0
+    })
+    setShowEditModal(true)
+  }
+
+  // Handle form submission
+  const handleEditSubmit = (e) => {
+    e.preventDefault()
+    if (selectedQuiz) {
+      handleUpdate(selectedQuiz._id, editFormData)
+    }
+  }
+
+  const stats = [
+    { title: 'Total Quizzes', value: quizzes.length.toString(), change: 'All exams', color: 'bg-blue-500', icon: BookOpen },
+    { title: 'Active Quizzes', value: quizzes.filter(q => q.status === 'active' || q.isPublished).length.toString(), change: 'Published', color: 'bg-green-500', icon: CheckCircle },
+    { title: 'Draft Quizzes', value: quizzes.filter(q => q.status === 'draft' || !q.isPublished).length.toString(), change: 'Unpublished', color: 'bg-yellow-500', icon: AlertCircle },
+    { title: 'Total Questions', value: quizzes.reduce((sum, q) => sum + (q.questions?.length || 0), 0).toString(), change: 'Questions', color: 'bg-purple-500', icon: Target }
+  ]
+
+  const getStatusBadge = (status) => {
+    const statusConfig = {
+      active: { bg: 'bg-green-100', text: 'text-green-800', icon: CheckCircle },
+      published: { bg: 'bg-green-100', text: 'text-green-800', icon: CheckCircle },
+      draft: { bg: 'bg-yellow-100', text: 'text-yellow-800', icon: AlertCircle },
+      pending: { bg: 'bg-gray-100', text: 'text-gray-800', icon: Clock },
+      scheduled: { bg: 'bg-blue-100', text: 'text-blue-800', icon: Calendar },
+      completed: { bg: 'bg-blue-100', text: 'text-blue-800', icon: XCircle }
+    }
+    const config = statusConfig[status] || statusConfig['draft']
+    const Icon = config.icon
+    return (
+      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.bg} ${config.text}`}>
+        <Icon className="w-3 h-3 mr-1" />
+        {status.charAt(0).toUpperCase() + status.slice(1)}
+      </span>
+    )
+  }
+
+  const getDifficultyColor = (difficulty) => {
+    switch (difficulty) {
+      case 'Easy': return 'text-green-600 bg-green-50'
+      case 'Medium': return 'text-yellow-600 bg-yellow-50'
+      case 'Hard': return 'text-red-600 bg-red-50'
+      default: return 'text-gray-600 bg-gray-50'
+    }
+  }
+
+  const filteredQuizzes = quizzes.filter(quiz => {
+    const title = quiz.title || ''
+    const categoryName = quiz.category?.name || quiz.category || ''
+    
+    const matchesSearch = title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         categoryName.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesStatus = statusFilter === 'all' || quiz.status === statusFilter || 
+                         (statusFilter === 'active' && quiz.isPublished) ||
+                         (statusFilter === 'draft' && !quiz.isPublished)
+    const matchesCategory = categoryFilter === 'all' || 
+                           categoryName.toLowerCase() === categoryFilter.toLowerCase()
+    return matchesSearch && matchesStatus && matchesCategory
+  })
+
+  const QuizDetailsModal = ({ quiz, onClose }) => {
+    if (!quiz) return null
+
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="p-6 border-b border-gray-200">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-semibold text-gray-900">{quiz.title}</h3>
+              <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+          </div>
+          
+          <div className="p-6 space-y-6">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium text-gray-600">Category</label>
+                  <p className="text-gray-900">{quiz.category}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-600">Questions</label>
+                  <p className="text-gray-900">{quiz.questions}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-600">Duration</label>
+                  <p className="text-gray-900">{quiz.duration}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-600">Difficulty</label>
+                  <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${getDifficultyColor(quiz.difficulty)}`}>
+                    {quiz.difficulty}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium text-gray-600">Participants</label>
+                  <p className="text-gray-900">{quiz.participants}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-600">Average Score</label>
+                  <p className="text-gray-900">{quiz.avgScore}%</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-600">Pass Rate</label>
+                  <p className="text-gray-900">{quiz.passRate}%</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-gray-600">Top Score</label>
+                  <p className="text-gray-900">{quiz.topScore}%</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <div className="text-center p-4 bg-blue-50 rounded-lg">
+                <Users className="w-6 h-6 text-blue-600 mx-auto mb-2" />
+                <p className="font-semibold text-blue-600">{quiz.totalAttempts}</p>
+                <p className="text-xs text-gray-600">Total Attempts</p>
+              </div>
+              <div className="text-center p-4 bg-green-50 rounded-lg">
+                <TrendingUp className="w-6 h-6 text-green-600 mx-auto mb-2" />
+                <p className="font-semibold text-green-600">{quiz.passRate}%</p>
+                <p className="text-xs text-gray-600">Pass Rate</p>
+              </div>
+              <div className="text-center p-4 bg-purple-50 rounded-lg">
+                <Award className="w-6 h-6 text-purple-600 mx-auto mb-2" />
+                <p className="font-semibold text-purple-600">{quiz.topScore}%</p>
+                <p className="text-xs text-gray-600">Highest Score</p>
+              </div>
+            </div>
+
+            <div className="flex space-x-3">
+              <button className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                Edit Quiz
+              </button>
+              <button className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+                View Results
+              </button>
+              <button className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors">
+                Duplicate
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">My Quizzes</h1>
+          <p className="text-gray-600 mt-1">Manage and track your quiz collection</p>
+        </div>
+        {/* <div className="flex items-center space-x-3 mt-4 sm:mt-0">
+          <button className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+            <Plus className="w-4 h-4" />
+            <span>Create Quiz</span>
+          </button>
+        </div> */}
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {stats.map((stat, index) => {
+          const Icon = stat.icon
+          return (
+            <div key={index} className="bg-white rounded-xl p-6 card-shadow hover:card-shadow-lg transition-all duration-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-600">{stat.title}</p>
+                  <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
+                  <p className="text-sm text-green-600 mt-1">{stat.change}</p>
+                </div>
+                <div className={`${stat.color} p-3 rounded-lg`}>
+                  <Icon className="w-6 h-6 text-white" />
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Search and Filters */}
+      <div className="bg-white rounded-xl p-6 card-shadow">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
+          <div className="flex flex-col sm:flex-row sm:items-center space-y-4 sm:space-y-0 sm:space-x-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <input
+                type="text"
+                placeholder="Search quizzes..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none w-64"
+              />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Filter className="w-4 h-4 text-gray-400" />
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+              >
+                <option value="all">All Status</option>
+                <option value="active">Active</option>
+                <option value="draft">Draft</option>
+                <option value="completed">Completed</option>
+              </select>
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+              >
+                <option value="all">All Categories</option>
+                <option value="mathematics">Mathematics</option>
+                <option value="physics">Physics</option>
+                <option value="chemistry">Chemistry</option>
+                <option value="english">English</option>
+              </select>
+            </div>
+          </div>
+          <div className="text-sm text-gray-600">
+            {filteredQuizzes.length} quiz(es) found
+          </div>
+        </div>
+      </div>
+
+      {/* Quizzes Grid */}
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <Loader className="w-8 h-8 animate-spin text-blue-600" />
+          <span className="ml-3 text-gray-600">Loading your quizzes...</span>
+        </div>
+      ) : filteredQuizzes.length === 0 ? (
+        <div className="text-center py-20">
+          <BookOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">No quizzes found</h3>
+          <p className="text-gray-600 mb-6">Create your first quiz to get started</p>
+          <button 
+            onClick={() => navigate('/create-quiz')}
+            className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Create Quiz
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {filteredQuizzes.map((quiz) => (
+            <div key={quiz._id} className="bg-white rounded-xl p-6 card-shadow hover:card-shadow-lg transition-all duration-200">
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex-1">
+                  <h3 className="font-semibold text-gray-900 mb-1">{quiz.title}</h3>
+                  <p className="text-sm text-gray-600">{quiz.category?.name || 'N/A'}</p>
+                </div>
+                <div className="flex items-center space-x-2">
+                  {getStatusBadge(quiz.status || (quiz.isPublished ? 'active' : 'draft'))}
+                </div>
+              </div>
+
+              <div className="space-y-3 mb-4">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Questions:</span>
+                  <span className="font-medium">{quiz.questions?.length || 0}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Duration:</span>
+                  <span className="font-medium">{quiz.duration} min</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Fee:</span>
+                  <span className="font-medium">₹{quiz.fee || 0}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Subject:</span>
+                  <span className="font-medium">{quiz.subject?.name || 'N/A'}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center space-x-2">
+                  <Calendar className="w-3 h-3 text-gray-400" />
+                  <span className="text-xs text-gray-500">
+                    {new Date(quiz.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <span className={`text-xs font-medium px-2 py-1 rounded ${
+                  quiz.isPublished 
+                    ? 'bg-green-100 text-green-700' 
+                    : 'bg-yellow-100 text-yellow-700'
+                }`}>
+                  {quiz.isPublished ? '✓ Published' : '○ Draft'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  onClick={() => openAssignModal(quiz)}
+                  className="flex items-center justify-center px-2 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors text-xs"
+                  title="Assign Questions"
+                >
+                  <BookOpen className="w-3 h-3 mr-1" />
+                  Questions
+                </button>
+                <button
+                  onClick={() => navigate(`/exam-submissions/${quiz._id}`)}
+                  className="flex items-center justify-center px-2 py-2 bg-purple-50 text-purple-600 rounded-lg hover:bg-purple-100 transition-colors text-xs"
+                  title="View Submissions"
+                >
+                  <Users className="w-3 h-3 mr-1" />
+                  Results
+                </button>
+                <button
+                  onClick={() => openEditModal(quiz)}
+                  className="flex items-center justify-center px-2 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors text-xs"
+                  title="Edit Exam"
+                >
+                  <Edit className="w-3 h-3 mr-1" />
+                  Edit
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Edit Modal */}
+      {showEditModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-md w-full">
+            <div className="p-6 border-b border-gray-200">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xl font-semibold text-gray-900">Edit Exam</h3>
+                <button 
+                  onClick={() => setShowEditModal(false)} 
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <XCircle className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+            
+            <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Exam Title *
+                </label>
+                <input
+                  type="text"
+                  value={editFormData.title}
+                  onChange={(e) => setEditFormData({...editFormData, title: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Duration (minutes) *
+                </label>
+                <input
+                  type="number"
+                  value={editFormData.duration}
+                  onChange={(e) => setEditFormData({...editFormData, duration: parseInt(e.target.value) || 0})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  min="5"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Fee (₹)
+                </label>
+                <input
+                  type="number"
+                  value={editFormData.fee}
+                  onChange={(e) => setEditFormData({...editFormData, fee: parseInt(e.target.value) || 0})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  min="0"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Negative Marking
+                </label>
+                <input
+                  type="number"
+                  value={editFormData.negativeMarking}
+                  onChange={(e) => setEditFormData({...editFormData, negativeMarking: parseFloat(e.target.value) || 0})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  min="0"
+                  step="0.25"
+                />
+              </div>
+
+              <div className="flex space-x-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(false)}
+                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  Update Exam
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Quiz Details Modal */}
+      {showModal && (
+        <QuizDetailsModal 
+          quiz={selectedQuiz} 
+          onClose={() => {setShowModal(false); setSelectedQuiz(null)}} 
+        />
+      )}
+      {/* Assign Questions Modal */}
+      {showAssignModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="p-6 border-b border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xl font-semibold text-gray-900">Assign Questions</h3>
+                  <p className="text-sm text-gray-600 mt-1">
+                    {selectedQuiz?.title} - Select questions to assign
+                  </p>
+                </div>
+                <button 
+                  onClick={() => { setShowAssignModal(false); setSelectedQuestions([]); }}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <XCircle className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-hidden flex">
+              {/* Left side - Available Questions */}
+              <div className="flex-1 border-r border-gray-200 overflow-y-auto">
+                <div className="p-6">
+                  {/* Filters */}
+                  <div className="flex flex-col space-y-4 mb-6">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                      <select
+                        value={categoryFilterAssign}
+                        onChange={e => {
+                          setCategoryFilterAssign(e.target.value)
+                          setSubjectFilterAssign('')
+                          fetchSubjects(e.target.value)
+                          fetchQuestions(e.target.value, '')
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      >
+                        <option value="">All Categories</option>
+                        {categories.map(cat => (
+                          <option key={cat._id} value={cat._id}>{cat.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                      <select
+                        value={subjectFilterAssign}
+                        onChange={e => {
+                          setSubjectFilterAssign(e.target.value)
+                          fetchQuestions(categoryFilterAssign, e.target.value)
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      >
+                        <option value="">All Subjects</option>
+                        {subjects.map(sub => (
+                          <option key={sub._id} value={sub._id}>{sub.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {availableQuestions.length === 0 ? (
+                    <div className="text-center py-12">
+                      <BookOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                      <p className="text-gray-600 mb-4">No questions available</p>
+                      <p className="text-sm text-gray-500">Create questions first to assign them to exams</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {availableQuestions.map((question) => (
+                        <div
+                          key={question._id}
+                          className={`p-4 border-2 rounded-lg transition-all ${
+                            selectedQuestions.includes(question._id)
+                              ? 'border-green-500 bg-green-50'
+                              : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1">
+                              <div className="flex items-center space-x-2 mb-2">
+                                <span className={`px-2 py-1 rounded text-xs font-medium ${
+                                  question.type === 'mcq' ? 'bg-blue-100 text-blue-800' :
+                                  question.type === 'true_false' ? 'bg-green-100 text-green-800' :
+                                  'bg-yellow-100 text-yellow-800'
+                                }`}>
+                                  {question.type.toUpperCase().replace('_', ' ')}
+                                </span>
+                                <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
+                                  {question.category?.name || 'N/A'}
+                                </span>
+                              </div>
+                              <p className="text-gray-900 font-medium mb-2 line-clamp-2">
+                                {question.questionText}
+                              </p>
+                              <div className="flex items-center space-x-3 text-xs text-gray-500">
+                                <span>Subject: {question.subject?.name || 'N/A'}</span>
+                                <span>•</span>
+                                <span>{question.options?.length || 0} options</span>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => toggleQuestionSelection(question._id)}
+                              className={`px-3 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors flex-shrink-0 ${
+                                selectedQuestions.includes(question._id)
+                                  ? 'bg-green-600 text-white hover:bg-green-700'
+                                  : 'bg-blue-500 text-white hover:bg-blue-600'
+                              }`}
+                            >
+                              {selectedQuestions.includes(question._id) ? 'Added ✓' : 'Add'}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right side - Selected Questions */}
+              <div className="w-80 bg-gray-50 border-l border-gray-200 overflow-y-auto">
+                <div className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="font-semibold text-gray-900">Selected Questions</h4>
+                    <span className="bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded-full">
+                      {selectedQuestions.length}
+                    </span>
+                  </div>
+                  
+                  {selectedQuestions.length === 0 ? (
+                    <div className="text-center py-8">
+                      <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                      <p className="text-gray-500 text-sm">No questions selected</p>
+                      <p className="text-gray-400 text-xs mt-1">Click "Add" to select questions</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedQuestions.map((questionId) => {
+                        const question = availableQuestions.find(q => q._id === questionId)
+                        return question ? (
+                          <div
+                            key={questionId}
+                            className="p-3 bg-white border border-gray-200 rounded-lg hover:shadow-md transition-shadow"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium text-gray-900 line-clamp-2">
+                                  {question.questionText}
+                                </p>
+                                <p className="text-xs text-gray-600 mt-1">
+                                  {question.category?.name}
+                                </p>
+                              </div>
+                              <button
+                                onClick={() => toggleQuestionSelection(questionId)}
+                                className="flex-shrink-0 p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
+                                title="Remove question"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ) : null
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="p-6 border-t border-gray-200 bg-gray-50 flex space-x-3">
+              <button
+                onClick={() => { setShowAssignModal(false); setSelectedQuestions([]); }}
+                disabled={assignLoading}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleAssignQuestions}
+                disabled={assignLoading || selectedQuestions.length === 0}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+              >
+                {assignLoading ? (
+                  <>
+                    <Loader className="w-4 h-4 mr-2 animate-spin" />
+                    Assigning...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="w-4 h-4 mr-2" />
+                    Assign {selectedQuestions.length} Question(s)
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default MyQuizzes

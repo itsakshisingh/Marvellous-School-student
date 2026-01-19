@@ -1,0 +1,159 @@
+import { Navigate, Route, BrowserRouter as Router, Routes } from 'react-router-dom'
+import Layout from './components/layout/Layout'
+import { AuthProvider, useAuth } from './contexts/AuthContext'
+import AdminDashboard from './pages/AdminDashboard'
+import Analytics from './pages/Analytics'
+import AnswerKeys from './pages/AnswerKeys'
+import Categories from './pages/Categories'
+import CreateCategory from './pages/CreateCategory'
+import CreateQuiz from './pages/CreateQuiz'
+import CreateSubject from './pages/CreateSubject'
+import ExamHistory from './pages/ExamHistory'
+import ExamResults from './pages/ExamResults'
+import ExamSubmissions from './pages/ExamSubmissions'
+import ExamTypes from './pages/ExamTypes'
+import Leaderboard from './pages/Leaderboard'
+import Login from './pages/Login'
+import ManageAdmins from './pages/ManageAdmins'
+import ManageParents from './pages/ManageParents'
+import ManageUsers from './pages/ManageUsers'
+import MyQuizzes from './pages/MyQuizzes'
+import ParentsDashboard from './pages/ParentsDashboard'
+import Payments from './pages/Payments'
+import Pricing from './pages/Pricing'
+import QuestionBank from './pages/QuestionBank'
+import Questions from './pages/Questions'
+import QuizApprovals from './pages/QuizApprovals'
+import Register from './pages/Register'
+import Results from './pages/Results'
+import Rewards from './pages/Rewards'
+import Settings from './pages/Settings'
+import SubCategory from './pages/SubCategory'
+import Subjects from './pages/Subjects'
+import SuperAdminDashboard from './pages/SuperAdminDashboard'
+import TeacherDashboard from './pages/TeacherDashboard'
+import Teachers from './pages/Teachers'
+import UserActivity from './pages/UserActivity'
+import UserDashboard from './pages/UserDashboard'
+// User Panel Pages
+import BrowseQuizzes from './pages/BrowseQuizzes'
+import MyResults from './pages/MyResults'
+import RewardWallet from './pages/RewardWallet'
+import TakeQuiz from './pages/TakeQuiz'
+import UserProfile from './pages/UserProfile'
+// Parents Panel Pages
+import Achievements from './pages/Achievements'
+import ActivityLog from './pages/ActivityLog'
+import ChildrenProfiles from './pages/ChildrenProfiles'
+import ParentNotifications from './pages/ParentNotifications'
+import ParentRewardWallet from './pages/ParentRewardWallet'
+import ParentSettings from './pages/ParentSettings'
+import ProgressReports from './pages/ProgressReports'
+
+// Protected Route Component
+function ProtectedRoute({ children }) {
+  const { user, loading } = useAuth()
+  
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    )
+  }
+  
+  return user ? children : <Navigate to="/login" />
+}
+
+// Dashboard Route Component
+function DashboardRoute() {
+  const { user } = useAuth()
+  
+  if (user?.role === 'super_admin') {
+    return <SuperAdminDashboard />
+  } else if (user?.role === 'admin') {
+    return <AdminDashboard />
+  } else if (user?.role === 'teacher') {
+    return <TeacherDashboard />
+  } else if (user?.role === 'user') {
+    return <UserDashboard />
+  } else if (user?.role === 'parent') {
+    return <ParentsDashboard />
+  } else {
+    return <Navigate to="/login" />
+  }
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <div className="App">
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            
+            {/* Protected Routes */}
+            <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+              <Route index element={<Navigate to="/dashboard" replace />} />
+              <Route path="dashboard" element={<DashboardRoute />} />
+              <Route path="create-quiz" element={<CreateQuiz />} />
+              
+              {/* Super Admin & Admin Routes */}
+              <Route path="admins" element={<ManageAdmins />} />
+              <Route path="teachers" element={<Teachers />} />
+              <Route path="users" element={<ManageUsers />} />
+              <Route path="parents" element={<ManageParents />} />
+              <Route path="categories" element={<Categories />} />
+              <Route path="create-category" element={<CreateCategory />} />
+              <Route path="sub-categories" element={<SubCategory />} />
+              <Route path="create-subject" element={<CreateSubject />} />
+              <Route path="subjects" element={<Subjects />} />
+              <Route path="exam-types" element={<ExamTypes />} />
+              <Route path="pricing" element={<Pricing />} />
+              <Route path="rewards" element={<Rewards />} />
+              <Route path="payments" element={<Payments />} />
+              <Route path="analytics" element={<Analytics />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="quiz-approvals" element={<QuizApprovals />} />
+              <Route path="question-bank" element={<QuestionBank />} />
+              <Route path="user-activity" element={<UserActivity />} />
+              <Route path="results" element={<Results />} />
+              <Route path="leaderboard" element={<Leaderboard />} />
+              
+              {/* Teacher Routes */}
+              <Route path="my-quizzes" element={<MyQuizzes />} />
+              <Route path="questions" element={<Questions />} />
+              <Route path="exam-results" element={<ExamResults />} />
+              <Route path="exam-submissions/:examId" element={<ExamSubmissions />} />
+              <Route path="answer-keys" element={<AnswerKeys />} />
+              
+              {/* User Panel Routes */}
+              <Route path="browse-quizzes" element={<BrowseQuizzes />} />
+              <Route path="take-quiz/:examId" element={<TakeQuiz />} />
+              <Route path="my-results" element={<MyResults />} />
+              <Route path="reward-wallet" element={<RewardWallet />} />
+              <Route path="profile" element={<UserProfile />} />
+              <Route path="exam-history" element={<ExamHistory />} />
+              
+              {/* Parents Panel Routes */}
+              <Route path="children-profiles" element={<ChildrenProfiles />} />
+              <Route path="progress-reports" element={<ProgressReports />} />
+              <Route path="achievements" element={<Achievements />} />
+              <Route path="activity-log" element={<ActivityLog />} />
+              <Route path="parent-reward-wallet" element={<ParentRewardWallet />} />
+              <Route path="notifications" element={<ParentNotifications />} />
+              <Route path="parent-settings" element={<ParentSettings />} />
+            </Route>
+
+            {/* Catch all route */}
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </div>
+      </Router>
+    </AuthProvider>
+  )
+}
+
+export default App
