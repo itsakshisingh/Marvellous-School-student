@@ -1,22 +1,19 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { 
-  Search, 
-  Filter, 
-  Play, 
-  Eye, 
-  Clock, 
-  BookOpen, 
-  Award, 
-  Star,
-  Users,
-  ChevronDown,
-  Timer,
-  Target,
-  CheckCircle,
+import {
   AlertCircle,
-  Loader
+  Award,
+  BookOpen,
+  CheckCircle,
+  Clock,
+  Eye,
+  Filter,
+  Loader,
+  Play,
+  Search,
+  Star,
+  Users
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 const API_BASE_URL = 'https://a2.onetradebot.com/api'
@@ -32,6 +29,11 @@ const BrowseQuizzes = () => {
   
   const [selectedQuiz, setSelectedQuiz] = useState(null)
   const [showModal, setShowModal] = useState(false)
+  const [showStartModal, setShowStartModal] = useState(false)
+  const [agreedToTerms, setAgreedToTerms] = useState(false)
+  const [cameraPermission, setCameraPermission] = useState(null)
+  const [micPermission, setMicPermission] = useState(null)
+  const [permissionStep, setPermissionStep] = useState('agreement') // 'agreement', 'permissions', 'starting'
   
   const [quizzes, setQuizzes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -40,6 +42,14 @@ const BrowseQuizzes = () => {
   const [attemptingQuiz, setAttemptingQuiz] = useState(null)
   const [userAttempts, setUserAttempts] = useState({}) // examId → boolean (has attempted)
   const [examHistory, setExamHistory] = useState([]) // Store full exam history
+  
+  // Questions filter state
+  const [filteredQuestions, setFilteredQuestions] = useState([])
+  const [loadingQuestions, setLoadingQuestions] = useState(false)
+  const [selectedCategory, setSelectedCategory] = useState('')
+  const [selectedSubCategory, setSelectedSubCategory] = useState('')
+  const [selectedSubject, setSelectedSubject] = useState('')
+  const [showQuestionsModal, setShowQuestionsModal] = useState(false)
 
   // Fetch exams + user's attempt status
   useEffect(() => {
@@ -56,7 +66,7 @@ const BrowseQuizzes = () => {
           return
         }
 
-        // 1. Fetch all published exams
+        // 1. Fetch all published exams (general list)
         const examsRes = await fetch(`${API_BASE_URL}/exams/list`, {
           method: 'GET',
           headers: {
@@ -72,9 +82,12 @@ const BrowseQuizzes = () => {
           return
         }
 
-        if (!examsRes.ok) throw new Error('Failed to fetch exams')
+        if (!examsRes.ok) {
+          throw new Error('Failed to fetch exams')
+        }
 
         const examsData = await examsRes.json()
+        console.log('Available exams:', examsData)
 
         // 2. Fetch user's exam history
         let attemptsMap = {}
@@ -103,7 +116,7 @@ const BrowseQuizzes = () => {
           console.warn("Could not fetch exam history:", e)
         }
 
-        // Transform data
+        // Transform exams data
         const now = new Date()
         const transformed = examsData
           .filter(exam => exam.isPublished)
@@ -161,6 +174,122 @@ const BrowseQuizzes = () => {
     fetchExamsAndAttempts()
   }, [navigate])
 
+  // Function to fetch filtered questions
+  const fetchFilteredQuestions = async (categoryId, subCategoryId, subjectId) => {
+    if (!categoryId || !subCategoryId || !subjectId) {
+      alert('Please select category, subcategory, and subject to filter questions')
+      return
+    }
+
+    try {
+      setLoadingQuestions(true)
+      const token = localStorage.getItem('accessToken')
+      
+      if (!token) {
+        alert('Please login to view questions')
+        return
+      }
+
+      const response = await fetch(
+        `https://a2.onetradebot.com/api/questions/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`, 
+        {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch questions: ${response.status}`)
+      }
+
+      const data = await response.json()
+      setFilteredQuestions(Array.isArray(data) ? data : data.questions || [])
+      setShowQuestionsModal(true)
+      
+      console.log('Filtered questions:', data)
+    } catch (error) {
+      console.error('Error fetching filtered questions:', error)
+      alert('Failed to fetch questions. Please try again.')
+    } finally {
+      setLoadingQuestions(false)
+    }
+  }
+
+  // Handle filter button click
+  const handleFilterQuestions = () => {
+    if (!selectedCategory || !selectedSubCategory || !selectedSubject) {
+      alert('Please select category, subcategory, and subject')
+      return
+    }
+    fetchFilteredQuestions(selectedCategory, selectedSubCategory, selectedSubject)
+  }
+
+  // Function to request camera and microphone permissions
+  const requestPermissions = async () => {
+    try {
+      setPermissionStep('permissions')
+      
+      // Request camera and microphone permissions
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: true, 
+        audio: true 
+      })
+      
+      setCameraPermission('granted')
+      setMicPermission('granted')
+      
+      // Stop the stream immediately as we only needed to check permissions
+      stream.getTracks().forEach(track => track.stop())
+      
+      return true
+    } catch (error) {
+      console.error('Permission error:', error)
+      
+      if (error.name === 'NotAllowedError') {
+        setCameraPermission('denied')
+        setMicPermission('denied')
+        alert('Camera and microphone access is required for quiz monitoring. Please allow permissions and try again.')
+      } else if (error.name === 'NotFoundError') {
+        alert('Camera or microphone not found. Please check your hardware.')
+      } else {
+        alert('Failed to access camera and microphone. Please check your permissions.')
+      }
+      
+      return false
+    }
+  }
+
+  // Handle quiz start button click - show modal first
+  const handleQuizStartClick = (quiz) => {
+    setSelectedQuiz(quiz)
+    setShowStartModal(true)
+    setPermissionStep('agreement')
+    setAgreedToTerms(false)
+    setCameraPermission(null)
+    setMicPermission(null)
+  }
+
+  // Start quiz after all permissions are granted
+  const proceedToQuiz = async () => {
+    if (!selectedQuiz || !agreedToTerms || cameraPermission !== 'granted' || micPermission !== 'granted') {
+      return
+    }
+
+    setPermissionStep('starting')
+    
+    try {
+      const success = await handleStartExam(selectedQuiz.id)
+      if (success) {
+        setShowStartModal(false)
+      }
+    } catch (error) {
+      console.error('Quiz start error:', error)
+      setPermissionStep('permissions')
+    }
+  }
+
   const handleStartExam = async (examId) => {
     try {
       console.log('Starting exam with ID:', examId); // Debug log
@@ -214,10 +343,12 @@ const BrowseQuizzes = () => {
       // Success → navigate
       console.log('Navigating to take-quiz with ID:', examId); // Debug log
       navigate(`/take-quiz/${examId}`)
+      return true // Return success
 
     } catch (err) {
       console.error('Start exam error:', err)
       alert('Something went wrong. Please check if backend server is running.')
+      return false // Return failure
     } finally {
       setAttemptingQuiz(null)
     }
@@ -370,7 +501,7 @@ const BrowseQuizzes = () => {
           </button>
 
           <button
-            onClick={() => handleStartExam(quiz.id)}
+            onClick={() => handleQuizStartClick(quiz)}
             disabled={disabled || attemptingQuiz === quiz.id}
             className={`flex-1 flex items-center justify-center px-3 py-2 rounded-lg transition-colors ${buttonClass} disabled:opacity-60`}
           >
@@ -451,6 +582,63 @@ const BrowseQuizzes = () => {
         </div>
       </div>
 
+      {/* Questions Filter Section */}
+      <div className="bg-white rounded-xl p-6 shadow">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">Filter Questions by Category</h2>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+            <input
+              type="text"
+              placeholder="Enter Category ID"
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Subcategory</label>
+            <input
+              type="text"
+              placeholder="Enter Subcategory ID"
+              value={selectedSubCategory}
+              onChange={(e) => setSelectedSubCategory(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+            <input
+              type="text"
+              placeholder="Enter Subject ID"
+              value={selectedSubject}
+              onChange={(e) => setSelectedSubject(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">&nbsp;</label>
+            <button
+              onClick={handleFilterQuestions}
+              disabled={loadingQuestions}
+              className="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+            >
+              {loadingQuestions ? (
+                <>
+                  <Loader className="w-4 h-4 mr-2 animate-spin" />
+                  Loading...
+                </>
+              ) : (
+                <>
+                  <Filter className="w-4 h-4 mr-2" />
+                  Filter Questions
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
       {error && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start space-x-3">
           <AlertCircle className="w-5 h-5 text-red-600 mt-0.5" />
@@ -490,6 +678,273 @@ const BrowseQuizzes = () => {
           quiz={selectedQuiz} 
           onClose={() => { setShowModal(false); setSelectedQuiz(null) }} 
         />
+      )}
+
+      {/* Quiz Start Modal with Permission Flow */}
+      {showStartModal && selectedQuiz && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-xl font-bold text-gray-900">Start Quiz</h2>
+                <button
+                  onClick={() => setShowStartModal(false)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Quiz Information */}
+              <div className="bg-gray-50 p-4 rounded-lg mb-6">
+                <h3 className="font-semibold text-lg mb-2">{selectedQuiz.title}</h3>
+                <p className="text-gray-600 mb-3">{selectedQuiz.description}</p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                  <div>
+                    <span className="text-gray-500">Questions:</span>
+                    <p className="font-medium">{selectedQuiz.questions}</p>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Duration:</span>
+                    <p className="font-medium">{selectedQuiz.duration} min</p>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Points:</span>
+                    <p className="font-medium">{selectedQuiz.points}</p>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Fee:</span>
+                    <p className="font-medium">{selectedQuiz.fee > 0 ? `₹${selectedQuiz.fee}` : 'Free'}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 1: Agreement */}
+              {permissionStep === 'agreement' && (
+                <div className="space-y-4">
+                  <h3 className="font-semibold text-lg">Quiz Instructions & Rules</h3>
+                  <div className="bg-blue-50 p-4 rounded-lg space-y-3 text-sm">
+                    <p>• Read all questions carefully before answering</p>
+                    <p>• Each question has only one correct answer</p>
+                    <p>• Once you submit, you cannot change your answer</p>
+                    <p>• Camera and microphone monitoring is required for exam integrity</p>
+                    <p>• Any form of cheating will result in automatic disqualification</p>
+                    <p>• You have {selectedQuiz.duration} minutes to complete the quiz</p>
+                    {selectedQuiz.negativeMarking > 0 && (
+                      <p className="text-red-600">• Negative marking: {selectedQuiz.negativeMarking}x for wrong answers</p>
+                    )}
+                  </div>
+                  
+                  <label className="flex items-center space-x-3">
+                    <input
+                      type="checkbox"
+                      checked={agreedToTerms}
+                      onChange={(e) => setAgreedToTerms(e.target.checked)}
+                      className="w-4 h-4 text-blue-600"
+                    />
+                    <span className="text-sm">I have read and agree to all the quiz rules and instructions</span>
+                  </label>
+
+                  <div className="flex space-x-3 pt-4">
+                    <button
+                      onClick={() => setShowStartModal(false)}
+                      className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={requestPermissions}
+                      disabled={!agreedToTerms}
+                      className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      I Agree & Continue
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 2: Camera/Mic Permissions */}
+              {permissionStep === 'permissions' && (
+                <div className="space-y-4">
+                  <h3 className="font-semibold text-lg">Camera & Microphone Access</h3>
+                  <p className="text-gray-600 text-sm">
+                    For quiz monitoring and security purposes, we need access to your camera and microphone.
+                  </p>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between p-3 border rounded-lg">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                          📹
+                        </div>
+                        <span>Camera Access</span>
+                      </div>
+                      <div className={`px-3 py-1 rounded-full text-sm ${
+                        cameraPermission === 'granted' ? 'bg-green-100 text-green-700' :
+                        cameraPermission === 'denied' ? 'bg-red-100 text-red-700' :
+                        'bg-gray-100 text-gray-600'
+                      }`}>
+                        {cameraPermission === 'granted' ? 'Allowed' :
+                         cameraPermission === 'denied' ? 'Denied' : 'Pending'}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between p-3 border rounded-lg">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                          🎤
+                        </div>
+                        <span>Microphone Access</span>
+                      </div>
+                      <div className={`px-3 py-1 rounded-full text-sm ${
+                        micPermission === 'granted' ? 'bg-green-100 text-green-700' :
+                        micPermission === 'denied' ? 'bg-red-100 text-red-700' :
+                        'bg-gray-100 text-gray-600'
+                      }`}>
+                        {micPermission === 'granted' ? 'Allowed' :
+                         micPermission === 'denied' ? 'Denied' : 'Pending'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex space-x-3 pt-4">
+                    <button
+                      onClick={() => setShowStartModal(false)}
+                      className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                    {cameraPermission === 'granted' && micPermission === 'granted' ? (
+                      <button
+                        onClick={proceedToQuiz}
+                        className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center justify-center"
+                      >
+                        <Play className="w-4 h-4 mr-2" />
+                        Start Quiz
+                      </button>
+                    ) : (
+                      <button
+                        onClick={requestPermissions}
+                        className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                      >
+                        Grant Permissions
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3: Starting Quiz */}
+              {permissionStep === 'starting' && (
+                <div className="space-y-4 text-center">
+                  <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto">
+                    <Loader className="w-8 h-8 text-blue-600 animate-spin" />
+                  </div>
+                  <h3 className="font-semibold text-lg">Starting Quiz...</h3>
+                  <p className="text-gray-600">Please wait while we prepare your quiz environment.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Filtered Questions Modal */}
+      {showQuestionsModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="p-6 border-b border-gray-200 flex justify-between items-center">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Filtered Questions</h2>
+                <p className="text-sm text-gray-600 mt-1">
+                  Found {filteredQuestions.length} questions for the selected category, subcategory, and subject
+                </p>
+              </div>
+              <button
+                onClick={() => setShowQuestionsModal(false)}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1">
+              {filteredQuestions.length === 0 ? (
+                <div className="text-center py-12">
+                  <BookOpen className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No Questions Found</h3>
+                  <p className="text-gray-600">No questions match your filter criteria</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredQuestions.map((question, index) => (
+                    <div key={question._id || index} className="bg-gray-50 p-4 rounded-lg border">
+                      <div className="flex justify-between items-start mb-3">
+                        <h3 className="font-medium text-gray-900">Question {index + 1}</h3>
+                        <div className="flex items-center space-x-2">
+                          <span className={`px-2 py-1 text-xs rounded-full ${
+                            question.difficulty === 'easy' ? 'bg-green-100 text-green-700' :
+                            question.difficulty === 'medium' ? 'bg-yellow-100 text-yellow-700' :
+                            'bg-red-100 text-red-700'
+                          }`}>
+                            {question.difficulty || 'Medium'}
+                          </span>
+                          <span className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-full">
+                            {question.type || 'MCQ'}
+                          </span>
+                        </div>
+                      </div>
+                      
+                      <p className="text-gray-800 mb-3">{question.question || question.text}</p>
+                      
+                      {question.options && question.options.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-sm font-medium text-gray-700">Options:</p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {question.options.map((option, optIndex) => (
+                              <div 
+                                key={optIndex} 
+                                className={`p-2 rounded border text-sm ${
+                                  option.isCorrect ? 'bg-green-50 border-green-200 text-green-800' :
+                                  'bg-white border-gray-200 text-gray-700'
+                                }`}
+                              >
+                                <span className="font-medium">{String.fromCharCode(65 + optIndex)}.</span> {option.text}
+                                {option.isCorrect && <span className="ml-2 text-green-600">✓</span>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      
+                      {question.explanation && (
+                        <div className="mt-3 p-3 bg-blue-50 rounded border border-blue-200">
+                          <p className="text-sm font-medium text-blue-900 mb-1">Explanation:</p>
+                          <p className="text-sm text-blue-800">{question.explanation}</p>
+                        </div>
+                      )}
+                      
+                      <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
+                        <span>Points: {question.points || 1}</span>
+                        <span>Category: {question.category?.name || 'N/A'}</span>
+                        <span>Subject: {question.subject?.name || 'N/A'}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="p-6 border-t border-gray-200 flex justify-end">
+              <button
+                onClick={() => setShowQuestionsModal(false)}
+                className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

@@ -1,33 +1,170 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { 
-  BookOpen, 
-  Trophy, 
-  Clock, 
-  Target, 
-  Award, 
-  Star,
-  Play,
-  Eye,
-  Calendar,
-  TrendingUp,
-  Wallet,
-  User,
-  History,
-  ChevronRight,
-  Timer,
+import {
+  Award,
+  BookOpen,
   CheckCircle,
-  XCircle,
+  ChevronRight,
+  Clock,
+  Eye,
+  FileText,
+  History,
   Loader,
-  FileText
+  Play,
+  Target,
+  Timer,
+  Trophy,
+  Wallet,
+  XCircle
 } from 'lucide-react'
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import AnswerKeyViewer from '../components/AnswerKeyViewer'
+import { useAuth } from '../contexts/AuthContext'
 
 const API_BASE_URL = 'https://a2.onetradebot.com/api';
 
+// Create a simple categories preview component
+const CategoriesPreview = () => {
+  const [categories, setCategories] = useState([])
+  const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  
+  // Get token from multiple sources for reliability
+  const token = user?.accessToken || user?.token || localStorage.getItem('accessToken')
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      if (!token) {
+        console.log('No token found for categories')
+        setLoading(false)
+        return
+      }
+      
+      try {
+        console.log('Fetching categories for student...')
+        
+        let response
+        let data
+        
+        // Try multiple endpoints in order
+        const endpoints = [
+          '/categories/allowed-for-student',
+          '/categories/student-allowed',  
+          '/categories/list',
+          '/categories'
+        ]
+        
+        for (const endpoint of endpoints) {
+          try {
+            console.log(`Trying endpoint: ${endpoint}`)
+            response = await fetch(`${API_BASE_URL}${endpoint}`, {
+              headers: { 
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              }
+            })
+            
+            console.log(`Response status for ${endpoint}:`, response.status)
+            
+            if (response.ok) {
+              data = await response.json()
+              console.log(`Success with endpoint ${endpoint}:`, data)
+              break
+            } else if (response.status === 401) {
+              console.log('Token expired, redirecting to login')
+              navigate('/login')
+              return
+            }
+          } catch (endpointError) {
+            console.log(`Error with endpoint ${endpoint}:`, endpointError)
+            continue
+          }
+        }
+        
+        if (data) {
+          const categoriesArray = Array.isArray(data) ? data : (data.categories || data.data || [])
+          setCategories(categoriesArray)
+          console.log('Categories set:', categoriesArray.length, 'items')
+        } else {
+          console.error('All category endpoints failed')
+          setCategories([])
+        }
+      } catch (err) {
+        console.error('Error fetching categories:', err)
+        setCategories([])
+      } finally {
+        setLoading(false)
+      }
+    }
+    
+    fetchCategories()
+  }, [token, navigate])
+
+  if (loading) {
+    return (
+      <div className="bg-white rounded-xl p-6 card-shadow">
+        <div className="animate-pulse">
+          <div className="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
+          <div className="space-y-3">
+            <div className="h-3 bg-gray-200 rounded"></div>
+            <div className="h-3 bg-gray-200 rounded w-5/6"></div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="bg-white rounded-xl p-6 card-shadow">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-semibold text-gray-900">Available Categories</h3>
+        <button 
+          onClick={() => navigate('/student-categories')}
+          className="text-blue-600 hover:text-blue-700 flex items-center space-x-1 text-sm"
+        >
+          <span>View All</span>
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+      
+      {categories.length === 0 ? (
+        <div className="text-center py-4">
+          <p className="text-gray-500">No categories available</p>
+          <p className="text-xs text-gray-400 mt-1">Check console for debugging info</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {categories.slice(0, 4).map((category) => {
+            console.log('Rendering category:', category)
+            return (
+              <div
+                key={category._id || category.id || Math.random()}
+                className="p-3 border border-gray-200 rounded-lg hover:border-blue-300 transition-colors cursor-pointer"
+                onClick={() => navigate('/student-categories')}
+              >
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                    <BookOpen className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <h4 className="font-medium text-gray-900 text-sm">{category.name || 'Unnamed Category'}</h4>
+                    {category.description && (
+                      <p className="text-xs text-gray-600 mt-1 truncate">{category.description}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 const UserDashboard = () => {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [selectedQuiz, setSelectedQuiz] = useState(null)
   const [loading, setLoading] = useState(true)
   const [profileData, setProfileData] = useState(null)
@@ -44,18 +181,24 @@ const UserDashboard = () => {
     { title: 'Reward Points', value: '0', change: 'Loading...', color: 'bg-orange-500', icon: Wallet }
   ])
 
-  const token = localStorage.getItem('accessToken')
+  // Get token from multiple sources for reliability
+  const token = user?.accessToken || user?.token || localStorage.getItem('accessToken')
+  
+  console.log('UserDashboard - User:', user)
+  console.log('UserDashboard - Token available:', !!token)
 
   // Fetch all dashboard data
   useEffect(() => {
     const fetchDashboardData = async () => {
       if (!token) {
+        console.log('No token found, redirecting to login')
         navigate('/login')
         return
       }
 
       try {
         setLoading(true)
+        console.log('Starting dashboard data fetch...')
 
         // Fetch profile
         const profileRes = await fetch(`${API_BASE_URL}/auth/profile`, {
@@ -63,7 +206,10 @@ const UserDashboard = () => {
         })
         if (profileRes.ok) {
           const profile = await profileRes.json()
+          console.log('Profile fetched successfully:', profile?.name || profile?.email)
           setProfileData(profile)
+        } else {
+          console.error('Failed to fetch profile:', profileRes.status)
         }
 
         // Fetch published exams
@@ -329,6 +475,9 @@ const UserDashboard = () => {
           )
         })}
       </div>
+
+      {/* Categories Preview */}
+      <CategoriesPreview />
 
       {/* Available Quizzes */}
       <div className="bg-white rounded-xl p-6 card-shadow">

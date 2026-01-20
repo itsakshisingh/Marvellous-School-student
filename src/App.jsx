@@ -49,6 +49,9 @@ import ParentNotifications from './pages/ParentNotifications'
 import ParentRewardWallet from './pages/ParentRewardWallet'
 import ParentSettings from './pages/ParentSettings'
 import ProgressReports from './pages/ProgressReports'
+// Student Pages
+import StudentCategories from './pages/StudentCategories'
+import StudentProfile from './pages/StudentProfile'
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -75,7 +78,7 @@ function DashboardRoute() {
     return <AdminDashboard />
   } else if (user?.role === 'teacher') {
     return <TeacherDashboard />
-  } else if (user?.role === 'user') {
+  } else if (user?.role === 'student' || user?.role === 'user') {
     return <UserDashboard />
   } else if (user?.role === 'parent') {
     return <ParentsDashboard />
@@ -130,6 +133,8 @@ function App() {
               <Route path="answer-keys" element={<AnswerKeys />} />
               
               {/* User Panel Routes */}
+              <Route path="student-categories" element={<StudentCategories />} />
+              <Route path="student-profile" element={<StudentProfile />} />
               <Route path="browse-quizzes" element={<BrowseQuizzes />} />
               <Route path="take-quiz/:examId" element={<TakeQuiz />} />
               <Route path="my-results" element={<MyResults />} />

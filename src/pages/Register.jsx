@@ -1,6 +1,6 @@
+import { AlertCircle, BookOpen, Calendar, Camera, CheckCircle, Eye, EyeOff, Lock, Mail, MapPin, Phone, School, Shield, Trophy, User, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { Eye, EyeOff, Lock, Mail, User, Shield, UserPlus, CheckCircle, AlertCircle } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -8,7 +8,20 @@ const Register = () => {
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'super_admin'
+    role: 'teacher',
+    // Student specific fields
+    username: '',
+    gender: '',
+    dob: '',
+    fatherName: '',
+    chooseLevel: '',
+    chooseTerm: '',
+    className: '',
+    schoolName: '',
+    phone: '',
+    billingAddress: '',
+    competitionLevel: '',
+    photo: null
   })
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -42,20 +55,119 @@ const Register = () => {
       return
     }
 
+    // Student specific validation
+    if (formData.role === 'student') {
+      if (!formData.username.trim()) {
+        setError('Username is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.gender) {
+        setError('Gender is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.dob) {
+        setError('Date of Birth is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.fatherName.trim()) {
+        setError('Father\'s Name is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.className) {
+        setError('Class is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.schoolName.trim()) {
+        setError('School Name is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.phone.trim()) {
+        setError('Phone number is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.billingAddress.trim()) {
+        setError('Address is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.competitionLevel) {
+        setError('Competition Level is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.chooseLevel) {
+        setError('Choose Level is required for students')
+        setLoading(false)
+        return
+      }
+      
+      if (!formData.chooseTerm) {
+        setError('Choose Term is required for students')
+        setLoading(false)
+        return
+      }
+    }
+
     try {
-      // API call to backend
-      const response = await fetch('https://a2.onetradebot.com/api/auth/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          email: formData.email,
-          password: formData.password,
-          role: formData.role
+      let response;
+      
+      if (formData.role === 'student') {
+        // Student registration with FormData for file upload
+        const studentFormData = new FormData()
+        studentFormData.append('name', formData.name)
+        studentFormData.append('email', formData.email)
+        studentFormData.append('password', formData.password)
+        studentFormData.append('username', formData.username)
+        studentFormData.append('gender', formData.gender)
+        studentFormData.append('dob', formData.dob)
+        studentFormData.append('fatherName', formData.fatherName)
+        studentFormData.append('chooseLevel', formData.chooseLevel)
+        studentFormData.append('chooseTerm', formData.chooseTerm)
+        studentFormData.append('className', formData.className)
+        studentFormData.append('schoolName', formData.schoolName)
+        studentFormData.append('phone', formData.phone)
+        studentFormData.append('billingAddress', formData.billingAddress)
+        studentFormData.append('competitionLevel', formData.competitionLevel)
+        
+        if (formData.photo) {
+          studentFormData.append('photo', formData.photo)
+        }
+        
+        response = await fetch('https://a2.onetradebot.com/api/auth/student-register', {
+          method: 'POST',
+          body: studentFormData
         })
-      })
+      } else {
+        // Regular registration for teacher/parent
+        response = await fetch('https://a2.onetradebot.com/api/auth/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: formData.name,
+            email: formData.email,
+            password: formData.password,
+            role: formData.role
+          })
+        })
+      }
 
       const data = await response.json()
 
@@ -83,8 +195,16 @@ const Register = () => {
     if (error) setError('')
   }
 
+  const handleFileChange = (e) => {
+    setFormData({
+      ...formData,
+      photo: e.target.files[0]
+    })
+    if (error) setError('')
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-purple-50 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-purple-50 px-4 sm:px-6 lg:px-8 py-8">
       <div className="max-w-md w-full space-y-8">
         {/* Header */}
         <div className="text-center">
@@ -98,7 +218,7 @@ const Register = () => {
         </div>
 
         {/* Registration Form */}
-        <div className="bg-white rounded-2xl shadow-xl p-8">
+        <div className="bg-white rounded-2xl shadow-xl p-8 max-h-[80vh] overflow-y-auto">{/* Form content will go here */}
           <form className="space-y-6" onSubmit={handleSubmit}>
             {/* Error Message */}
             {error && (
@@ -130,8 +250,6 @@ const Register = () => {
                   onChange={handleChange}
                   className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 >
-                  <option value="super_admin">Super Admin</option>
-                  <option value="admin">Admin</option>
                   <option value="teacher">Teacher</option>
                   <option value="student">Student</option>
                   <option value="parent">Parent</option>
@@ -179,6 +297,274 @@ const Register = () => {
                 />
               </div>
             </div>
+
+            {/* Student-specific fields */}
+            {formData.role === 'student' && (
+              <>
+                {/* Username Field */}
+                <div>
+                  <label htmlFor="username" className="block text-sm font-medium text-gray-700 mb-2">
+                    Username
+                  </label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      id="username"
+                      name="username"
+                      type="text"
+                      required
+                      value={formData.username}
+                      onChange={handleChange}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      placeholder="Enter unique username"
+                    />
+                  </div>
+                </div>
+
+                {/* Gender Field */}
+                <div>
+                  <label htmlFor="gender" className="block text-sm font-medium text-gray-700 mb-2">
+                    Gender
+                  </label>
+                  <div className="relative">
+                    <Users className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <select
+                      id="gender"
+                      name="gender"
+                      value={formData.gender}
+                      onChange={handleChange}
+                      required
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    >
+                      <option value="">Select Gender</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Date of Birth Field */}
+                <div>
+                  <label htmlFor="dob" className="block text-sm font-medium text-gray-700 mb-2">
+                    Date of Birth
+                  </label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      id="dob"
+                      name="dob"
+                      type="date"
+                      required
+                      value={formData.dob}
+                      onChange={handleChange}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Father's Name Field */}
+                <div>
+                  <label htmlFor="fatherName" className="block text-sm font-medium text-gray-700 mb-2">
+                    Father's Name
+                  </label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      id="fatherName"
+                      name="fatherName"
+                      type="text"
+                      required
+                      value={formData.fatherName}
+                      onChange={handleChange}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      placeholder="Enter father's name"
+                    />
+                  </div>
+                </div>
+
+                {/* Class Name Field */}
+                <div>
+                  <label htmlFor="className" className="block text-sm font-medium text-gray-700 mb-2">
+                    Class
+                  </label>
+                  <div className="relative">
+                    <BookOpen className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <select
+                      id="className"
+                      name="className"
+                      value={formData.className}
+                      onChange={handleChange}
+                      required
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    >
+                      <option value="">Select Class</option>
+                      <option value="1st">1st</option>
+                      <option value="2nd">2nd</option>
+                      <option value="3rd">3rd</option>
+                      <option value="4th">4th</option>
+                      <option value="5th">5th</option>
+                      <option value="6th">6th</option>
+                      <option value="7th">7th</option>
+                      <option value="8th">8th</option>
+                      <option value="9th">9th</option>
+                      <option value="10th">10th</option>
+                      <option value="11th">11th</option>
+                      <option value="12th">12th</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* School Name Field */}
+                <div>
+                  <label htmlFor="schoolName" className="block text-sm font-medium text-gray-700 mb-2">
+                    School Name
+                  </label>
+                  <div className="relative">
+                    <School className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      id="schoolName"
+                      name="schoolName"
+                      type="text"
+                      required
+                      value={formData.schoolName}
+                      onChange={handleChange}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      placeholder="Enter school name"
+                    />
+                  </div>
+                </div>
+
+                {/* Phone Field */}
+                <div>
+                  <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-2">
+                    Phone Number
+                  </label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      required
+                      value={formData.phone}
+                      onChange={handleChange}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      placeholder="Enter phone number"
+                    />
+                  </div>
+                </div>
+
+                {/* Billing Address Field */}
+                <div>
+                  <label htmlFor="billingAddress" className="block text-sm font-medium text-gray-700 mb-2">
+                    Address
+                  </label>
+                  <div className="relative">
+                    <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <textarea
+                      id="billingAddress"
+                      name="billingAddress"
+                      required
+                      value={formData.billingAddress}
+                      onChange={handleChange}
+                      rows={3}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
+                      placeholder="Enter complete address"
+                    />
+                  </div>
+                </div>
+
+                {/* Competition Level Field */}
+                <div>
+                  <label htmlFor="competitionLevel" className="block text-sm font-medium text-gray-700 mb-2">
+                    Competition Level
+                  </label>
+                  <div className="relative">
+                    <Trophy className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <select
+                      id="competitionLevel"
+                      name="competitionLevel"
+                      value={formData.competitionLevel}
+                      onChange={handleChange}
+                      required
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    >
+                      <option value="">Select Competition Level</option>
+                      <option value="District">District</option>
+                      <option value="State">State</option>
+                      <option value="National">National</option>
+                      <option value="International">International</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Choose Level Field */}
+                <div>
+                  <label htmlFor="chooseLevel" className="block text-sm font-medium text-gray-700 mb-2">
+                    Choose Level
+                  </label>
+                  <div className="relative">
+                    <BookOpen className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <select
+                      id="chooseLevel"
+                      name="chooseLevel"
+                      value={formData.chooseLevel}
+                      onChange={handleChange}
+                      required
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    >
+                      <option value="">Select Level</option>
+                      <option value="Level 1">Level 1</option>
+                      <option value="Level 2">Level 2</option>
+                      <option value="Level 3">Level 3</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Choose Term Field */}
+                <div>
+                  <label htmlFor="chooseTerm" className="block text-sm font-medium text-gray-700 mb-2">
+                    Choose Term
+                  </label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <select
+                      id="chooseTerm"
+                      name="chooseTerm"
+                      value={formData.chooseTerm}
+                      onChange={handleChange}
+                      required
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    >
+                      <option value="">Select Term</option>
+                      <option value="Term 1">Term 1</option>
+                      <option value="Term 2">Term 2</option>
+                      <option value="Term 3">Term 3</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Photo Upload Field */}
+                <div>
+                  <label htmlFor="photo" className="block text-sm font-medium text-gray-700 mb-2">
+                    Profile Photo (Optional)
+                  </label>
+                  <div className="relative">
+                    <Camera className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      id="photo"
+                      name="photo"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                    />
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">Upload a recent photo (JPG, PNG, GIF)</p>
+                </div>
+              </>
+            )}
 
             {/* Password Field */}
             <div>
@@ -285,7 +671,10 @@ const Register = () => {
                 <div>
                   <h4 className="text-sm font-medium text-gray-900 mb-1">Backend Integration</h4>
                   <p className="text-xs text-gray-600">
-                    API Endpoint: <code className="bg-gray-100 px-1 rounded">POST /api/auth/register</code>
+                    Teacher/Parent API: <code className="bg-gray-100 px-1 rounded">POST /api/auth/register</code>
+                  </p>
+                  <p className="text-xs text-gray-600">
+                    Student API: <code className="bg-gray-100 px-1 rounded">POST /api/auth/student-register</code>
                   </p>
                   <p className="text-xs text-gray-600 mt-1">
                     Server: <code className="bg-gray-100 px-1 rounded">https://a2.onetradebot.com</code>

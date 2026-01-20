@@ -110,10 +110,21 @@ const AnswerKeys = () => {
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0]
     if (selectedFile) {
+      // Check file size (5MB limit)
+      const maxSizeInMB = 5
+      const maxSizeInBytes = maxSizeInMB * 1024 * 1024
+      
+      if (selectedFile.size > maxSizeInBytes) {
+        alert(`File size should not exceed ${maxSizeInMB}MB. Your file is ${(selectedFile.size / (1024 * 1024)).toFixed(2)}MB`)
+        e.target.value = '' // Clear the input
+        return
+      }
+      
       // Validate file type
       const allowedTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'image/jpeg', 'image/png']
       if (!allowedTypes.includes(selectedFile.type)) {
         alert('Please upload PDF, Excel, or Image files only')
+        e.target.value = '' // Clear the input
         return
       }
       setFile(selectedFile)
@@ -193,7 +204,10 @@ const AnswerKeys = () => {
           },
           body: JSON.stringify({
             exam: selectedExam,
-            answers: manualAnswers,
+            answers: manualAnswers.map(answer => ({
+              question: answer.question,
+              answer: answer.correctAnswer  // Map correctAnswer to answer for API consistency
+            })),
             publishAt: publishAt || undefined
           })
         })
@@ -242,8 +256,14 @@ const AnswerKeys = () => {
           setPublishAt('')
           fetchAnswerKeys()
         } else {
-          const error = await res.json()
-          alert(`Upload failed: ${error.message}`)
+          // Handle different types of errors
+          if (res.status === 413 || res.headers.get('content-type')?.includes('text/html')) {
+            // File too large or server error page
+            alert('File is too large. Please upload a file smaller than 5MB.')
+          } else {
+            const error = await res.json()
+            alert(`Upload failed: ${error.message}`)
+          }
         }
       }
     } catch (err) {
@@ -558,10 +578,10 @@ const AnswerKeys = () => {
                       >
                         <Upload className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                         <p className="text-sm text-gray-600 mb-1">
-                          {file ? file.name : 'Click to upload or drag and drop'}
+                          {file ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)}MB)` : 'Click to upload or drag and drop'}
                         </p>
                         <p className="text-xs text-gray-500">
-                          PDF, Excel or Image (Max 10MB) - You can set release date first
+                          PDF, Excel or Image (Max 5MB) - You can set release date first
                         </p>
                       </label>
                     </div>

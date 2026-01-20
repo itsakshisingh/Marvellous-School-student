@@ -1,15 +1,15 @@
 import {
-    AlertCircle,
-    ArrowLeft,
-    BookOpen,
-    CheckCircle,
-    Edit3,
-    Loader,
-    Plus,
-    RefreshCw,
-    Save,
-    Trash2,
-    X
+  AlertCircle,
+  ArrowLeft,
+  BookOpen,
+  CheckCircle,
+  Edit3,
+  Loader,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+  X
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -28,6 +28,7 @@ const CreateSubject = () => {
   const [categories, setCategories] = useState([])
   const [subcategories, setSubcategories] = useState([])
   const [subjects, setSubjects] = useState([])
+  const [allSubjects, setAllSubjects] = useState([])
   const [editingSubject, setEditingSubject] = useState(null)
   const [editFormData, setEditFormData] = useState({
     name: '',
@@ -35,12 +36,14 @@ const CreateSubject = () => {
   })
   const [loading, setLoading] = useState(false)
   const [subjectsLoading, setSubjectsLoading] = useState(false)
+  const [allSubjectsLoading, setAllSubjectsLoading] = useState(false)
   const [categoriesLoading, setCategoriesLoading] = useState(true)
   const [subcategoriesLoading, setSubcategoriesLoading] = useState(false)
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState('')
   const [editModal, setEditModal] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(null)
+  const [viewAllSubjects, setViewAllSubjects] = useState(false)
 
   // API URLs
   const API_BASE_URL = 'https://a2.onetradebot.com/api'
@@ -109,6 +112,33 @@ const CreateSubject = () => {
       setSubcategories([])
     } finally {
       setSubcategoriesLoading(false)
+    }
+  }
+
+  // Fetch all subjects (without filtering)
+  const fetchAllSubjects = async () => {
+    try {
+      setAllSubjectsLoading(true)
+      const token = getToken()
+      
+      const response = await fetch(`${API_BASE_URL}/subjects/all`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setAllSubjects(data)
+      } else {
+        console.error('Failed to fetch all subjects')
+        setAllSubjects([])
+      }
+    } catch (err) {
+      console.error('Error fetching all subjects:', err)
+      setAllSubjects([])
+    } finally {
+      setAllSubjectsLoading(false)
     }
   }
 
@@ -186,6 +216,11 @@ const CreateSubject = () => {
           fetchSubjects(formData.category, formData.subCategory)
         }
         
+        // Refresh all subjects if viewing all subjects
+        if (viewAllSubjects) {
+          fetchAllSubjects()
+        }
+        
         setTimeout(() => setSuccess(false), 3000)
       } else {
         const errorData = await response.json()
@@ -232,6 +267,11 @@ const CreateSubject = () => {
         if (formData.category && formData.subCategory) {
           fetchSubjects(formData.category, formData.subCategory)
         }
+        
+        // Refresh all subjects if viewing all subjects
+        if (viewAllSubjects) {
+          fetchAllSubjects()
+        }
       } else {
         const errorData = await response.json()
         setError(errorData.message || 'Failed to update subject')
@@ -263,6 +303,11 @@ const CreateSubject = () => {
         // Refresh subjects list
         if (formData.category && formData.subCategory) {
           fetchSubjects(formData.category, formData.subCategory)
+        }
+        
+        // Refresh all subjects if viewing all subjects
+        if (viewAllSubjects) {
+          fetchAllSubjects()
         }
       } else {
         const errorData = await response.json()
@@ -498,6 +543,86 @@ const CreateSubject = () => {
           </button>
         </form>
       </div>
+
+      {/* View All Subjects Button */}
+      <div className="flex justify-center">
+        <button
+          onClick={() => {
+            setViewAllSubjects(!viewAllSubjects)
+            if (!viewAllSubjects) {
+              fetchAllSubjects()
+            }
+          }}
+          className="bg-indigo-600 text-white py-2 px-6 rounded-lg hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors flex items-center space-x-2"
+        >
+          <BookOpen className="w-4 h-4" />
+          <span>{viewAllSubjects ? 'Hide All Subjects' : 'View All Subjects'}</span>
+        </button>
+      </div>
+
+      {/* All Subjects List */}
+      {viewAllSubjects && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-lg font-semibold text-gray-900">All Subjects</h2>
+            <button
+              onClick={() => fetchAllSubjects()}
+              className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+          </div>
+
+          {allSubjectsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader className="w-6 h-6 animate-spin mr-3" />
+              <span className="text-gray-500">Loading all subjects...</span>
+            </div>
+          ) : allSubjects.length === 0 ? (
+            <div className="text-center py-8">
+              <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+              <p className="text-gray-500">No subjects found.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {allSubjects.map((subject) => (
+                <div
+                  key={subject._id}
+                  className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="text-lg font-medium text-gray-900">{subject.name}</h3>
+                      {subject.description && (
+                        <p className="text-gray-600 mt-1">{subject.description}</p>
+                      )}
+                      <div className="flex items-center text-sm text-gray-500 mt-2">
+                        <span>Category: {subject.category?.name || 'Unknown'}</span>
+                        <span className="mx-2">•</span>
+                        <span>Sub Category: {subject.subCategory?.name || 'Unknown'}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-2 ml-4">
+                      <button
+                        onClick={() => openEditModal(subject)}
+                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => setDeleteConfirm(subject)}
+                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Subjects List */}
       {(formData.category && formData.subCategory) && (

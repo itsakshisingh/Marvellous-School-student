@@ -1,22 +1,22 @@
 import {
-  Award,
-  BarChart3,
-  Bell,
-  BookOpen,
-  CreditCard,
-  FileText,
-  GraduationCap,
-  Layers,
-  LayoutDashboard,
-  LogOut,
-  Plus,
-  Settings,
-  Upload,
-  UserCheck,
-  UserCog,
-  UserPlus,
-  Users,
-  X
+    Award,
+    BarChart3,
+    Bell,
+    BookOpen,
+    CreditCard,
+    FileText,
+    GraduationCap,
+    Layers,
+    LayoutDashboard,
+    LogOut,
+    Plus,
+    Settings,
+    Upload,
+    UserCheck,
+    UserCog,
+    UserPlus,
+    Users,
+    X
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
@@ -74,16 +74,16 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         // { icon: BarChart3, label: 'Analytics', path: '/analytics' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
       ]
-    } else if (user?.role === 'user') {
+    } else if (user?.role === 'student' || user?.role === 'user') {
       return [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
+        { icon: Layers, label: 'Categories', path: '/student-categories' },
         { icon: BookOpen, label: 'Browse Quizzes', path: '/browse-quizzes' },
-        { icon: BookOpen, label: 'take quiz', path: '/take-quiz' },
         { icon: Award, label: 'My Results', path: '/my-results' },
         { icon: BarChart3, label: 'Leaderboard', path: '/leaderboard' },
         { icon: CreditCard, label: 'Reward Wallet', path: '/reward-wallet' },
-        { icon: Users, label: 'Profile', path: '/profile' },
-        { icon: Settings, label: 'Settings', path: '/settings' }
+        { icon: Users, label: 'Profile', path: '/student-profile' },
+        // { icon: Settings, label: 'Settings', path: '/settings' }
       ]
     } else if (user?.role === 'parent') {
       return [

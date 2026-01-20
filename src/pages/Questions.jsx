@@ -3,7 +3,6 @@ import {
   CheckCircle,
   Download,
   Edit,
-  Eye,
   FileText,
   Filter,
   Loader,
@@ -337,7 +336,11 @@ const Questions = () => {
       const payload = {
         questionText: editFormData.questionText,
         type: editFormData.type,
-        options: editFormData.options.map(opt => ({ text: opt.text })).filter(opt => opt.text),
+        options: editFormData.options.map(opt => {
+          // Handle case where opt.text might already be a string or object
+          const textValue = typeof opt.text === 'string' ? opt.text : opt.text?.text || opt.text || '';
+          return { text: textValue };
+        }).filter(opt => opt.text),
         correctAnswer: editFormData.correctAnswer,
         category: editFormData.category,
         subCategory: editFormData.subCategory,
@@ -409,7 +412,7 @@ const Questions = () => {
       subCategory: question.subCategory?._id || '',
       subject: question.subject?._id || '',
       options: question.options && question.options.length > 0 
-        ? question.options.map(opt => ({ text: opt }))
+        ? question.options.map(opt => ({ text: typeof opt === 'string' ? opt : opt.text || opt }))
         : [{ text: '' }, { text: '' }, { text: '' }, { text: '' }],
       correctAnswer: question.correctAnswer || '',
       marks: question.marks || 1,
@@ -848,13 +851,6 @@ const Questions = () => {
                 </div>
 
                 <div className="flex flex-col space-y-1 sm:flex-row sm:space-y-0 sm:space-x-1 flex-shrink-0">
-                  <button
-                    onClick={() => {setSelectedQuestion(question); setShowModal(true)}}
-                    className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                    title="View Details"
-                  >
-                    <Eye className="w-4 h-4" />
-                  </button>
                   <button 
                     onClick={() => openEditModal(question)}
                     className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
@@ -1330,6 +1326,33 @@ const Questions = () => {
                   />
                 </div>
               )}
+
+              {/* Marks */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Marks *</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={editFormData.marks}
+                  onChange={(e) => setEditFormData({ ...editFormData, marks: e.target.value })}
+                  placeholder="Enter marks for this question"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                />
+              </div>
+
+              {/* Difficulty */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Difficulty *</label>
+                <select
+                  value={editFormData.difficulty}
+                  onChange={(e) => setEditFormData({ ...editFormData, difficulty: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                >
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
 
               {/* Action Buttons */}
               <div className="flex space-x-3 pt-4 border-t border-gray-200">

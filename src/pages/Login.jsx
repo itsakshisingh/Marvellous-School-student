@@ -1,13 +1,13 @@
-import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
 import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 const Login = () => {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
-    role: 'super_admin'
+    role: 'teacher'
   })
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -30,6 +30,7 @@ const Login = () => {
         body: JSON.stringify({
           email: formData.email,
           password: formData.password,
+          role: formData.role,
         }),
       })
 
@@ -37,6 +38,14 @@ const Login = () => {
       console.log('API Response:', data) // Debug log
 
       if (response.ok) {
+        // Verify that the user's role matches the selected role
+        const userRole = data.user?.role || data.role;
+        if (userRole && userRole !== formData.role) {
+          setError(`Invalid role. You are registered as ${userRole}, but trying to login as ${formData.role}.`);
+          setLoading(false);
+          return;
+        }
+
         // Store tokens in localStorage if they exist
         if (data.accessToken) {
           localStorage.setItem('accessToken', data.accessToken)
@@ -113,11 +122,9 @@ const Login = () => {
                   onChange={handleChange}
                   className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 >
-                  <option value="super_admin">Super Admin</option>
-                  <option value="admin">Admin</option>
                   <option value="teacher">Teacher</option>
-                  <option value="user">User Panel</option>
-                  <option value="parent">Parents User</option>
+                  <option value="student">Student</option>
+                  <option value="parent">Parent</option>
                 </select>
               </div>
             </div>
@@ -215,11 +222,9 @@ const Login = () => {
             </div>
             
             <div className="mt-4 text-xs text-gray-500 space-y-1">
-              <p><strong>Super Admin:</strong> superadmin@example.com / superadmin123</p>
-              <p><strong>Admin:</strong> admin@example.com / admin123</p>
               <p><strong>Teacher:</strong> teacher@test.com / password123</p>
-              <p><strong>User Panel:</strong> student@test.com / password123</p>
-              <p><strong>Parents User:</strong> parent@test.com / password123</p>
+              <p><strong>Student:</strong> student@test.com / password123</p>
+              <p><strong>Parent:</strong> parent@test.com / password123</p>
             </div>
           </div>
 
@@ -239,7 +244,7 @@ const Login = () => {
                 to="/register"
                 className="font-medium text-blue-600 hover:text-blue-500 transition-colors"
               >
-                Create Super Admin Account
+                Create Account
               </Link>
             </div>
           </div>
