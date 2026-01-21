@@ -4,8 +4,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   Clock, Send, AlertCircle, Loader, ArrowLeft, 
   CheckCircle2, Menu, X, ChevronLeft, ChevronRight,
-  AlertTriangle, FileText
+  AlertTriangle, FileText, Calculator as CalcIcon
 } from 'lucide-react';
+import Calculator from '../components/Calculator';
 
 const API_BASE_URL = 'https://a2.onetradebot.com/api';
 
@@ -24,6 +25,9 @@ const TakeQuiz = () => {
   const [saving, setSaving] = useState(false);
   const [showSidebar, setShowSidebar] = useState(true);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [showViolationWarning, setShowViolationWarning] = useState(false);
 
   const token = localStorage.getItem('accessToken');
 
@@ -113,6 +117,53 @@ const TakeQuiz = () => {
 
     return () => clearInterval(timerId);
   }, [timeLeft]);
+
+  // Tab switching detection
+  useEffect(() => {
+    const handleVisibilityChange = async () => {
+      if (document.hidden && !submitting) {
+        // Student switched tab/window
+        const newCount = tabSwitchCount + 1;
+        setTabSwitchCount(newCount);
+        
+        // Log violation to backend
+        try {
+          await fetch(`${API_BASE_URL}/exam/log-violation`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              examId,
+              violationType: 'tab_switch',
+              timestamp: new Date().toISOString(),
+              metadata: {
+                count: newCount,
+                userAgent: navigator.userAgent
+              }
+            })
+          });
+        } catch (err) {
+          console.error('Failed to log violation:', err);
+        }
+        
+        // Show warning and auto-submit
+        setShowViolationWarning(true);
+        setTimeout(() => setShowViolationWarning(false), 3000);
+        
+        // Auto-submit immediately on first tab switch
+        alert('⚠️ Tab switching detected! Your exam will be auto-submitted for security reasons.');
+        handleFinalSubmit(true);
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [tabSwitchCount, examId, token, submitting]);
 
   // Format time
   const formatTime = (seconds) => {
@@ -230,8 +281,7 @@ const TakeQuiz = () => {
       <div className="min-h-screen bg-gradient-to-br from-red-50 to-red-100 flex items-center justify-center p-4">
         <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md text-center">
           <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">Error</h2>
-          <p className="text-gray-600 mb-6">{error}</p>
+          <h2 className="text-2xl font-bold text-gray-800 mb-6">{error}</h2>
           <button
             onClick={() => navigate('/browse-quizzes')}
             className="px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 transition"
@@ -291,16 +341,32 @@ const TakeQuiz = () => {
               </div>
             </div>
 
-            {/* Timer */}
-            <div className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-lg font-bold ${
-              timeLeft <= 300 
-                ? 'bg-red-100 text-red-700 animate-pulse' 
-                : timeLeft <= 600
-                ? 'bg-yellow-100 text-yellow-700'
-                : 'bg-blue-100 text-blue-700'
-            }`}>
-              <Clock className="w-5 h-5" />
-              {formatTime(timeLeft)}
+            <div className="flex items-center gap-3">
+              {/* Calculator Button */}
+              <button
+                onClick={() => setShowCalculator(!showCalculator)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg font-medium transition-all ${
+                  showCalculator 
+                    ? 'bg-blue-600 text-white shadow-lg' 
+                    : 'bg-white text-gray-700 border-2 border-gray-300 hover:border-blue-400'
+                }`}
+                title="Toggle Calculator"
+              >
+                <CalcIcon className="w-5 h-5" />
+                <span className="hidden sm:inline text-sm">Calc</span>
+              </button>
+
+              {/* Timer */}
+              <div className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-lg font-bold ${
+                timeLeft <= 300 
+                  ? 'bg-red-100 text-red-700 animate-pulse' 
+                  : timeLeft <= 600
+                  ? 'bg-yellow-100 text-yellow-700'
+                  : 'bg-blue-100 text-blue-700'
+              }`}>
+                <Clock className="w-5 h-5" />
+                {formatTime(timeLeft)}
+              </div>
             </div>
           </div>
 
@@ -549,6 +615,24 @@ const TakeQuiz = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Tab Switch Violation Warning */}
+      {showViolationWarning && (
+        <div className="fixed top-4 left-1/2 transform -translate-x-1/2 bg-red-600 text-white px-8 py-4 rounded-lg shadow-2xl z-50 animate-bounce">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-6 h-6" />
+            <div>
+              <p className="font-bold">Security Violation Detected!</p>
+              <p className="text-sm">Tab switching is not allowed during exam</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Calculator */}
+      {showCalculator && (
+        <Calculator onClose={() => setShowCalculator(false)} />
       )}
     </div>
   );

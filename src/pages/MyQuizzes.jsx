@@ -24,7 +24,7 @@ const API_BASE_URL = 'https://a2.onetradebot.com/api'
 const MyQuizzes = () => {
   const navigate = useNavigate()
   const token = localStorage.getItem('accessToken')
-  
+
   const [quizzes, setQuizzes] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -76,7 +76,7 @@ const MyQuizzes = () => {
       if (res.ok) {
         const data = await res.json()
         // Filter exams created by current user
-        const myExams = data.filter(exam => 
+        const myExams = data.filter(exam =>
           exam.createdBy === currentUserId || exam.createdBy?._id === currentUserId
         )
         setQuizzes(myExams)
@@ -330,14 +330,14 @@ const MyQuizzes = () => {
   const filteredQuizzes = quizzes.filter(quiz => {
     const title = quiz.title || ''
     const categoryName = quiz.category?.name || quiz.category || ''
-    
+
     const matchesSearch = title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         categoryName.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesStatus = statusFilter === 'all' || quiz.status === statusFilter || 
-                         (statusFilter === 'active' && quiz.isPublished) ||
-                         (statusFilter === 'draft' && !quiz.isPublished)
-    const matchesCategory = categoryFilter === 'all' || 
-                           categoryName.toLowerCase() === categoryFilter.toLowerCase()
+      categoryName.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesStatus = statusFilter === 'all' || quiz.status === statusFilter ||
+      (statusFilter === 'active' && quiz.isPublished) ||
+      (statusFilter === 'draft' && !quiz.isPublished)
+    const matchesCategory = categoryFilter === 'all' ||
+      categoryName.toLowerCase() === categoryFilter.toLowerCase()
     return matchesSearch && matchesStatus && matchesCategory
   })
 
@@ -355,7 +355,7 @@ const MyQuizzes = () => {
               </button>
             </div>
           </div>
-          
+
           <div className="p-6 space-y-6">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-4">
@@ -526,7 +526,7 @@ const MyQuizzes = () => {
           <BookOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-gray-900 mb-2">No quizzes found</h3>
           <p className="text-gray-600 mb-6">Create your first quiz to get started</p>
-          <button 
+          <button
             onClick={() => navigate('/create-quiz')}
             className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
           >
@@ -574,11 +574,10 @@ const MyQuizzes = () => {
                     {new Date(quiz.createdAt).toLocaleDateString()}
                   </span>
                 </div>
-                <span className={`text-xs font-medium px-2 py-1 rounded ${
-                  quiz.isPublished 
-                    ? 'bg-green-100 text-green-700' 
-                    : 'bg-yellow-100 text-yellow-700'
-                }`}>
+                <span className={`text-xs font-medium px-2 py-1 rounded ${quiz.isPublished
+                  ? 'bg-green-100 text-green-700'
+                  : 'bg-yellow-100 text-yellow-700'
+                  }`}>
                   {quiz.isPublished ? '✓ Published' : '○ Draft'}
                 </span>
               </div>
@@ -590,7 +589,7 @@ const MyQuizzes = () => {
                   title="Assign Questions"
                 >
                   <BookOpen className="w-3 h-3 mr-1" />
-                  Questions
+                  Assign
                 </button>
                 <button
                   onClick={() => navigate(`/exam-submissions/${quiz._id}`)}
@@ -609,6 +608,14 @@ const MyQuizzes = () => {
                   Edit
                 </button>
               </div>
+              <button
+                onClick={() => handleDelete(quiz._id)}
+                className="w-full mt-2 flex items-center justify-center px-2 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-xs font-medium"
+                title="Delete Exam"
+              >
+                <Trash2 className="w-3 h-3 mr-1" />
+                Delete Exam
+              </button>
             </div>
           ))}
         </div>
@@ -621,15 +628,15 @@ const MyQuizzes = () => {
             <div className="p-6 border-b border-gray-200">
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-semibold text-gray-900">Edit Exam</h3>
-                <button 
-                  onClick={() => setShowEditModal(false)} 
+                <button
+                  onClick={() => setShowEditModal(false)}
                   className="text-gray-400 hover:text-gray-600"
                 >
                   <XCircle className="w-6 h-6" />
                 </button>
               </div>
             </div>
-            
+
             <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -638,7 +645,7 @@ const MyQuizzes = () => {
                 <input
                   type="text"
                   value={editFormData.title}
-                  onChange={(e) => setEditFormData({...editFormData, title: e.target.value})}
+                  onChange={(e) => setEditFormData({ ...editFormData, title: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   required
                 />
@@ -651,7 +658,7 @@ const MyQuizzes = () => {
                 <input
                   type="number"
                   value={editFormData.duration}
-                  onChange={(e) => setEditFormData({...editFormData, duration: parseInt(e.target.value) || 0})}
+                  onChange={(e) => setEditFormData({ ...editFormData, duration: parseInt(e.target.value) || 0 })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   min="5"
                   required
@@ -665,7 +672,7 @@ const MyQuizzes = () => {
                 <input
                   type="number"
                   value={editFormData.fee}
-                  onChange={(e) => setEditFormData({...editFormData, fee: parseInt(e.target.value) || 0})}
+                  onChange={(e) => setEditFormData({ ...editFormData, fee: parseInt(e.target.value) || 0 })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   min="0"
                 />
@@ -678,7 +685,7 @@ const MyQuizzes = () => {
                 <input
                   type="number"
                   value={editFormData.negativeMarking}
-                  onChange={(e) => setEditFormData({...editFormData, negativeMarking: parseFloat(e.target.value) || 0})}
+                  onChange={(e) => setEditFormData({ ...editFormData, negativeMarking: parseFloat(e.target.value) || 0 })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   min="0"
                   step="0.25"
@@ -707,9 +714,9 @@ const MyQuizzes = () => {
 
       {/* Quiz Details Modal */}
       {showModal && (
-        <QuizDetailsModal 
-          quiz={selectedQuiz} 
-          onClose={() => {setShowModal(false); setSelectedQuiz(null)}} 
+        <QuizDetailsModal
+          quiz={selectedQuiz}
+          onClose={() => { setShowModal(false); setSelectedQuiz(null) }}
         />
       )}
       {/* Assign Questions Modal */}
@@ -724,7 +731,7 @@ const MyQuizzes = () => {
                     {selectedQuiz?.title} - Select questions to assign
                   </p>
                 </div>
-                <button 
+                <button
                   onClick={() => { setShowAssignModal(false); setSelectedQuestions([]); }}
                   className="text-gray-400 hover:text-gray-600"
                 >
@@ -785,20 +792,18 @@ const MyQuizzes = () => {
                       {availableQuestions.map((question) => (
                         <div
                           key={question._id}
-                          className={`p-4 border-2 rounded-lg transition-all ${
-                            selectedQuestions.includes(question._id)
-                              ? 'border-green-500 bg-green-50'
-                              : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
-                          }`}
+                          className={`p-4 border-2 rounded-lg transition-all ${selectedQuestions.includes(question._id)
+                            ? 'border-green-500 bg-green-50'
+                            : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
+                            }`}
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div className="flex-1">
                               <div className="flex items-center space-x-2 mb-2">
-                                <span className={`px-2 py-1 rounded text-xs font-medium ${
-                                  question.type === 'mcq' ? 'bg-blue-100 text-blue-800' :
+                                <span className={`px-2 py-1 rounded text-xs font-medium ${question.type === 'mcq' ? 'bg-blue-100 text-blue-800' :
                                   question.type === 'true_false' ? 'bg-green-100 text-green-800' :
-                                  'bg-yellow-100 text-yellow-800'
-                                }`}>
+                                    'bg-yellow-100 text-yellow-800'
+                                  }`}>
                                   {question.type.toUpperCase().replace('_', ' ')}
                                 </span>
                                 <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
@@ -816,11 +821,10 @@ const MyQuizzes = () => {
                             </div>
                             <button
                               onClick={() => toggleQuestionSelection(question._id)}
-                              className={`px-3 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors flex-shrink-0 ${
-                                selectedQuestions.includes(question._id)
-                                  ? 'bg-green-600 text-white hover:bg-green-700'
-                                  : 'bg-blue-500 text-white hover:bg-blue-600'
-                              }`}
+                              className={`px-3 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors flex-shrink-0 ${selectedQuestions.includes(question._id)
+                                ? 'bg-green-600 text-white hover:bg-green-700'
+                                : 'bg-blue-500 text-white hover:bg-blue-600'
+                                }`}
                             >
                               {selectedQuestions.includes(question._id) ? 'Added ✓' : 'Add'}
                             </button>
@@ -841,7 +845,7 @@ const MyQuizzes = () => {
                       {selectedQuestions.length}
                     </span>
                   </div>
-                  
+
                   {selectedQuestions.length === 0 ? (
                     <div className="text-center py-8">
                       <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" />

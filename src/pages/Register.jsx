@@ -9,16 +9,17 @@ const Register = () => {
     password: '',
     confirmPassword: '',
     role: 'teacher',
+    // Teacher specific fields
+    phone: '',
+    dob: '',
     // Student specific fields
     username: '',
     gender: '',
-    dob: '',
     fatherName: '',
     chooseLevel: '',
     chooseTerm: '',
     className: '',
     schoolName: '',
-    phone: '',
     billingAddress: '',
     competitionLevel: '',
     photo: null
@@ -28,7 +29,7 @@ const Register = () => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  
+
   const navigate = useNavigate()
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -55,6 +56,21 @@ const Register = () => {
       return
     }
 
+    // Teacher specific validation
+    if (formData.role === 'teacher') {
+      if (!formData.phone.trim()) {
+        setError('Phone number is required for teachers')
+        setLoading(false)
+        return
+      }
+
+      if (!formData.dob) {
+        setError('Date of Birth is required for teachers')
+        setLoading(false)
+        return
+      }
+    }
+
     // Student specific validation
     if (formData.role === 'student') {
       if (!formData.username.trim()) {
@@ -62,61 +78,61 @@ const Register = () => {
         setLoading(false)
         return
       }
-      
+
       if (!formData.gender) {
         setError('Gender is required for students')
         setLoading(false)
         return
       }
-      
+
       if (!formData.dob) {
         setError('Date of Birth is required for students')
         setLoading(false)
         return
       }
-      
+
       if (!formData.fatherName.trim()) {
         setError('Father\'s Name is required for students')
         setLoading(false)
         return
       }
-      
+
       if (!formData.className) {
         setError('Class is required for students')
         setLoading(false)
         return
       }
-      
+
       if (!formData.schoolName.trim()) {
         setError('School Name is required for students')
         setLoading(false)
         return
       }
-      
+
       if (!formData.phone.trim()) {
         setError('Phone number is required for students')
         setLoading(false)
         return
       }
-      
+
       if (!formData.billingAddress.trim()) {
         setError('Address is required for students')
         setLoading(false)
         return
       }
-      
+
       if (!formData.competitionLevel) {
         setError('Competition Level is required for students')
         setLoading(false)
         return
       }
-      
+
       if (!formData.chooseLevel) {
         setError('Choose Level is required for students')
         setLoading(false)
         return
       }
-      
+
       if (!formData.chooseTerm) {
         setError('Choose Term is required for students')
         setLoading(false)
@@ -126,7 +142,7 @@ const Register = () => {
 
     try {
       let response;
-      
+
       if (formData.role === 'student') {
         // Student registration with FormData for file upload
         const studentFormData = new FormData()
@@ -144,17 +160,33 @@ const Register = () => {
         studentFormData.append('phone', formData.phone)
         studentFormData.append('billingAddress', formData.billingAddress)
         studentFormData.append('competitionLevel', formData.competitionLevel)
-        
+
         if (formData.photo) {
           studentFormData.append('photo', formData.photo)
         }
-        
+
         response = await fetch('https://a2.onetradebot.com/api/auth/student-register', {
           method: 'POST',
           body: studentFormData
         })
+      } else if (formData.role === 'teacher') {
+        // Teacher registration with phone and dob
+        response = await fetch('https://a2.onetradebot.com/api/auth/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: formData.name,
+            email: formData.email,
+            password: formData.password,
+            role: formData.role,
+            phone: formData.phone,
+            dob: formData.dob
+          })
+        })
       } else {
-        // Regular registration for teacher/parent
+        // Parent registration (no phone/dob required)
         response = await fetch('https://a2.onetradebot.com/api/auth/register', {
           method: 'POST',
           headers: {
@@ -297,6 +329,50 @@ const Register = () => {
                 />
               </div>
             </div>
+
+            {/* Teacher-specific fields */}
+            {formData.role === 'teacher' && (
+              <>
+                {/* Phone Field */}
+                <div>
+                  <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-2">
+                    Phone Number
+                  </label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      required
+                      value={formData.phone}
+                      onChange={handleChange}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      placeholder="Enter phone number"
+                    />
+                  </div>
+                </div>
+
+                {/* Date of Birth Field */}
+                <div>
+                  <label htmlFor="dob" className="block text-sm font-medium text-gray-700 mb-2">
+                    Date of Birth
+                  </label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      id="dob"
+                      name="dob"
+                      type="date"
+                      required
+                      value={formData.dob}
+                      onChange={handleChange}
+                      className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
 
             {/* Student-specific fields */}
             {formData.role === 'student' && (

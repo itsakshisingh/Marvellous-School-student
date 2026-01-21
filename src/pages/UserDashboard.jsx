@@ -28,7 +28,7 @@ const CategoriesPreview = () => {
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
   const { user } = useAuth()
-  
+
   // Get token from multiple sources for reliability
   const token = user?.accessToken || user?.token || localStorage.getItem('accessToken')
 
@@ -39,33 +39,33 @@ const CategoriesPreview = () => {
         setLoading(false)
         return
       }
-      
+
       try {
         console.log('Fetching categories for student...')
-        
+
         let response
         let data
-        
+
         // Try multiple endpoints in order
         const endpoints = [
           '/categories/allowed-for-student',
-          '/categories/student-allowed',  
+          '/categories/student-allowed',
           '/categories/list',
           '/categories'
         ]
-        
+
         for (const endpoint of endpoints) {
           try {
             console.log(`Trying endpoint: ${endpoint}`)
             response = await fetch(`${API_BASE_URL}${endpoint}`, {
-              headers: { 
+              headers: {
                 'Authorization': `Bearer ${token}`,
                 'Content-Type': 'application/json'
               }
             })
-            
+
             console.log(`Response status for ${endpoint}:`, response.status)
-            
+
             if (response.ok) {
               data = await response.json()
               console.log(`Success with endpoint ${endpoint}:`, data)
@@ -80,7 +80,7 @@ const CategoriesPreview = () => {
             continue
           }
         }
-        
+
         if (data) {
           const categoriesArray = Array.isArray(data) ? data : (data.categories || data.data || [])
           setCategories(categoriesArray)
@@ -96,7 +96,7 @@ const CategoriesPreview = () => {
         setLoading(false)
       }
     }
-    
+
     fetchCategories()
   }, [token, navigate])
 
@@ -118,7 +118,7 @@ const CategoriesPreview = () => {
     <div className="bg-white rounded-xl p-6 card-shadow">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-gray-900">Available Categories</h3>
-        <button 
+        <button
           onClick={() => navigate('/student-categories')}
           className="text-blue-600 hover:text-blue-700 flex items-center space-x-1 text-sm"
         >
@@ -126,7 +126,7 @@ const CategoriesPreview = () => {
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
-      
+
       {categories.length === 0 ? (
         <div className="text-center py-4">
           <p className="text-gray-500">No categories available</p>
@@ -183,7 +183,7 @@ const UserDashboard = () => {
 
   // Get token from multiple sources for reliability
   const token = user?.accessToken || user?.token || localStorage.getItem('accessToken')
-  
+
   console.log('UserDashboard - User:', user)
   console.log('UserDashboard - Token available:', !!token)
 
@@ -232,7 +232,7 @@ const UserDashboard = () => {
           const history = await historyRes.json()
           console.log('Fetched exam history:', history)
           setExamHistory(history)
-          
+
           // Fetch answer keys for attempted exams
           const submittedExams = history.filter(h => h.status === 'submitted')
           const answerKeyPromises = submittedExams.map(async (attempt) => {
@@ -255,7 +255,7 @@ const UserDashboard = () => {
               return null
             }
           })
-          
+
           const answerKeyResults = await Promise.all(answerKeyPromises)
           const answerKeysMap = {}
           answerKeyResults.forEach(result => {
@@ -295,33 +295,33 @@ const UserDashboard = () => {
     const avgScore = totalAttempts > 0 ? (totalScore / totalAttempts).toFixed(1) : 0
 
     setUserStats([
-      { 
-        title: 'Quizzes Completed', 
-        value: totalAttempts.toString(), 
-        change: `${examHistory.length} total attempts`, 
-        color: 'bg-blue-500', 
-        icon: BookOpen 
+      {
+        title: 'Quizzes Completed',
+        value: totalAttempts.toString(),
+        change: `${examHistory.length} total attempts`,
+        color: 'bg-blue-500',
+        icon: BookOpen
       },
-      { 
-        title: 'Average Score', 
-        value: `${avgScore}%`, 
-        change: totalAttempts > 0 ? 'From completed exams' : 'No exams completed', 
-        color: 'bg-green-500', 
-        icon: Target 
+      {
+        title: 'Average Score',
+        value: `${avgScore}%`,
+        change: totalAttempts > 0 ? 'From completed exams' : 'No exams completed',
+        color: 'bg-green-500',
+        icon: Target
       },
-      { 
-        title: 'Total Attempts', 
-        value: examHistory.length.toString(), 
-        change: `${completedExams.length} completed`, 
-        color: 'bg-purple-500', 
-        icon: Trophy 
+      {
+        title: 'Total Attempts',
+        value: examHistory.length.toString(),
+        change: `${completedExams.length} completed`,
+        color: 'bg-purple-500',
+        icon: Trophy
       },
-      { 
-        title: 'Reward Points', 
-        value: walletBalance.toString(), 
-        change: 'Available balance', 
-        color: 'bg-orange-500', 
-        icon: Wallet 
+      {
+        title: 'Reward Points',
+        value: walletBalance.toString(),
+        change: 'Available balance',
+        color: 'bg-orange-500',
+        icon: Wallet
       }
     ])
   }, [examHistory, walletBalance])
@@ -332,7 +332,7 @@ const UserDashboard = () => {
       const statusRes = await fetch(`${API_BASE_URL}/exam/status/${exam._id}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (statusRes.ok) {
         const attempt = await statusRes.json()
         if (attempt && attempt.status === 'started') {
@@ -345,7 +345,7 @@ const UserDashboard = () => {
       // Start new exam
       const startRes = await fetch(`${API_BASE_URL}/exam/start/${exam._id}`, {
         method: 'POST',
-        headers: { 
+        headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         }
@@ -381,10 +381,10 @@ const UserDashboard = () => {
               </button>
             </div>
           </div>
-          
+
           <div className="p-6 space-y-4">
             <p className="text-gray-600">{quiz.description || 'No description available'}</p>
-            
+
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-500">Subject:</span>
@@ -405,13 +405,13 @@ const UserDashboard = () => {
             </div>
 
             <div className="flex space-x-3 pt-4">
-              <button 
+              <button
                 onClick={onClose}
                 className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
               >
                 Cancel
               </button>
-              <button 
+              <button
                 onClick={() => onStart(quiz)}
                 className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center space-x-2"
               >
@@ -477,9 +477,10 @@ const UserDashboard = () => {
       </div>
 
       {/* Categories Preview */}
-      <CategoriesPreview />
+      {/* <CategoriesPreview /> */}
 
       {/* Available Quizzes */}
+      {/* 
       <div className="bg-white rounded-xl p-6 card-shadow">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-gray-900">Available Exams</h2>
@@ -571,6 +572,7 @@ const UserDashboard = () => {
           </div>
         )}
       </div>
+      */}
 
       {/* Performance Charts - Hidden for now as we don't have detailed analytics data */}
       {/*
@@ -616,6 +618,7 @@ const UserDashboard = () => {
       */}
 
       {/* Recent Results */}
+      {/* 
       <div className="bg-white rounded-xl p-6 card-shadow">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-gray-900">Recent Exam Attempts</h2>
@@ -674,7 +677,6 @@ const UserDashboard = () => {
                       </div>
                     </div>
                     
-                    {/* Answer Key Button */}
                     {attempt.status === 'submitted' && answerKey && (
                       <div>
                         {answerKey.notYetPublished ? (
@@ -700,31 +702,35 @@ const UserDashboard = () => {
           </div>
         )}
       </div>
+      */}
 
       {/* Quiz Modal */}
       {selectedQuiz && (
-        <QuizModal 
-          quiz={selectedQuiz} 
+        <QuizModal
+          quiz={selectedQuiz}
           onClose={() => setSelectedQuiz(null)}
           onStart={(exam) => {
             setSelectedQuiz(null)
             handleStartExam(exam)
           }}
         />
-      )}
+      )
+      }
 
       {/* Answer Key Modal */}
-      {showAnswerKeyModal && selectedExam && (
-        <AnswerKeyViewer
-          examId={selectedExam._id || selectedExam}
-          examTitle={selectedExam.title || 'Exam'}
-          onClose={() => {
-            setShowAnswerKeyModal(false)
-            setSelectedExam(null)
-          }}
-        />
-      )}
-    </div>
+      {
+        showAnswerKeyModal && selectedExam && (
+          <AnswerKeyViewer
+            examId={selectedExam._id || selectedExam}
+            examTitle={selectedExam.title || 'Exam'}
+            onClose={() => {
+              setShowAnswerKeyModal(false)
+              setSelectedExam(null)
+            }}
+          />
+        )
+      }
+    </div >
   )
 }
 

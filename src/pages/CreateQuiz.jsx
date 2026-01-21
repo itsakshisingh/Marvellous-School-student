@@ -18,7 +18,7 @@ const CreateQuiz = () => {
       return null
     }
   }
-  
+
   const userRole = getUserRole()
 
   const [loading, setLoading] = useState(false)
@@ -28,7 +28,7 @@ const CreateQuiz = () => {
   const [subCategories, setSubCategories] = useState([])
   const [createdExamId, setCreatedExamId] = useState(null)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
-  
+
   // CRUD Modals
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [showSubjectModal, setShowSubjectModal] = useState(false)
@@ -99,9 +99,9 @@ const CreateQuiz = () => {
       const res = await fetch(`${API_BASE_URL}/categories/list`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       console.log('Categories response status:', res.status)
-      
+
       if (res.ok) {
         const data = await res.json()
         console.log('Categories fetched:', data)
@@ -120,13 +120,13 @@ const CreateQuiz = () => {
   const fetchSubjects = async () => {
     try {
       console.log('🔍 Fetching subjects...')
-      
+
       // For now, initialize with empty array since subjects need category/subcategory
       // They will be loaded when category and subcategory are selected
       setAllSubjects([])
       setSubjects([])
       console.log('✅ Subjects initialized - will load when category/subcategory selected')
-      
+
     } catch (error) {
       console.error('❌ Error initializing subjects:', error)
     }
@@ -143,7 +143,7 @@ const CreateQuiz = () => {
       const res = await fetch(`${API_BASE_URL}/subjects/by-category-sub/${categoryId}/${subCategoryId}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (res.ok) {
         const data = await res.json()
         console.log('✅ Subjects loaded:', data.length)
@@ -164,15 +164,15 @@ const CreateQuiz = () => {
       setSubCategories([])
       return
     }
-    
+
     try {
       console.log('🔍 Fetching subcategories for category:', categoryId)
       const res = await fetch(`${API_BASE_URL}/sub-categories/by-category/${categoryId}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       console.log('📊 SubCategories response status:', res.status)
-      
+
       if (res.ok) {
         const data = await res.json()
         console.log('✅ SubCategories loaded:', data.length)
@@ -311,7 +311,7 @@ const CreateQuiz = () => {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           name: newItemName.trim(),
           category: selectedCategoryForSubject
         })
@@ -345,7 +345,7 @@ const CreateQuiz = () => {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           name: newItemName.trim(),
           category: selectedCategoryForSubject
         })
@@ -406,7 +406,7 @@ const CreateQuiz = () => {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           name: newItemName.trim(),
           category: selectedCategoryForSubCategory
         })
@@ -442,7 +442,7 @@ const CreateQuiz = () => {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           name: newItemName.trim(),
           category: selectedCategoryForSubCategory || editingItem.category
         })
@@ -511,20 +511,20 @@ const CreateQuiz = () => {
   }
 
   const updateQuestion = (id, field, value) => {
-    setQuestions(questions.map(q => 
+    setQuestions(questions.map(q =>
       q.id === id ? { ...q, [field]: value } : q
     ))
   }
 
   const updateOption = (questionId, optionIndex, value) => {
-    setQuestions(questions.map(q => 
-      q.id === questionId 
-        ? { 
-            ...q, 
-            options: q.options.map((opt, idx) => 
-              idx === optionIndex ? { text: value } : opt
-            ) 
-          }
+    setQuestions(questions.map(q =>
+      q.id === questionId
+        ? {
+          ...q,
+          options: q.options.map((opt, idx) =>
+            idx === optionIndex ? { text: value } : opt
+          )
+        }
         : q
     ))
   }
@@ -547,7 +547,7 @@ const CreateQuiz = () => {
         console.log('🔑 Token:', token.substring(0, 50) + '...')
         console.log('👤 Token payload:', payload)
         console.log('🎭 User role:', payload.role)
-        
+
         // Alert for debugging
         if (!['admin', 'teacher', 'super_admin'].includes(payload.role)) {
           alert(`⚠️ Access Denied!\n\nYour role: ${payload.role}\nRequired: admin or teacher\n\nPlease login with teacher/admin account to create exams.`)
@@ -727,13 +727,13 @@ const CreateQuiz = () => {
 
     try {
       console.log('Starting save as draft process...')
-      
+
       const examId = await createExam()
       console.log('Exam created with ID:', examId)
-      
+
       const questionIds = await createQuestions(examId)
       console.log('Questions created:', questionIds)
-      
+
       if (questionIds.length > 0) {
         await assignQuestions(examId, questionIds)
       }
@@ -778,15 +778,15 @@ const CreateQuiz = () => {
 
     try {
       console.log('Starting publish process...')
-      
+
       // Step 1: Create Exam
       const examId = await createExam()
       console.log('Step 1 complete - Exam ID:', examId)
-      
+
       // Step 2: Create Questions
       const questionIds = await createQuestions(examId)
       console.log('Step 2 complete - Questions:', questionIds.length)
-      
+
       // Step 3: Assign Questions
       if (questionIds.length > 0) {
         await assignQuestions(examId, questionIds)
@@ -830,38 +830,40 @@ const CreateQuiz = () => {
     <div className="space-y-6">
       {/* Role Debug Info */}
       {userRole && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <p className="text-sm">
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4">
+          <p className="text-xs sm:text-sm">
             <span className="font-semibold">Logged in as:</span>{' '}
             <span className="text-blue-700 uppercase">{userRole}</span>
             {!['admin', 'teacher', 'super_admin'].includes(userRole) && (
-              <span className="ml-2 text-red-600 font-semibold">⚠️ This role cannot create exams!</span>
+              <span className="ml-2 text-red-600 font-semibold block sm:inline mt-1 sm:mt-0">⚠️ This role cannot create exams!</span>
             )}
           </p>
         </div>
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Create Quiz</h1>
-          <p className="text-gray-600 mt-1">Design engaging quizzes for your students</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Create Quiz</h1>
+          <p className="text-sm sm:text-base text-gray-600 mt-1">Design engaging quizzes for your students</p>
         </div>
         <div className="flex items-center space-x-3">
-          <button 
+          <button
             onClick={handleSaveDraft}
             disabled={submitting}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm sm:text-base"
           >
             {submitting ? (
               <>
                 <Loader className="w-4 h-4 animate-spin" />
-                Saving...
+                <span className="hidden sm:inline">Saving...</span>
+                <span className="sm:hidden">Save</span>
               </>
             ) : (
               <>
                 <Save className="w-4 h-4" />
-                Submit 
+                <span className="hidden sm:inline">Submit</span>
+                <span className="sm:hidden">Save</span>
               </>
             )}
           </button>
@@ -871,7 +873,7 @@ const CreateQuiz = () => {
       <form onSubmit={(e) => e.preventDefault()} className="space-y-6">{/* Quiz Settings */}
         <div className="bg-white rounded-xl p-6 card-shadow">
           <h2 className="text-lg font-semibold text-gray-900 mb-6">Quiz Settings</h2>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="md:col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -880,7 +882,7 @@ const CreateQuiz = () => {
               <input
                 type="text"
                 value={quizData.title}
-                onChange={(e) => setQuizData({...quizData, title: e.target.value})}
+                onChange={(e) => setQuizData({ ...quizData, title: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 placeholder="Enter quiz title"
                 required
@@ -895,7 +897,7 @@ const CreateQuiz = () => {
                 value={quizData.category}
                 onChange={(e) => {
                   const categoryId = e.target.value
-                  setQuizData({...quizData, category: categoryId, subCategory: '', subject: ''})
+                  setQuizData({ ...quizData, category: categoryId, subCategory: '', subject: '' })
                   setSubjects([])
                   if (categoryId) {
                     // Fetch subcategories for this category
@@ -925,7 +927,7 @@ const CreateQuiz = () => {
                 value={quizData.subCategory}
                 onChange={(e) => {
                   const subCategoryId = e.target.value
-                  setQuizData({...quizData, subCategory: subCategoryId, subject: ''})
+                  setQuizData({ ...quizData, subCategory: subCategoryId, subject: '' })
                   if (quizData.category && subCategoryId) {
                     fetchSubjectsByCategoryAndSubCategory(quizData.category, subCategoryId)
                   } else {
@@ -937,10 +939,10 @@ const CreateQuiz = () => {
                 disabled={!quizData.category}
               >
                 <option value="">
-                  {!quizData.category 
-                    ? 'Select category first' 
-                    : subCategories.length === 0 
-                      ? 'No subcategories available' 
+                  {!quizData.category
+                    ? 'Select category first'
+                    : subCategories.length === 0
+                      ? 'No subcategories available'
                       : 'Select subcategory'}
                 </option>
                 {subCategories.map(subCat => (
@@ -957,16 +959,16 @@ const CreateQuiz = () => {
               </label>
               <select
                 value={quizData.subject}
-                onChange={(e) => setQuizData({...quizData, subject: e.target.value})}
+                onChange={(e) => setQuizData({ ...quizData, subject: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 required
                 disabled={!quizData.category || !quizData.subCategory}
               >
                 <option value="">
                   {!quizData.category || !quizData.subCategory
-                    ? 'Select category and subcategory first' 
-                    : subjects.length === 0 
-                      ? 'No subjects available' 
+                    ? 'Select category and subcategory first'
+                    : subjects.length === 0
+                      ? 'No subjects available'
                       : 'Select subject'}
                 </option>
                 {subjects.map(sub => (
@@ -982,7 +984,7 @@ const CreateQuiz = () => {
               <input
                 type="number"
                 value={quizData.duration}
-                onChange={(e) => setQuizData({...quizData, duration: parseInt(e.target.value) || 0})}
+                onChange={(e) => setQuizData({ ...quizData, duration: parseInt(e.target.value) || 0 })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 min="5"
                 max="300"
@@ -997,7 +999,7 @@ const CreateQuiz = () => {
               <input
                 type="number"
                 value={quizData.fee}
-                onChange={(e) => setQuizData({...quizData, fee: parseInt(e.target.value) || 0})}
+                onChange={(e) => setQuizData({ ...quizData, fee: parseInt(e.target.value) || 0 })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 min="0"
               />
@@ -1010,7 +1012,7 @@ const CreateQuiz = () => {
               <input
                 type="number"
                 value={quizData.negativeMarking}
-                onChange={(e) => setQuizData({...quizData, negativeMarking: parseFloat(e.target.value) || 0})}
+                onChange={(e) => setQuizData({ ...quizData, negativeMarking: parseFloat(e.target.value) || 0 })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 min="0"
                 step="0.25"
@@ -1024,7 +1026,7 @@ const CreateQuiz = () => {
               <input
                 type="datetime-local"
                 value={quizData.startTime}
-                onChange={(e) => setQuizData({...quizData, startTime: e.target.value})}
+                onChange={(e) => setQuizData({ ...quizData, startTime: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
               />
             </div>
@@ -1032,32 +1034,32 @@ const CreateQuiz = () => {
         </div>
 
         {/* Summary */}
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6 card-shadow border border-blue-100">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-            <CheckCircle className="w-5 h-5 text-blue-600" />
+        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 sm:p-6 card-shadow border border-blue-100">
+          <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4 flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600" />
             Quiz Summary
           </h3>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
-            <div className="text-center bg-white rounded-lg p-4 shadow-sm">
-              <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-2">
-                <Clock className="w-6 h-6 text-green-600" />
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6">
+            <div className="text-center bg-white rounded-lg p-3 sm:p-4 shadow-sm">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-green-100 rounded-lg flex items-center justify-center mx-auto mb-2">
+                <Clock className="w-5 h-5 sm:w-6 sm:h-6 text-green-600" />
               </div>
-              <p className="text-2xl font-bold text-gray-900">{quizData.duration}</p>
-              <p className="text-sm text-gray-600">Minutes</p>
+              <p className="text-xl sm:text-2xl font-bold text-gray-900">{quizData.duration}</p>
+              <p className="text-xs sm:text-sm text-gray-600">Minutes</p>
             </div>
-            <div className="text-center bg-white rounded-lg p-4 shadow-sm">
-              <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center mx-auto mb-2">
-                <Upload className="w-6 h-6 text-purple-600" />
+            <div className="text-center bg-white rounded-lg p-3 sm:p-4 shadow-sm">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-purple-100 rounded-lg flex items-center justify-center mx-auto mb-2">
+                <Upload className="w-5 h-5 sm:w-6 sm:h-6 text-purple-600" />
               </div>
-              <p className="text-2xl font-bold text-gray-900">{quizData.negativeMarking}</p>
-              <p className="text-sm text-gray-600">Negative Marking</p>
+              <p className="text-xl sm:text-2xl font-bold text-gray-900">{quizData.negativeMarking}</p>
+              <p className="text-xs sm:text-sm text-gray-600">Negative Marking</p>
             </div>
-            <div className="text-center bg-white rounded-lg p-4 shadow-sm">
-              <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center mx-auto mb-2">
-                <Users className="w-6 h-6 text-yellow-600" />
+            <div className="text-center bg-white rounded-lg p-3 sm:p-4 shadow-sm">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 bg-yellow-100 rounded-lg flex items-center justify-center mx-auto mb-2">
+                <Users className="w-5 h-5 sm:w-6 sm:h-6 text-yellow-600" />
               </div>
-              <p className="text-2xl font-bold text-gray-900">₹{quizData.fee}</p>
-              <p className="text-sm text-gray-600">Entry Fee</p>
+              <p className="text-xl sm:text-2xl font-bold text-gray-900">₹{quizData.fee}</p>
+              <p className="text-xs sm:text-sm text-gray-600">Entry Fee</p>
             </div>
           </div>
         </div>
@@ -1076,7 +1078,7 @@ const CreateQuiz = () => {
                 Your quiz has been successfully created and published.
               </p>
             </div>
-            
+
             <div className="space-y-3">
               <button
                 onClick={() => navigate(`/exam-details/${createdExamId}`)}

@@ -1,13 +1,13 @@
 import {
-    AlertCircle,
-    Check,
-    ChevronRight,
-    GraduationCap,
-    Grid3X3,
-    Layers,
-    Loader,
-    Search,
-    X
+  AlertCircle,
+  Check,
+  ChevronRight,
+  GraduationCap,
+  Grid3X3,
+  Layers,
+  Loader,
+  Search,
+  X
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -18,23 +18,23 @@ const API_BASE_URL = 'https://a2.onetradebot.com/api'
 const StudentCategories = () => {
   const navigate = useNavigate()
   const { user } = useAuth()
-  
+
   // Categories state
   const [categories, setCategories] = useState([])
   const [selectedCategories, setSelectedCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
-  
+
   // Subcategories state
   const [subcategories, setSubcategories] = useState({}) // categoryId -> subcategories array
   const [selectedSubcategories, setSelectedSubcategories] = useState([])
   const [loadingSubcategories, setLoadingSubcategories] = useState({})
-  
+
   // Subjects state
   const [subjects, setSubjects] = useState({}) // categoryId-subcategoryId -> subjects array
   const [loadingSubjects, setLoadingSubjects] = useState({})
-  
+
   // UI state
   const [activeTab, setActiveTab] = useState('categories') // categories, subcategories, subjects
   const [searchTerm, setSearchTerm] = useState('')
@@ -74,7 +74,7 @@ const StudentCategories = () => {
       try {
         setLoading(true)
         setError(null)
-        
+
         const response = await fetch(`${API_BASE_URL}/categories/allowed-for-student`, {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -90,7 +90,7 @@ const StudentCategories = () => {
               'Content-Type': 'application/json'
             }
           })
-          
+
           if (fallbackResponse.ok) {
             const data = await fallbackResponse.json()
             setCategories(Array.isArray(data) ? data : data.categories || [])
@@ -122,7 +122,7 @@ const StudentCategories = () => {
 
     try {
       setLoadingSubcategories(prev => ({ ...prev, [categoryId]: true }))
-      
+
       const response = await fetch(`${API_BASE_URL}/subcategories/by-category/${categoryId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -154,7 +154,7 @@ const StudentCategories = () => {
 
     try {
       setLoadingSubjects(prev => ({ ...prev, [key]: true }))
-      
+
       // Try the correct endpoint for subjects by category and subcategory
       const response = await fetch(`https://a2.onetradebot.com/api/subjects/by-category-sub/${categoryId}/${subcategoryId}`, {
         headers: {
@@ -169,12 +169,12 @@ const StudentCategories = () => {
 
       const data = await response.json()
       const subjectList = Array.isArray(data) ? data : data.subjects || []
-      
+
       setSubjects(prev => ({
         ...prev,
         [key]: subjectList
       }))
-      
+
       console.log(`Loaded ${subjectList.length} subjects for ${key}:`, subjectList)
     } catch (err) {
       console.error('Error fetching subjects:', err)
@@ -195,7 +195,7 @@ const StudentCategories = () => {
         const catSubcategories = subcategories[catId] || []
         return catSubcategories.some(sc => (sc._id || sc.id) === subcategoryId)
       })
-      
+
       if (categoryId && subcategoryId) {
         const subjectKey = `${categoryId}-${subcategoryId}`
         if (!subjects[subjectKey] && !loadingSubjects[subjectKey]) {
@@ -219,12 +219,12 @@ const StudentCategories = () => {
         // Auto-expand the category
         setExpandedCategories(prevExpanded => new Set([...prevExpanded, categoryId]))
       }
-      
+
       // Auto-move to subcategories tab if categories are selected
       if (newSelected.length > 0 && activeTab === 'categories') {
         setTimeout(() => setActiveTab('subcategories'), 500)
       }
-      
+
       return newSelected
     })
   }
@@ -240,12 +240,12 @@ const StudentCategories = () => {
         // Auto-fetch subjects when subcategory is selected
         fetchSubjects(categoryId, subcategoryId)
       }
-      
+
       // Auto-move to subjects tab if subcategories are selected
       if (newSelected.length > 0 && activeTab === 'subcategories') {
         setTimeout(() => setActiveTab('subjects'), 500)
       }
-      
+
       return newSelected
     })
   }
@@ -258,11 +258,11 @@ const StudentCategories = () => {
     // Skip API call if it's causing 403 errors
     // Just move to subcategories tab
     setActiveTab('subcategories')
-    
+
     // Optionally try to save categories (but don't fail if it doesn't work)
     try {
       setSaving(true)
-      
+
       const response = await fetch(`${API_BASE_URL}/students/select-categories`, {
         method: 'POST',
         headers: {
@@ -293,11 +293,11 @@ const StudentCategories = () => {
 
     // Just move to subjects tab
     setActiveTab('subjects')
-    
+
     // Optionally try to save subcategories
     try {
       setSaving(true)
-      
+
       const response = await fetch(`${API_BASE_URL}/students/select-subcategories`, {
         method: 'POST',
         headers: {
@@ -341,7 +341,7 @@ const StudentCategories = () => {
         const catSubcategories = subcategories[catId] || []
         return catSubcategories.some(sc => (sc._id || sc.id) === subcategoryId)
       })
-      
+
       const subjectKey = `${categoryId}-${subcategoryId}`
       if (categoryId && subcategoryId && !subjects[subjectKey] && !loadingSubjects[subjectKey]) {
         fetchSubjects(categoryId, subcategoryId)
@@ -373,8 +373,8 @@ const StudentCategories = () => {
           <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
           <h1 className="text-xl font-semibold text-gray-900 mb-2">Error</h1>
           <p className="text-gray-600 mb-4">{error}</p>
-          <button 
-            onClick={() => window.location.reload()} 
+          <button
+            onClick={() => window.location.reload()}
             className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
           >
             Try Again
@@ -408,27 +408,24 @@ const StudentCategories = () => {
         <div className="flex items-center justify-center mb-6">
           <div className="flex items-center space-x-4">
             <div className={`flex items-center space-x-2 ${selectedCategories.length > 0 ? 'text-blue-600' : 'text-gray-400'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                selectedCategories.length > 0 ? 'bg-blue-600 text-white' : 'bg-gray-200'
-              }`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${selectedCategories.length > 0 ? 'bg-blue-600 text-white' : 'bg-gray-200'
+                }`}>
                 {selectedCategories.length > 0 ? '✓' : '1'}
               </div>
               <span className="text-sm font-medium">Categories ({selectedCategories.length})</span>
             </div>
             <div className={`h-px w-12 ${selectedCategories.length > 0 ? 'bg-blue-600' : 'bg-gray-200'}`}></div>
             <div className={`flex items-center space-x-2 ${selectedSubcategories.length > 0 ? 'text-blue-600' : 'text-gray-400'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                selectedSubcategories.length > 0 ? 'bg-blue-600 text-white' : 'bg-gray-200'
-              }`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${selectedSubcategories.length > 0 ? 'bg-blue-600 text-white' : 'bg-gray-200'
+                }`}>
                 {selectedSubcategories.length > 0 ? '✓' : '2'}
               </div>
               <span className="text-sm font-medium">Subcategories ({selectedSubcategories.length})</span>
             </div>
             <div className={`h-px w-12 ${selectedSubcategories.length > 0 ? 'bg-blue-600' : 'bg-gray-200'}`}></div>
             <div className={`flex items-center space-x-2 ${activeTab === 'subjects' ? 'text-blue-600' : 'text-gray-400'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                activeTab === 'subjects' ? 'bg-blue-600 text-white' : 'bg-gray-200'
-              }`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${activeTab === 'subjects' ? 'bg-blue-600 text-white' : 'bg-gray-200'
+                }`}>
                 3
               </div>
               <span className="text-sm font-medium">Subjects</span>
@@ -447,11 +444,10 @@ const StudentCategories = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 flex items-center justify-center space-x-2 py-2 px-4 rounded-md transition-colors ${
-                  activeTab === tab.id
+                className={`flex-1 flex items-center justify-center space-x-2 py-2 px-4 rounded-md transition-colors ${activeTab === tab.id
                     ? 'bg-white text-blue-600 shadow-sm'
                     : 'text-gray-600 hover:text-gray-900'
-                }`}
+                  }`}
               >
                 <Icon className="w-4 h-4" />
                 <span className="font-medium">{tab.label}</span>
@@ -514,18 +510,16 @@ const StudentCategories = () => {
                 <div
                   key={category._id || category.id}
                   onClick={() => handleCategorySelect(category._id || category.id)}
-                  className={`relative p-4 border rounded-lg cursor-pointer transition-all duration-200 ${
-                    selectedCategories.includes(category._id || category.id)
+                  className={`relative p-4 border rounded-lg cursor-pointer transition-all duration-200 ${selectedCategories.includes(category._id || category.id)
                       ? 'border-blue-500 bg-blue-50'
                       : 'border-gray-200 hover:border-blue-300'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-start space-x-3">
-                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${
-                      selectedCategories.includes(category._id || category.id)
+                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${selectedCategories.includes(category._id || category.id)
                         ? 'border-blue-500 bg-blue-500'
                         : 'border-gray-300'
-                    }`}>
+                      }`}>
                       {selectedCategories.includes(category._id || category.id) && (
                         <Check className="w-3 h-3 text-white" />
                       )}
@@ -600,18 +594,16 @@ const StudentCategories = () => {
                             <div
                               key={subcategory._id || subcategory.id}
                               onClick={() => handleSubcategorySelect(subcategory._id || subcategory.id, categoryId)}
-                              className={`p-3 border rounded cursor-pointer transition-all duration-200 ${
-                                selectedSubcategories.includes(subcategory._id || subcategory.id)
+                              className={`p-3 border rounded cursor-pointer transition-all duration-200 ${selectedSubcategories.includes(subcategory._id || subcategory.id)
                                   ? 'border-blue-500 bg-blue-50'
                                   : 'border-gray-200 hover:border-blue-300'
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center space-x-3">
-                                <div className={`w-4 h-4 rounded border flex items-center justify-center ${
-                                  selectedSubcategories.includes(subcategory._id || subcategory.id)
+                                <div className={`w-4 h-4 rounded border flex items-center justify-center ${selectedSubcategories.includes(subcategory._id || subcategory.id)
                                     ? 'border-blue-500 bg-blue-500'
                                     : 'border-gray-300'
-                                }`}>
+                                  }`}>
                                   {selectedSubcategories.includes(subcategory._id || subcategory.id) && (
                                     <Check className="w-2.5 h-2.5 text-white" />
                                   )}
@@ -656,7 +648,7 @@ const StudentCategories = () => {
                   const catSubcategories = subcategories[catId] || []
                   return catSubcategories.some(sc => (sc._id || sc.id) === subcategoryId)
                 })
-                
+
                 const subjectKey = `${categoryId}-${subcategoryId}`
                 const subjectList = subjects[subjectKey] || []
                 const isLoading = loadingSubjects[subjectKey]

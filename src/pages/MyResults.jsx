@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
-import { 
-  Trophy, 
-  Target, 
-  Clock, 
-  Calendar, 
-  TrendingUp, 
+import {
+  Trophy,
+  Target,
+  Clock,
+  Calendar,
+  TrendingUp,
   Award,
   BarChart3,
   Eye,
@@ -28,7 +28,7 @@ const MyResults = () => {
   const [loading, setLoading] = useState(true)
   const [results, setResults] = useState([])
   const [examAttempts, setExamAttempts] = useState([])
-  
+
   const token = localStorage.getItem('accessToken');
 
   // Fetch exam attempts and results
@@ -36,23 +36,23 @@ const MyResults = () => {
     const fetchResultsData = async () => {
       try {
         setLoading(true);
-        
+
         // Fetch exam history (attempts)
         const historyRes = await fetch(`${API_BASE_URL}/exam/history`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
-        
+
         if (historyRes.ok) {
           const attempts = await historyRes.json();
           setExamAttempts(attempts);
-          
+
           // Fetch result for each exam
           const resultsPromises = attempts.map(async (attempt) => {
             try {
-              const resultRes = await fetch(`${API_BASE_URL}/results/student/${attempt.exam._id}`, {
+              const resultRes = await fetch(`${API_BASE_URL}/results/my/${attempt.exam._id}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
               });
-              
+
               if (resultRes.ok) {
                 const result = await resultRes.json();
                 return {
@@ -68,7 +68,7 @@ const MyResults = () => {
             }
             return null;
           });
-          
+
           const allResults = await Promise.all(resultsPromises);
           const publishedResults = allResults.filter(r => r !== null);
           setResults(publishedResults);
@@ -87,37 +87,37 @@ const MyResults = () => {
 
   // Calculate stats from actual data
   const stats = [
-    { 
-      title: 'Exams Taken', 
-      value: examAttempts.filter(a => a.status === 'submitted').length.toString(), 
-      change: `${examAttempts.length} total attempts`, 
-      color: 'bg-blue-500', 
-      icon: Trophy 
+    {
+      title: 'Exams Taken',
+      value: examAttempts.filter(a => a.status === 'submitted').length.toString(),
+      change: `${examAttempts.length} total attempts`,
+      color: 'bg-blue-500',
+      icon: Trophy
     },
-    { 
-      title: 'Average Score', 
-      value: results.length > 0 
-        ? `${(results.reduce((acc, r) => acc + (r.score || 0), 0) / results.length).toFixed(1)}` 
-        : '0', 
-      change: `${results.length} results published`, 
-      color: 'bg-green-500', 
-      icon: Target 
+    {
+      title: 'Average Score',
+      value: results.length > 0
+        ? `${(results.reduce((acc, r) => acc + (r.score || 0), 0) / results.length).toFixed(1)}`
+        : '0',
+      change: `${results.length} results published`,
+      color: 'bg-green-500',
+      icon: Target
     },
-    { 
-      title: 'Best Rank', 
-      value: results.length > 0 
+    {
+      title: 'Best Rank',
+      value: results.length > 0
         ? Math.min(...results.map(r => r.rank || 999)).toString()
-        : '-', 
-      change: 'Across all exams', 
-      color: 'bg-purple-500', 
-      icon: Award 
+        : '-',
+      change: 'Across all exams',
+      color: 'bg-purple-500',
+      icon: Award
     },
-    { 
-      title: 'Published Results', 
-      value: results.length.toString(), 
-      change: `${examAttempts.length - results.length} pending`, 
-      color: 'bg-orange-500', 
-      icon: Clock 
+    {
+      title: 'Published Results',
+      value: results.length.toString(),
+      change: `${examAttempts.length - results.length} pending`,
+      color: 'bg-orange-500',
+      icon: Clock
     }
   ];
 
@@ -171,7 +171,7 @@ const MyResults = () => {
 
   const ResultModal = ({ result, onClose }) => {
     if (!result) return null
-    
+
     const grade = getGrade(result.score || 0);
     const correctAnswers = result.answers?.length || 0;
 
@@ -186,7 +186,7 @@ const MyResults = () => {
               </button>
             </div>
           </div>
-          
+
           <div className="p-6 space-y-6">
             <div className="text-center">
               <h4 className="text-lg font-medium text-gray-900">{result.examTitle}</h4>
@@ -407,7 +407,7 @@ const MyResults = () => {
                         </td>
                         <td className="px-6 py-4">
                           <button
-                            onClick={() => {setSelectedResult(result); setShowModal(true)}}
+                            onClick={() => { setSelectedResult(result); setShowModal(true) }}
                             className="text-blue-600 hover:text-blue-800"
                           >
                             <Eye className="w-4 h-4" />
@@ -437,13 +437,13 @@ const MyResults = () => {
                         </div>
                       </div>
                       <button
-                        onClick={() => {setSelectedResult(result); setShowModal(true)}}
+                        onClick={() => { setSelectedResult(result); setShowModal(true) }}
                         className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
                       >
                         <Eye className="w-4 h-4" />
                       </button>
                     </div>
-                    
+
                     <div className="grid grid-cols-2 gap-3 text-sm">
                       <div>
                         <p className="text-gray-500">Score</p>

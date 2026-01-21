@@ -7,12 +7,12 @@ const Login = () => {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
-    role: 'teacher'
+    role: 'student'
   })
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  
+
   const { login } = useAuth()
   const navigate = useNavigate()
 
@@ -54,7 +54,7 @@ const Login = () => {
         if (data.refreshToken) {
           localStorage.setItem('refreshToken', data.refreshToken)
         }
-        
+
         // Create user data for context with tokens
         const userData = {
           id: data.user?.id || data.user?._id || data.id || Date.now(),
@@ -65,7 +65,7 @@ const Login = () => {
           refreshToken: data.refreshToken,
           token: data.accessToken
         }
-        
+
         console.log('User Data being passed to login:', userData) // Debug log
         login(userData)
         console.log('User logged in, navigating to dashboard')
@@ -107,7 +107,7 @@ const Login = () => {
               <p className="text-sm text-red-700">{error}</p>
             </div>
           )}
-          
+
           <form className="space-y-6" onSubmit={handleSubmit}>
             <div>
               <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-2">
@@ -220,7 +220,7 @@ const Login = () => {
                 <span className="px-2 bg-white text-gray-500">Demo Credentials</span>
               </div>
             </div>
-            
+
             <div className="mt-4 text-xs text-gray-500 space-y-1">
               <p><strong>Teacher:</strong> teacher@test.com / password123</p>
               <p><strong>Student:</strong> student@test.com / password123</p>

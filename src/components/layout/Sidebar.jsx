@@ -1,22 +1,22 @@
 import {
-    Award,
-    BarChart3,
-    Bell,
-    BookOpen,
-    CreditCard,
-    FileText,
-    GraduationCap,
-    Layers,
-    LayoutDashboard,
-    LogOut,
-    Plus,
-    Settings,
-    Upload,
-    UserCheck,
-    UserCog,
-    UserPlus,
-    Users,
-    X
+  Award,
+  BarChart3,
+  Bell,
+  BookOpen,
+  CreditCard,
+  FileText,
+  GraduationCap,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Plus,
+  Settings,
+  Upload,
+  UserCheck,
+  UserCog,
+  UserPlus,
+  Users,
+  X
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
@@ -82,7 +82,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: Award, label: 'My Results', path: '/my-results' },
         { icon: BarChart3, label: 'Leaderboard', path: '/leaderboard' },
         { icon: CreditCard, label: 'Reward Wallet', path: '/reward-wallet' },
-        { icon: Users, label: 'Profile', path: '/student-profile' },
+        // { icon: Users, label: 'Profile', path: '/student-profile' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
       ]
     } else if (user?.role === 'parent') {
@@ -106,12 +106,12 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     <>
       {/* Mobile overlay */}
       {isOpen && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/50 z-40 lg:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}
-      
+
       {/* Sidebar */}
       <div className={cn(
         "fixed left-0 top-0 h-full bg-white border-r border-gray-200 z-50 transition-transform duration-300 ease-in-out",
@@ -127,7 +127,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
               </div>
               <span className="text-xl font-bold text-gray-900">Marvellous</span>
             </div>
-            <button 
+            <button
               onClick={() => setIsOpen(false)}
               className="lg:hidden p-1 hover:bg-gray-100 rounded-md"
             >
@@ -141,14 +141,14 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
               {sidebarItems.map((item) => {
                 const Icon = item.icon
                 const isActive = location.pathname === item.path
-                
+
                 return (
                   <li key={item.path}>
                     <Link
                       to={item.path}
                       className={cn(
                         "flex items-center space-x-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
-                        isActive 
+                        isActive
                           ? "bg-blue-50 text-blue-700 border-r-2 border-blue-700"
                           : "text-gray-700 hover:bg-gray-100"
                       )}
