@@ -116,10 +116,11 @@ const BrowseQuizzes = () => {
           console.warn("Could not fetch exam history:", e)
         }
 
-        // Transform exams data
+        // Transform exams data according to actual API response
         const now = new Date()
         const transformed = examsData
-          .filter(exam => exam.isPublished)
+          // Show only published exams or ones with published status
+          .filter(exam => exam.isPublished === true || exam.status === 'published')
           .map(exam => {
             const startTime = exam.startTime ? new Date(exam.startTime) : null
             const endTime = exam.endTime ? new Date(exam.endTime) : null
@@ -136,23 +137,32 @@ const BrowseQuizzes = () => {
               title: exam.title || 'Untitled Exam',
               subject: exam.subject?.name || 'General',
               subjectId: exam.subject?._id,
-              difficulty: exam.difficulty || 'Medium',
+              difficulty: 'Medium', // Default since not in API response
               questions: exam.questions?.length || 0,
               duration: exam.duration || 30,
-              points: exam.points || 100,
-              participants: exam.participants || 0,
-              rating: exam.rating || 4.5,
+              totalMarks: exam.totalMarks || 0,
+              participants: 0, // Not in API response
+              rating: 4.5, // Default rating
               description: exam.description || `Test your knowledge in ${exam.subject?.name || 'this subject'}`,
-              instructor: exam.createdBy?.name || 'Instructor',
-              createdById: exam.createdBy?._id || exam.createdBy,
+              instructor: 'Teacher', // Not detailed in API response
+              createdById: exam.createdBy,
               category: exam.category?.name || 'General',
               categoryId: exam.category?._id,
-              tags: exam.tags || (exam.subject?.name ? [exam.subject.name] : ['General']),
+              tags: exam.subject?.name ? [exam.subject.name] : ['General'],
               status,
               dbStatus: exam.status,
               isPublished: exam.isPublished,
               fee: exam.fee || 0,
               negativeMarking: exam.negativeMarking || 0,
+              maxAttempts: exam.maxAttempts || 1,
+              showInstantResult: exam.showInstantResult || false,
+              fullscreenRequired: exam.fullscreenRequired || false,
+              tabSwitchLimit: exam.tabSwitchLimit || 0,
+              cameraRequired: exam.cameraRequired || false,
+              microphoneRequired: exam.microphoneRequired || false,
+              levelsEnabled: exam.levelsEnabled || false,
+              totalLevels: exam.totalLevels || 1,
+              isMock: exam.isMock || false,
               startTime: exam.startTime,
               endTime: exam.endTime,
               createdAt: exam.createdAt,
@@ -454,7 +464,7 @@ const BrowseQuizzes = () => {
           </div>
           <div className="flex items-center space-x-1">
             <Award className="w-3 h-3" />
-            <span>{quiz.points} pts</span>
+            <span>{quiz.totalMarks} marks</span>
           </div>
         </div>
 
@@ -467,6 +477,29 @@ const BrowseQuizzes = () => {
           <div>
             <span className="text-gray-600">Negative:</span>
             <p className="font-semibold text-blue-700">{quiz.negativeMarking}x</p>
+          </div>
+        </div>
+
+        {/* Exam Settings */}
+        <div className="text-xs mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
+          <div className="flex flex-wrap gap-2">
+            {quiz.fullscreenRequired && (
+              <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full">Fullscreen</span>
+            )}
+            {quiz.cameraRequired && (
+              <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full">Camera</span>
+            )}
+            {quiz.microphoneRequired && (
+              <span className="px-2 py-1 bg-purple-100 text-purple-700 rounded-full">Microphone</span>
+            )}
+            {quiz.tabSwitchLimit > 0 && (
+              <span className="px-2 py-1 bg-orange-100 text-orange-700 rounded-full">
+                {quiz.tabSwitchLimit} tab switches
+              </span>
+            )}
+            <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-full">
+              Max: {quiz.maxAttempts} attempt{quiz.maxAttempts > 1 ? 's' : ''}
+            </span>
           </div>
         </div>
 
@@ -484,11 +517,24 @@ const BrowseQuizzes = () => {
         )}
 
         <div className="flex items-center justify-between text-xs text-gray-500 mb-4">
-          <div className="flex items-center space-x-1">
+          <div className="flex items-center space-x-2">
             <Users className="w-3 h-3" />
             <span>{quiz.participants} participants</span>
           </div>
-          <span className="px-2 py-1 bg-gray-100 rounded-full">{quiz.category}</span>
+          <div className="flex items-center space-x-2">
+            <span className="px-2 py-1 bg-gray-100 rounded-full">{quiz.category}</span>
+            <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+              quiz.dbStatus === 'published' ? 'bg-green-100 text-green-800' :
+              quiz.dbStatus === 'scheduled' ? 'bg-blue-100 text-blue-800' :
+              quiz.dbStatus === 'draft' ? 'bg-gray-100 text-gray-800' :
+              'bg-yellow-100 text-yellow-800'
+            }`}>
+              {quiz.dbStatus === 'published' ? 'Live' :
+               quiz.dbStatus === 'scheduled' ? 'Scheduled' :
+               quiz.dbStatus === 'draft' ? 'Draft' :
+               quiz.dbStatus}
+            </span>
+          </div>
         </div>
 
         <div className="flex space-x-2">
@@ -709,8 +755,8 @@ const BrowseQuizzes = () => {
                     <p className="font-medium">{selectedQuiz.duration} min</p>
                   </div>
                   <div>
-                    <span className="text-gray-500">Points:</span>
-                    <p className="font-medium">{selectedQuiz.points}</p>
+                    <span className="text-gray-500">Total Marks:</span>
+                    <p className="font-medium">{selectedQuiz.totalMarks}</p>
                   </div>
                   <div>
                     <span className="text-gray-500">Fee:</span>
@@ -727,11 +773,25 @@ const BrowseQuizzes = () => {
                     <p>• Read all questions carefully before answering</p>
                     <p>• Each question has only one correct answer</p>
                     <p>• Once you submit, you cannot change your answer</p>
-                    <p>• Camera and microphone monitoring is required for exam integrity</p>
-                    <p>• Any form of cheating will result in automatic disqualification</p>
+                    {selectedQuiz.cameraRequired && (
+                      <p>• Camera monitoring is required for exam integrity</p>
+                    )}
+                    {selectedQuiz.microphoneRequired && (
+                      <p>• Microphone monitoring is required for exam integrity</p>
+                    )}
+                    {selectedQuiz.fullscreenRequired && (
+                      <p>• You must stay in fullscreen mode during the exam</p>
+                    )}
+                    {selectedQuiz.tabSwitchLimit > 0 && (
+                      <p>• Tab switching allowed only {selectedQuiz.tabSwitchLimit} times</p>
+                    )}
                     <p>• You have {selectedQuiz.duration} minutes to complete the quiz</p>
+                    <p>• Maximum attempts allowed: {selectedQuiz.maxAttempts}</p>
                     {selectedQuiz.negativeMarking > 0 && (
                       <p className="text-red-600">• Negative marking: {selectedQuiz.negativeMarking}x for wrong answers</p>
+                    )}
+                    {selectedQuiz.showInstantResult && (
+                      <p className="text-green-600">• Results will be shown immediately after submission</p>
                     )}
                   </div>
                   

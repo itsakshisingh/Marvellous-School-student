@@ -1,22 +1,25 @@
 import {
-  Award,
-  BarChart3,
-  Bell,
-  BookOpen,
-  CreditCard,
-  FileText,
-  GraduationCap,
-  Layers,
-  LayoutDashboard,
-  LogOut,
-  Plus,
-  Settings,
-  Upload,
-  UserCheck,
-  UserCog,
-  UserPlus,
-  Users,
-  X
+    Award,
+    BarChart3,
+    Bell,
+    BookOpen,
+    Clock,
+    CreditCard,
+    FileText,
+    GraduationCap,
+    History,
+    Layers,
+    LayoutDashboard,
+    LogOut,
+    Plus,
+    Settings,
+    Upload,
+    User,
+    UserCheck,
+    UserCog,
+    UserPlus,
+    Users,
+    X
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
@@ -71,7 +74,8 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: FileText, label: 'Questions', path: '/questions' },
         { icon: Upload, label: 'Answer Keys', path: '/answer-keys' },
         { icon: Award, label: 'Exam Results', path: '/exam-results' },
-        // { icon: BarChart3, label: 'Analytics', path: '/analytics' },
+        { icon: BarChart3, label: 'Analytics', path: '/analytics' },
+        { icon: Clock, label: 'Schedule Exams', path: '/schedule-exams' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
       ]
     } else if (user?.role === 'student' || user?.role === 'user') {
@@ -79,10 +83,11 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
         { icon: Layers, label: 'Categories', path: '/student-categories' },
         { icon: BookOpen, label: 'Browse Quizzes', path: '/browse-quizzes' },
+        { icon: History, label: 'Exam History', path: '/exam-history' },
         { icon: Award, label: 'My Results', path: '/my-results' },
         { icon: BarChart3, label: 'Leaderboard', path: '/leaderboard' },
         { icon: CreditCard, label: 'Reward Wallet', path: '/reward-wallet' },
-        // { icon: Users, label: 'Profile', path: '/student-profile' },
+        { icon: User, label: 'Profile', path: '/profile' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
       ]
     } else if (user?.role === 'parent') {

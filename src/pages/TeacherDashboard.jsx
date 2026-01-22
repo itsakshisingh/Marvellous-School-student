@@ -37,189 +37,104 @@ const TeacherDashboard = () => {
   // Fetch dashboard data
   const fetchDashboardData = async () => {
     try {
-      if (!user?.token) {
+      const token = localStorage.getItem('accessToken')
+      if (!token) {
         throw new Error('No authentication token found')
       }
 
       setError(null)
       const headers = {
-        'Authorization': `Bearer ${user.token}`,
+        'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
       }
 
-      // Try to fetch from API first
-      try {
-        const [
-          statsResponse,
-          performanceResponse,
-          quizTypesResponse,
-          recentQuizzesResponse,
-          upcomingExamsResponse
-        ] = await Promise.all([
-          fetch(`${API_BASE_URL}/teacher/stats`, { headers }),
-          fetch(`${API_BASE_URL}/teacher/performance`, { headers }),
-          fetch(`${API_BASE_URL}/teacher/quiz-types`, { headers }),
-          fetch(`${API_BASE_URL}/teacher/recent-quizzes`, { headers }),
-          fetch(`${API_BASE_URL}/teacher/upcoming-exams`, { headers })
-        ])
+      // Fetch all dashboard data from API
+      const [
+        statsResponse,
+        performanceResponse,
+        quizTypesResponse,
+        recentQuizzesResponse,
+        upcomingExamsResponse
+      ] = await Promise.all([
+        fetch(`${API_BASE_URL}/teacher/stats`, { headers }),
+        fetch(`${API_BASE_URL}/teacher/performance`, { headers }),
+        fetch(`${API_BASE_URL}/teacher/quiz-types`, { headers }),
+        fetch(`${API_BASE_URL}/teacher/recent-quizzes`, { headers }),
+        fetch(`${API_BASE_URL}/teacher/upcoming-exams`, { headers })
+      ])
 
-        if (statsResponse.ok && performanceResponse.ok && quizTypesResponse.ok && 
-            recentQuizzesResponse.ok && upcomingExamsResponse.ok) {
-          
-          const [statsData, performanceDataRes, quizTypesData, recentQuizzesData, upcomingExamsData] = await Promise.all([
-            statsResponse.json(),
-            performanceResponse.json(),
-            quizTypesResponse.json(),
-            recentQuizzesResponse.json(),
-            upcomingExamsResponse.json()
-          ])
-
-          // Update state with API data
-          setStats([
-            { 
-              title: 'My Quizzes', 
-              value: statsData.totalQuizzes?.toString() || '0', 
-              change: `+${statsData.newQuizzesThisWeek || 0} this week`, 
-              icon: FileText,
-              color: 'bg-blue-500'
-            },
-            { 
-              title: 'Total Students', 
-              value: statsData.totalStudents?.toString() || '0', 
-              change: `+${statsData.newStudentsThisMonth || 0} this month`, 
-              icon: Users,
-              color: 'bg-green-500'
-            },
-            { 
-              title: 'Pending Review', 
-              value: statsData.pendingReviews?.toString() || '0', 
-              change: `${statsData.approvedToday || 0} approved today`, 
-              icon: Clock,
-              color: 'bg-yellow-500'
-            },
-            { 
-              title: 'Average Score', 
-              value: `${statsData.averageScore?.toFixed(1) || '0'}%`, 
-              change: `${statsData.scoreImprovement > 0 ? '+' : ''}${statsData.scoreImprovement?.toFixed(1) || '0'}% improvement`, 
-              icon: Award,
-              color: 'bg-purple-500'
-            }
-          ])
-
-          setPerformanceData(performanceDataRes || [])
-          setQuizTypeData(quizTypesData || [])
-          setRecentQuizzes(recentQuizzesData || [])
-          setUpcomingExams(upcomingExamsData || [])
-          return
-        }
-      } catch (apiError) {
-        console.warn('API not available, using mock data:', apiError.message)
+      // Handle individual API responses
+      if (!statsResponse.ok) {
+        throw new Error(`Stats API failed: ${statsResponse.status} ${statsResponse.statusText}`)
+      }
+      if (!performanceResponse.ok) {
+        throw new Error(`Performance API failed: ${performanceResponse.status} ${performanceResponse.statusText}`)
+      }
+      if (!quizTypesResponse.ok) {
+        throw new Error(`Quiz Types API failed: ${quizTypesResponse.status} ${quizTypesResponse.statusText}`)
+      }
+      if (!recentQuizzesResponse.ok) {
+        throw new Error(`Recent Quizzes API failed: ${recentQuizzesResponse.status} ${recentQuizzesResponse.statusText}`)
+      }
+      if (!upcomingExamsResponse.ok) {
+        throw new Error(`Upcoming Exams API failed: ${upcomingExamsResponse.status} ${upcomingExamsResponse.statusText}`)
       }
 
-      // Fallback to mock data if API is not available
-      console.log('Using mock data for development')
+      const [statsData, performanceDataRes, quizTypesData, recentQuizzesData, upcomingExamsData] = await Promise.all([
+        statsResponse.json(),
+        performanceResponse.json(),
+        quizTypesResponse.json(),
+        recentQuizzesResponse.json(),
+        upcomingExamsResponse.json()
+      ])
+
+      // Update state with API data
       setStats([
         { 
           title: 'My Quizzes', 
-          value: '5', 
-          change: '+2 this week', 
+          value: statsData.totalQuizzes?.toString() || '0', 
+          change: `+${statsData.newQuizzesThisWeek || 0} this week`, 
           icon: FileText,
           color: 'bg-blue-500'
         },
         { 
           title: 'Total Students', 
-          value: '156', 
-          change: '+12 this month', 
+          value: statsData.totalStudents?.toString() || '0', 
+          change: `+${statsData.newStudentsThisMonth || 0} this month`, 
           icon: Users,
           color: 'bg-green-500'
         },
         { 
           title: 'Pending Review', 
-          value: '3', 
-          change: '1 approved today', 
+          value: statsData.pendingReviews?.toString() || '0', 
+          change: `${statsData.approvedToday || 0} approved today`, 
           icon: Clock,
           color: 'bg-yellow-500'
         },
         { 
           title: 'Average Score', 
-          value: '82.5%', 
-          change: '+1.2% improvement', 
+          value: `${statsData.averageScore?.toFixed(1) || '0'}%`, 
+          change: `${statsData.scoreImprovement > 0 ? '+' : ''}${statsData.scoreImprovement?.toFixed(1) || '0'}% improvement`, 
           icon: Award,
           color: 'bg-purple-500'
         }
       ])
 
-      setPerformanceData([
-        { month: 'Sep', participants: 45, avgScore: 78 },
-        { month: 'Oct', participants: 67, avgScore: 82 },
-        { month: 'Nov', participants: 89, avgScore: 79 },
-        { month: 'Dec', participants: 123, avgScore: 85 },
-        { month: 'Jan', participants: 156, avgScore: 88 },
-      ])
-
-      setQuizTypeData([
-        { name: 'Multiple Choice', value: 55, color: '#3B82F6' },
-        { name: 'True/False', value: 25, color: '#10B981' },
-        { name: 'Short Answer', value: 20, color: '#8B5CF6' },
-      ])
-
-      setRecentQuizzes([
-        {
-          id: 1,
-          title: 'Mathematics Quiz - Algebra',
-          subject: 'Mathematics',
-          participants: 34,
-          avgScore: 85,
-          status: 'active',
-          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          id: 2,
-          title: 'Science Quiz - Physics',
-          subject: 'Physics',
-          participants: 28,
-          avgScore: 78,
-          status: 'completed',
-          createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          id: 3,
-          title: 'English Grammar Test',
-          subject: 'English',
-          participants: 42,
-          avgScore: 91,
-          status: 'active',
-          createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-        }
-      ])
-
-      setUpcomingExams([
-        { 
-          id: 1, 
-          title: 'Mathematics Final Exam', 
-          scheduledDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(), 
-          scheduledTime: '10:00 AM', 
-          enrolledStudents: 45 
-        },
-        { 
-          id: 2, 
-          title: 'Science Mid-term', 
-          scheduledDate: new Date(Date.now() + 8 * 24 * 60 * 60 * 1000).toISOString(), 
-          scheduledTime: '2:00 PM', 
-          enrolledStudents: 38 
-        }
-      ])
+      setPerformanceData(performanceDataRes || [])
+      setQuizTypeData(quizTypesData || [])
+      setRecentQuizzes(recentQuizzesData || [])
+      setUpcomingExams(upcomingExamsData || [])
 
     } catch (err) {
       console.error('Error fetching dashboard data:', err)
       setError(err.message)
       
-      // Set fallback empty data only on actual errors
+      // Set empty data on API errors
       setStats([
-        { title: 'My Quizzes', value: '0', change: 'No data', icon: FileText, color: 'bg-blue-500' },
-        { title: 'Total Students', value: '0', change: 'No data', icon: Users, color: 'bg-green-500' },
-        { title: 'Pending Review', value: '0', change: 'No data', icon: Clock, color: 'bg-yellow-500' },
-        { title: 'Average Score', value: '0%', change: 'No data', icon: Award, color: 'bg-purple-500' }
+        { title: 'My Quizzes', value: '0', change: 'Error loading data', icon: FileText, color: 'bg-blue-500' },
+        { title: 'Total Students', value: '0', change: 'Error loading data', icon: Users, color: 'bg-green-500' },
+        { title: 'Pending Review', value: '0', change: 'Error loading data', icon: Clock, color: 'bg-yellow-500' },
+        { title: 'Average Score', value: '0%', change: 'Error loading data', icon: Award, color: 'bg-purple-500' }
       ])
       setPerformanceData([])
       setQuizTypeData([])
@@ -239,24 +154,30 @@ const TeacherDashboard = () => {
 
   // Format date for display
   const formatDate = (dateString) => {
-    const date = new Date(dateString)
-    const now = new Date()
-    const diffTime = Math.abs(now - date)
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-    
-    if (diffDays === 1) return 'Today'
-    if (diffDays === 2) return 'Yesterday' 
-    if (diffDays <= 7) return `${diffDays} days ago`
-    if (diffDays <= 30) return `${Math.ceil(diffDays / 7)} weeks ago`
-    return `${Math.ceil(diffDays / 30)} months ago`
+    if (!dateString) return 'Unknown date'
+    try {
+      const date = new Date(dateString)
+      const now = new Date()
+      const diffTime = Math.abs(now - date)
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+      
+      if (diffDays === 1) return 'Today'
+      if (diffDays === 2) return 'Yesterday' 
+      if (diffDays <= 7) return `${diffDays} days ago`
+      if (diffDays <= 30) return `${Math.ceil(diffDays / 7)} weeks ago`
+      return `${Math.ceil(diffDays / 30)} months ago`
+    } catch (error) {
+      return 'Invalid date'
+    }
   }
 
   // Initial data fetch
   useEffect(() => {
-    if (user?.token) {
+    const token = localStorage.getItem('accessToken')
+    if (token) {
       fetchDashboardData()
     }
-  }, [user])
+  }, [])
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -323,7 +244,10 @@ const TeacherDashboard = () => {
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
-          <button className="flex items-center space-x-2 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+          <button 
+            onClick={() => navigate('/create-quiz')}
+            className="flex items-center space-x-2 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+          >
             <Calendar className="w-4 h-4" />
             <span>Schedule Exam</span>
           </button>
@@ -602,14 +526,14 @@ const TeacherDashboard = () => {
           <div className="space-y-4">
             {recentQuizzes.length > 0 ? (
               recentQuizzes.map((quiz) => (
-                <div key={quiz.id} className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors">
+                <div key={quiz._id || quiz.id} className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">
-                      <h4 className="font-medium text-gray-900 mb-1">{quiz.title}</h4>
-                      <p className="text-sm text-gray-600">{quiz.subject}</p>
+                      <h4 className="font-medium text-gray-900 mb-1">{quiz.title || 'Untitled Quiz'}</h4>
+                      <p className="text-sm text-gray-600">{quiz.subject?.name || quiz.subject || 'No Subject'}</p>
                     </div>
                     <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(quiz.status)}`}>
-                      {quiz.status}
+                      {quiz.status || 'Unknown'}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-4 text-center">
@@ -623,7 +547,7 @@ const TeacherDashboard = () => {
                     </div>
                     <div>
                       <button 
-                        onClick={() => navigate(`/quiz/${quiz.id}/results`)}
+                        onClick={() => navigate(`/quiz/${quiz._id || quiz.id}/results`)}
                         className="text-blue-600 hover:text-blue-700"
                       >
                         <Eye className="w-5 h-5" />
@@ -665,15 +589,15 @@ const TeacherDashboard = () => {
           <div className="space-y-4">
             {upcomingExams.length > 0 ? (
               upcomingExams.map((exam) => (
-                <div key={exam.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                <div key={exam._id || exam.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                   <div className="flex items-center space-x-3">
                     <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
                       <Calendar className="w-5 h-5 text-blue-600" />
                     </div>
                     <div>
-                      <p className="font-medium text-gray-900">{exam.title}</p>
+                      <p className="font-medium text-gray-900">{exam.title || 'Untitled Exam'}</p>
                       <p className="text-sm text-gray-600">
-                        {new Date(exam.scheduledDate).toLocaleDateString()} at {exam.scheduledTime}
+                        {exam.scheduledDate ? new Date(exam.scheduledDate).toLocaleDateString() : 'Date TBD'} at {exam.scheduledTime || 'Time TBD'}
                       </p>
                     </div>
                   </div>
@@ -732,6 +656,129 @@ const TeacherDashboard = () => {
             <TrendingUp className="w-8 h-8 text-yellow-600 mb-2" />
             <span className="text-sm font-medium text-gray-900">View Analytics</span>
           </button>
+        </div>
+      </div>
+
+      {/* Analytics & Performance Tracking */}
+      <div className="bg-white rounded-xl p-6 card-shadow">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-semibold text-gray-900">Student Performance Analytics</h3>
+          <button 
+            onClick={() => navigate('/analytics')}
+            className="text-blue-600 hover:text-blue-700 text-sm font-medium"
+          >
+            View Detailed Analytics →
+          </button>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Performance by Subject */}
+          <div>
+            <h4 className="font-medium text-gray-900 mb-4">Performance by Subject</h4>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
+                <div className="flex items-center space-x-3">
+                  <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                  <span className="font-medium text-sm">Mathematics</span>
+                </div>
+                <div className="text-right">
+                  <div className="font-semibold text-blue-600">85.2%</div>
+                  <div className="text-xs text-gray-500">45 students</div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
+                <div className="flex items-center space-x-3">
+                  <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                  <span className="font-medium text-sm">Science</span>
+                </div>
+                <div className="text-right">
+                  <div className="font-semibold text-green-600">78.9%</div>
+                  <div className="text-xs text-gray-500">38 students</div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between p-3 bg-purple-50 rounded-lg">
+                <div className="flex items-center space-x-3">
+                  <div className="w-3 h-3 bg-purple-500 rounded-full"></div>
+                  <span className="font-medium text-sm">English</span>
+                </div>
+                <div className="text-right">
+                  <div className="font-semibold text-purple-600">92.1%</div>
+                  <div className="text-xs text-gray-500">52 students</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Student Activity */}
+          <div>
+            <h4 className="font-medium text-gray-900 mb-4">Recent Student Activity</h4>
+            <div className="space-y-3">
+              <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                  <Users className="w-4 h-4 text-blue-600" />
+                </div>
+                <div className="flex-1">
+                  <div className="font-medium text-sm">Quiz Completed</div>
+                  <div className="text-xs text-gray-500">12 new submissions</div>
+                </div>
+              </div>
+              <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                  <TrendingUp className="w-4 h-4 text-green-600" />
+                </div>
+                <div className="flex-1">
+                  <div className="font-medium text-sm">High Performance</div>
+                  <div className="text-xs text-gray-500">Average above 90%</div>
+                </div>
+              </div>
+              <div className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                <div className="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center">
+                  <Award className="w-4 h-4 text-orange-600" />
+                </div>
+                <div className="flex-1">
+                  <div className="font-medium text-sm">Perfect Scores</div>
+                  <div className="text-xs text-gray-500">5 students achieved</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Actions */}
+          <div>
+            <h4 className="font-medium text-gray-900 mb-4">Quick Actions</h4>
+            <div className="space-y-3">
+              <button 
+                onClick={() => navigate('/exam-results')}
+                className="w-full flex items-center space-x-3 p-3 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors text-left"
+              >
+                <Eye className="w-5 h-5 text-blue-600" />
+                <div>
+                  <div className="font-medium text-sm text-blue-900">View Results</div>
+                  <div className="text-xs text-blue-700">Check latest submissions</div>
+                </div>
+              </button>
+              <button 
+                onClick={() => navigate('/create-quiz')}
+                className="w-full flex items-center space-x-3 p-3 bg-green-50 rounded-lg hover:bg-green-100 transition-colors text-left"
+              >
+                <Plus className="w-5 h-5 text-green-600" />
+                <div>
+                  <div className="font-medium text-sm text-green-900">Create Quiz</div>
+                  <div className="text-xs text-green-700">Add new assessment</div>
+                </div>
+              </button>
+              <button 
+                onClick={() => navigate('/analytics')}
+                className="w-full flex items-center space-x-3 p-3 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors text-left"
+              >
+                <TrendingUp className="w-5 h-5 text-purple-600" />
+                <div>
+                  <div className="font-medium text-sm text-purple-900">Analytics</div>
+                  <div className="text-xs text-purple-700">Detailed reports</div>
+                </div>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

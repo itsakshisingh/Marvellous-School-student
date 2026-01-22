@@ -9,6 +9,7 @@ import {
   History,
   Loader,
   Play,
+  Settings,
   Target,
   Timer,
   Trophy,
@@ -174,6 +175,10 @@ const UserDashboard = () => {
   const [walletBalance, setWalletBalance] = useState(0)
   const [showAnswerKeyModal, setShowAnswerKeyModal] = useState(false)
   const [selectedExam, setSelectedExam] = useState(null)
+  const [analyticsData, setAnalyticsData] = useState(null)
+  const [userRankData, setUserRankData] = useState(null)
+  const [topUsersData, setTopUsersData] = useState([])
+  const [dashboardSummary, setDashboardSummary] = useState(null)
   const [userStats, setUserStats] = useState([
     { title: 'Quizzes Completed', value: '0', change: 'Loading...', color: 'bg-blue-500', icon: BookOpen },
     { title: 'Average Score', value: '0%', change: 'Loading...', color: 'bg-green-500', icon: Target },
@@ -275,6 +280,54 @@ const UserDashboard = () => {
           setWalletBalance(walletData.balance || 0)
         }
 
+        // Fetch analytics data
+        const analyticsRes = await fetch(`${API_BASE_URL}/analytics/student-dashboard`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (analyticsRes.ok) {
+          const analytics = await analyticsRes.json()
+          console.log('Fetched analytics:', analytics)
+          setAnalyticsData(analytics)
+        } else {
+          console.error('Failed to fetch analytics:', analyticsRes.status)
+        }
+
+        // Fetch user rank data
+        const userRankRes = await fetch(`${API_BASE_URL}/leaderboard/user-rank`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (userRankRes.ok) {
+          const userRank = await userRankRes.json()
+          console.log('Fetched user rank:', userRank)
+          setUserRankData(userRank)
+        } else {
+          console.error('Failed to fetch user rank:', userRankRes.status)
+        }
+
+        // Fetch top 10 users
+        const topUsersRes = await fetch(`${API_BASE_URL}/leaderboard/top-10`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (topUsersRes.ok) {
+          const topUsers = await topUsersRes.json()
+          console.log('Fetched top users:', topUsers)
+          setTopUsersData(topUsers)
+        } else {
+          console.error('Failed to fetch top users:', topUsersRes.status)
+        }
+
+        // Fetch dashboard summary
+        const summaryRes = await fetch(`${API_BASE_URL}/analytics/dashboard-summary`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (summaryRes.ok) {
+          const summary = await summaryRes.json()
+          console.log('Fetched dashboard summary:', summary)
+          setDashboardSummary(summary)
+        } else {
+          console.error('Failed to fetch dashboard summary:', summaryRes.status)
+        }
+
       } catch (err) {
         console.error('Error fetching dashboard data:', err)
       } finally {
@@ -285,46 +338,84 @@ const UserDashboard = () => {
     fetchDashboardData()
   }, [token, navigate])
 
-  // Calculate stats from exam history
+  // Calculate stats from exam history and analytics data
   useEffect(() => {
-    const completedExams = examHistory.filter(h => h.status === 'submitted')
-    const totalAttempts = completedExams.length
+    // Priority: dashboardSummary > analyticsData > calculated data
+    const summaryData = dashboardSummary || analyticsData
+    
+    if (summaryData) {
+      // Use dashboard summary or analytics data instead of hardcoded calculations
+      setUserStats([
+        {
+          title: 'Quizzes Completed',
+          value: (summaryData.completedExams || 0).toString(),
+          change: `${summaryData.totalAttempts || examHistory.length} total attempts`,
+          color: 'bg-blue-500',
+          icon: BookOpen
+        },
+        {
+          title: 'Average Score',
+          value: `${summaryData.averageScore || 0}%`,
+          change: summaryData.completedExams > 0 ? 'From completed exams' : 'No exams completed',
+          color: 'bg-green-500',
+          icon: Target
+        },
+        {
+          title: 'Current Rank',
+          value: (userRankData?.rank || summaryData.currentRank) ? `#${userRankData?.rank || summaryData.currentRank}` : '-',
+          change: (userRankData?.totalUsers || summaryData.totalUsers) ? `of ${userRankData.totalUsers || summaryData.totalUsers} students` : 'Rank not available',
+          color: 'bg-purple-500',
+          icon: Trophy
+        },
+        {
+          title: 'Reward Points',
+          value: (summaryData.rewardPoints || walletBalance).toString(),
+          change: 'Available balance',
+          color: 'bg-orange-500',
+          icon: Wallet
+        }
+      ])
+    } else {
+      // Fallback to calculated stats if no API data available
+      const completedExams = examHistory.filter(h => h.status === 'submitted')
+      const totalAttempts = completedExams.length
 
-    // Calculate average score from completed exams
-    const totalScore = completedExams.reduce((sum, exam) => sum + (exam.score || 0), 0)
-    const avgScore = totalAttempts > 0 ? (totalScore / totalAttempts).toFixed(1) : 0
+      // Calculate average score from completed exams
+      const totalScore = completedExams.reduce((sum, exam) => sum + (exam.score || 0), 0)
+      const avgScore = totalAttempts > 0 ? (totalScore / totalAttempts).toFixed(1) : 0
 
-    setUserStats([
-      {
-        title: 'Quizzes Completed',
-        value: totalAttempts.toString(),
-        change: `${examHistory.length} total attempts`,
-        color: 'bg-blue-500',
-        icon: BookOpen
-      },
-      {
-        title: 'Average Score',
-        value: `${avgScore}%`,
-        change: totalAttempts > 0 ? 'From completed exams' : 'No exams completed',
-        color: 'bg-green-500',
-        icon: Target
-      },
-      {
-        title: 'Total Attempts',
-        value: examHistory.length.toString(),
-        change: `${completedExams.length} completed`,
-        color: 'bg-purple-500',
-        icon: Trophy
-      },
-      {
-        title: 'Reward Points',
-        value: walletBalance.toString(),
-        change: 'Available balance',
-        color: 'bg-orange-500',
-        icon: Wallet
-      }
-    ])
-  }, [examHistory, walletBalance])
+      setUserStats([
+        {
+          title: 'Quizzes Completed',
+          value: totalAttempts.toString(),
+          change: `${examHistory.length} total attempts`,
+          color: 'bg-blue-500',
+          icon: BookOpen
+        },
+        {
+          title: 'Average Score',
+          value: `${avgScore}%`,
+          change: totalAttempts > 0 ? 'From completed exams' : 'No exams completed',
+          color: 'bg-green-500',
+          icon: Target
+        },
+        {
+          title: 'Total Attempts',
+          value: examHistory.length.toString(),
+          change: `${completedExams.length} completed`,
+          color: 'bg-purple-500',
+          icon: Trophy
+        },
+        {
+          title: 'Reward Points',
+          value: walletBalance.toString(),
+          change: 'Available balance',
+          color: 'bg-orange-500',
+          icon: Wallet
+        }
+      ])
+    }
+  }, [examHistory, walletBalance, analyticsData, dashboardSummary, userRankData])
 
   const handleStartExam = async (exam) => {
     try {
@@ -435,6 +526,37 @@ const UserDashboard = () => {
 
   return (
     <div className="space-y-6">
+      {/* Active Exam Alert */}
+      {examHistory.some(attempt => attempt.status === 'started') && (
+        <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-xl p-6 text-white">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="w-12 h-12 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+                <Timer className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold">Active Exam in Progress!</h3>
+                <p className="text-orange-100">
+                  You have {examHistory.filter(attempt => attempt.status === 'started').length} exam(s) in progress
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                const activeExam = examHistory.find(attempt => attempt.status === 'started')
+                if (activeExam) {
+                  navigate(`/take-quiz/${activeExam.exam?._id || activeExam.exam}`)
+                }
+              }}
+              className="px-6 py-3 bg-white text-orange-600 rounded-lg font-semibold hover:bg-orange-50 transition-colors flex items-center space-x-2"
+            >
+              <Play className="w-5 h-5" />
+              <span>Continue Exam</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Welcome Header */}
       <div className=" rounded-xl p-6 text-black">
         <div className="flex items-center justify-between">
@@ -444,11 +566,15 @@ const UserDashboard = () => {
           </div>
           <div className="hidden md:flex items-center space-x-4">
             <div className="text-center">
-              <div className="text-2xl font-bold text-black">{examHistory.length}</div>
+              <div className="text-2xl font-bold text-black">
+                {dashboardSummary?.totalAttempts || analyticsData?.totalAttempts || examHistory.length}
+              </div>
               <div className="text-xs text-black">Total Attempts</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-black">{walletBalance}</div>
+              <div className="text-2xl font-bold text-black">
+                {dashboardSummary?.rewardPoints || analyticsData?.rewardPoints || walletBalance}
+              </div>
               <div className="text-xs text-black">Total Points</div>
             </div>
           </div>
@@ -476,11 +602,121 @@ const UserDashboard = () => {
         })}
       </div>
 
+      {/* Quick Actions */}
+      <div className="bg-white rounded-xl p-6 card-shadow">
+        <h2 className="text-xl font-semibold text-gray-900 mb-6">Quick Actions</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          <button 
+            onClick={() => navigate('/browse-quizzes')}
+            className="p-4 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors text-left"
+          >
+            <BookOpen className="w-8 h-8 text-blue-600 mb-2" />
+            <h3 className="font-semibold text-gray-900">Browse Quizzes</h3>
+            <p className="text-sm text-gray-600">Find new quizzes to attempt</p>
+          </button>
+          
+          <button 
+            onClick={() => navigate('/exam-history')}
+            className="p-4 bg-green-50 rounded-lg hover:bg-green-100 transition-colors text-left"
+          >
+            <History className="w-8 h-8 text-green-600 mb-2" />
+            <h3 className="font-semibold text-gray-900">Exam History</h3>
+            <p className="text-sm text-gray-600">View past attempts</p>
+          </button>
+          
+          <button 
+            onClick={() => navigate('/reward-wallet')}
+            className="p-4 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors text-left"
+          >
+            <Wallet className="w-8 h-8 text-purple-600 mb-2" />
+            <h3 className="font-semibold text-gray-900">Reward Wallet</h3>
+            <p className="text-sm text-gray-600">Manage your earnings</p>
+          </button>
+          
+          <button 
+            onClick={() => navigate('/leaderboard')}
+            className="p-4 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors text-left"
+          >
+            <Trophy className="w-8 h-8 text-orange-600 mb-2" />
+            <h3 className="font-semibold text-gray-900">Leaderboard</h3>
+            <p className="text-sm text-gray-600">See your ranking</p>
+          </button>
+
+          <button 
+            onClick={() => navigate('/my-results')}
+            className="p-4 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors text-left"
+          >
+            <Target className="w-8 h-8 text-indigo-600 mb-2" />
+            <h3 className="font-semibold text-gray-900">My Results</h3>
+            <p className="text-sm text-gray-600">View scores & analysis</p>
+          </button>
+        </div>
+      </div>
+
+      {/* Exam Types & Pricing Info */}
+      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900">Available Exam Types</h3>
+            <p className="text-gray-600">Choose from free practice tests or premium exams</p>
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-white rounded-lg p-4 border border-gray-200">
+            <div className="flex items-center space-x-3 mb-3">
+              <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                <BookOpen className="w-5 h-5 text-green-600" />
+              </div>
+              <div>
+                <h4 className="font-semibold text-gray-900">Free Exams</h4>
+                <p className="text-sm text-gray-600">Practice tests at no cost</p>
+              </div>
+            </div>
+            <div className="text-sm space-y-1">
+              <div className="flex justify-between">
+                <span className="text-gray-600">Available:</span>
+                <span className="font-medium text-green-600">
+                  {exams.filter(exam => !exam.fee || exam.fee === 0).length} exams
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-600">Rewards:</span>
+                <span className="font-medium">Basic points</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg p-4 border border-gray-200">
+            <div className="flex items-center space-x-3 mb-3">
+              <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                <Award className="w-5 h-5 text-blue-600" />
+              </div>
+              <div>
+                <h4 className="font-semibold text-gray-900">Premium Exams</h4>
+                <p className="text-sm text-gray-600">Paid exams with higher rewards</p>
+              </div>
+            </div>
+            <div className="text-sm space-y-1">
+              <div className="flex justify-between">
+                <span className="text-gray-600">Available:</span>
+                <span className="font-medium text-blue-600">
+                  {exams.filter(exam => exam.fee && exam.fee > 0).length} exams
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-600">Rewards:</span>
+                <span className="font-medium">Premium points</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Categories Preview */}
-      {/* <CategoriesPreview /> */}
+      <CategoriesPreview />
 
       {/* Available Quizzes */}
-      {/* 
       <div className="bg-white rounded-xl p-6 card-shadow">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-gray-900">Available Exams</h2>
@@ -572,53 +808,8 @@ const UserDashboard = () => {
           </div>
         )}
       </div>
-      */}
-
-      {/* Performance Charts - Hidden for now as we don't have detailed analytics data */}
-      {/*
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl p-6 card-shadow">
-          <h3 className="text-lg font-semibold text-gray-900 mb-6">Performance Trends</h3>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={performanceData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <Tooltip />
-                <Line type="monotone" dataKey="score" stroke="#3B82F6" strokeWidth={3} name="Average Score" />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl p-6 card-shadow">
-          <h3 className="text-lg font-semibold text-gray-900 mb-6">Subject Performance</h3>
-          <div className="space-y-4">
-            {subjectPerformance.map((subject, index) => (
-              <div key={index}>
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-sm font-medium text-gray-700">{subject.subject}</span>
-                  <span className="text-sm font-semibold" style={{ color: subject.color }}>{subject.score}%</span>
-                </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div 
-                    className="h-2 rounded-full transition-all duration-500"
-                    style={{ 
-                      width: `${subject.score}%`,
-                      backgroundColor: subject.color 
-                    }}
-                  ></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      */}
 
       {/* Recent Results */}
-      {/* 
       <div className="bg-white rounded-xl p-6 card-shadow">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-gray-900">Recent Exam Attempts</h2>
@@ -670,30 +861,52 @@ const UserDashboard = () => {
                       <div className={`text-lg font-bold ${
                         attempt.status === 'submitted' ? 'text-green-600' : 'text-blue-600'
                       }`}>
-                        {attempt.status === 'submitted' ? 'Done' : 'Active'}
+                        {attempt.status === 'submitted' ? `${attempt.score || 0}%` : 'Active'}
                       </div>
                       <div className="text-sm text-gray-500">
                         {attempt.answers?.length || 0} answered
                       </div>
                     </div>
                     
-                    {attempt.status === 'submitted' && answerKey && (
-                      <div>
-                        {answerKey.notYetPublished ? (
-                          <div className="text-xs text-gray-500 text-center">
-                            <FileText className="w-4 h-4 mx-auto mb-1 text-gray-400" />
-                            <div>Available Later</div>
+                    {attempt.status === 'submitted' && (
+                      <div className="flex space-x-2">
+                        <button
+                          onClick={() => navigate('/my-results')}
+                          className="px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm flex items-center space-x-1"
+                        >
+                          <Eye className="w-4 h-4" />
+                          <span>View Results</span>
+                        </button>
+                        
+                        {answerKey && (
+                          <div>
+                            {answerKey.notYetPublished ? (
+                              <div className="text-xs text-gray-500 text-center">
+                                <FileText className="w-4 h-4 mx-auto mb-1 text-gray-400" />
+                                <div>Available Later</div>
+                              </div>
+                            ) : answerKey.data ? (
+                              <button
+                                onClick={() => handleViewAnswerKey(attempt.exam)}
+                                className="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm flex items-center space-x-1"
+                              >
+                                <Eye className="w-4 h-4" />
+                                <span>Answer Key</span>
+                              </button>
+                            ) : null}
                           </div>
-                        ) : answerKey.data ? (
-                          <button
-                            onClick={() => handleViewAnswerKey(attempt.exam)}
-                            className="px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm flex items-center space-x-1"
-                          >
-                            <Eye className="w-4 h-4" />
-                            <span>Answer Key</span>
-                          </button>
-                        ) : null}
+                        )}
                       </div>
+                    )}
+
+                    {attempt.status === 'started' && (
+                      <button
+                        onClick={() => navigate(`/take-quiz/${attempt.exam?._id || attempt.exam}`)}
+                        className="px-3 py-1.5 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors text-sm flex items-center space-x-1"
+                      >
+                        <Play className="w-4 h-4" />
+                        <span>Continue</span>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -702,7 +915,130 @@ const UserDashboard = () => {
           </div>
         )}
       </div>
-      */}
+
+      {/* Profile & Settings Section */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-white rounded-xl p-6 card-shadow">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Profile & Settings</h3>
+            <button
+              onClick={() => navigate('/profile')}
+              className="text-blue-600 hover:text-blue-700"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="space-y-3">
+            <button
+              onClick={() => navigate('/profile')}
+              className="w-full text-left p-3 rounded-lg hover:bg-gray-50 transition-colors flex items-center space-x-3"
+            >
+              <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                <span className="text-blue-600 text-sm font-semibold">
+                  {profileData?.name?.charAt(0) || 'U'}
+                </span>
+              </div>
+              <div>
+                <div className="font-medium text-gray-900">Manage Profile</div>
+                <div className="text-sm text-gray-500">Update personal information</div>
+              </div>
+            </button>
+            
+            <button
+              onClick={() => navigate('/settings')}
+              className="w-full text-left p-3 rounded-lg hover:bg-gray-50 transition-colors flex items-center space-x-3"
+            >
+              <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
+                <Settings className="w-4 h-4 text-gray-600" />
+              </div>
+              <div>
+                <div className="font-medium text-gray-900">Settings</div>
+                <div className="text-sm text-gray-500">Preferences & notifications</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 card-shadow">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Quick Stats</h3>
+          </div>
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-gray-600">Success Rate</span>
+              <span className="font-semibold text-green-600">
+                {(dashboardSummary?.successRate || analyticsData?.successRate)
+                  ? `${dashboardSummary?.successRate || analyticsData?.successRate}%`
+                  : examHistory.length > 0 
+                    ? `${Math.round((examHistory.filter(h => h.status === 'submitted' && (h.score || 0) >= 60).length / examHistory.filter(h => h.status === 'submitted').length) * 100)}%`
+                    : '0%'
+                }
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-600">Current Rank</span>
+              <span className="font-semibold text-purple-600">
+                {(userRankData?.rank || dashboardSummary?.currentRank || analyticsData?.currentRank) 
+                  ? `#${userRankData?.rank || dashboardSummary?.currentRank || analyticsData?.currentRank}` 
+                  : 'Not ranked yet'
+                }
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-gray-600">Completed Exams</span>
+              <span className="font-semibold text-blue-600">
+                {dashboardSummary?.completedExams || analyticsData?.completedExams || examHistory.filter(h => h.status === 'submitted').length}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 card-shadow">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Top Performers</h3>
+            <button
+              onClick={() => navigate('/leaderboard')}
+              className="text-blue-600 hover:text-blue-700"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+          {topUsersData.length > 0 ? (
+            <div className="space-y-3">
+              {topUsersData.slice(0, 5).map((user, index) => (
+                <div key={user.id || user._id || index} className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50">
+                  <div className="flex items-center space-x-3">
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                      index === 0 ? 'bg-yellow-100 text-yellow-800' :
+                      index === 1 ? 'bg-gray-100 text-gray-800' :
+                      index === 2 ? 'bg-orange-100 text-orange-800' :
+                      'bg-blue-100 text-blue-800'
+                    }`}>
+                      {index + 1}
+                    </div>
+                    <div>
+                      <div className="font-medium text-gray-900 text-sm">{user.name || user.username || 'Anonymous'}</div>
+                      <div className="text-xs text-gray-500">{user.score || 0} points</div>
+                    </div>
+                  </div>
+                  {index < 3 && (
+                    <Trophy className={`w-4 h-4 ${
+                      index === 0 ? 'text-yellow-500' :
+                      index === 1 ? 'text-gray-500' :
+                      'text-orange-500'
+                    }`} />
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center text-gray-500 text-sm">
+              <Trophy className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+              <p>No leaderboard data available</p>
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Quiz Modal */}
       {selectedQuiz && (
