@@ -34,18 +34,36 @@ const MyQuizzes = () => {
   const [showModal, setShowModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showAssignModal, setShowAssignModal] = useState(false)
+  const [showLevelsModal, setShowLevelsModal] = useState(false)
   const [availableQuestions, setAvailableQuestions] = useState([])
   const [categories, setCategories] = useState([])
+  const [subcategories, setSubcategories] = useState([])
   const [subjects, setSubjects] = useState([])
   const [categoryFilterAssign, setCategoryFilterAssign] = useState('')
   const [subjectFilterAssign, setSubjectFilterAssign] = useState('')
   const [selectedQuestions, setSelectedQuestions] = useState([])
   const [assignLoading, setAssignLoading] = useState(false)
+  const [examLevels, setExamLevels] = useState([])
+  const [selectedLevel, setSelectedLevel] = useState(null)
+  const [showLevelForm, setShowLevelForm] = useState(false)
+  const [levelFormData, setLevelFormData] = useState({
+    name: '',
+    order: 1,
+    passPercentage: 40
+  })
   const [editFormData, setEditFormData] = useState({
     title: '',
     duration: '',
     fee: '',
-    negativeMarking: ''
+    negativeMarking: '',
+    category: '',
+    subcategory: '',
+    subject: '',
+    status: '',
+    scheduledDate: '',
+    scheduledTime: '',
+    levelsEnabled: false,
+    totalLevels: 1
   })
 
   // Get current user ID from token
@@ -133,6 +151,230 @@ const MyQuizzes = () => {
     }
   }
 
+  // ============= LEVEL MANAGEMENT APIs =============
+  
+  // Fetch exam levels
+  const fetchExamLevels = async (examId) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/exam-levels/exam/${examId}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setExamLevels(Array.isArray(data) ? data : [])
+      }
+    } catch (err) {
+      console.error('Error fetching exam levels:', err)
+    }
+  }
+
+  // Create level
+  const handleCreateLevel = async (examId) => {
+    if (!levelFormData.name.trim()) {
+      alert('Please enter level name')
+      return
+    }
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/exam-levels/create`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          exam: examId,
+          name: levelFormData.name,
+          order: levelFormData.order,
+          passPercentage: levelFormData.passPercentage
+        })
+      })
+
+      if (res.ok) {
+        alert('Level created successfully!')
+        setShowLevelForm(false)
+        setLevelFormData({ name: '', order: 1, passPercentage: 40 })
+        fetchExamLevels(examId)
+      } else {
+        const error = await res.json()
+        alert('Failed to create level: ' + error.message)
+      }
+    } catch (err) {
+      alert('Error: ' + err.message)
+    }
+  }
+
+  // Update level
+  const handleUpdateLevel = async (levelId) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/exam-levels/update/${levelId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          name: levelFormData.name,
+          passPercentage: levelFormData.passPercentage
+        })
+      })
+
+      if (res.ok) {
+        alert('Level updated successfully!')
+        setShowLevelForm(false)
+        setSelectedLevel(null)
+        setLevelFormData({ name: '', order: 1, passPercentage: 40 })
+        fetchExamLevels(selectedQuiz._id)
+      } else {
+        const error = await res.json()
+        alert('Failed to update level: ' + error.message)
+      }
+    } catch (err) {
+      alert('Error: ' + err.message)
+    }
+  }
+
+  // Delete level
+  const handleDeleteLevel = async (levelId) => {
+    if (!window.confirm('Are you sure you want to delete this level?')) return
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/exam-levels/delete/${levelId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      if (res.ok) {
+        alert('Level deleted successfully!')
+        fetchExamLevels(selectedQuiz._id)
+      } else {
+        const error = await res.json()
+        alert('Failed to delete level: ' + error.message)
+      }
+    } catch (err) {
+      alert('Error: ' + err.message)
+    }
+  }
+
+  // Assign questions to level
+  const handleAssignQuestionsToLevel = async (levelId) => {
+    if (selectedQuestions.length === 0) {
+      alert('Please select at least one question')
+      return
+    }
+
+    try {
+      setAssignLoading(true)
+      const res = await fetch(`${API_BASE_URL}/exam-levels/assign-questions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          levelId: levelId,
+          questions: selectedQuestions,
+          order: 1
+        })
+      })
+
+      if (res.ok) {
+        alert(`${selectedQuestions.length} questions assigned to level successfully!`)
+        setSelectedQuestions([])
+        fetchExamLevels(selectedQuiz._id)
+      } else {
+        const error = await res.json()
+        alert('Failed to assign questions: ' + error.message)
+      }
+    } catch (err) {
+      alert('Error: ' + err.message)
+    } finally {
+      setAssignLoading(false)
+    }
+  }
+
+  // Open levels modal
+  const openLevelsModal = (quiz) => {
+    setSelectedQuiz(quiz)
+    setShowLevelsModal(true)
+    fetchExamLevels(quiz._id)
+  }
+
+  // ============= END LEVEL MANAGEMENT APIs =============
+
+  // Fetch categories
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/categories/list`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setCategories(Array.isArray(data) ? data : [])
+      }
+    } catch (err) {
+      console.error('Error fetching categories:', err)
+    }
+  }
+
+  // Fetch subcategories by category
+  const fetchSubcategories = async (categoryId = '') => {
+    try {
+      if (!categoryId) {
+        setSubcategories([])
+        return
+      }
+      console.log('Fetching subcategories for categoryId:', categoryId)
+      const res = await fetch(`${API_BASE_URL}/sub-categories/by-category/${categoryId}`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        console.log('Subcategories fetched:', data)
+        setSubcategories(Array.isArray(data) ? data : [])
+      } else {
+        console.error('Failed to fetch subcategories, status:', res.status)
+      }
+    } catch (err) {
+      console.error('Error fetching subcategories:', err)
+      setSubcategories([])
+    }
+  }
+
+  // Fetch subjects (by subcategory or category)
+  const fetchSubjects = async (subcategoryId = '', categoryId = '') => {
+    try {
+      if (!subcategoryId || !categoryId) {
+        console.log('Subcategory or category missing, clearing subjects')
+        setSubjects([])
+        return
+      }
+      
+      const url = `${API_BASE_URL}/subjects/by-category-sub/${categoryId}/${subcategoryId}`
+      console.log('Fetching subjects from URL:', url)
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        console.log('Subjects fetched:', data)
+        console.log('Number of subjects:', Array.isArray(data) ? data.length : 0)
+        setSubjects(Array.isArray(data) ? data : [])
+      } else {
+        console.error('Failed to fetch subjects, status:', res.status)
+        const errorText = await res.text()
+        console.error('Error response:', errorText)
+        setSubjects([])
+      }
+    } catch (err) {
+      console.error('Error fetching subjects:', err)
+      setSubjects([])
+    }
+  }
+
   // Fetch available questions for assignment with filters
   const fetchQuestions = async (categoryId = '', subjectId = '') => {
     try {
@@ -148,40 +390,6 @@ const MyQuizzes = () => {
       }
     } catch (err) {
       console.error('Error fetching questions:', err)
-    }
-  }
-
-  // Fetch categories
-  const fetchCategories = async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/categories/list`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      if (res.ok) {
-        const data = await res.json()
-        setCategories(Array.isArray(data) ? data : [])
-      }
-    } catch (err) {
-      console.error('Error fetching categories:', err)
-    }
-  }
-
-  // Fetch subjects (optionally by category)
-  const fetchSubjects = async (categoryId = '') => {
-    try {
-      let url = `${API_BASE_URL}/subjects/list`;
-      const res = await fetch(url, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      if (res.ok) {
-        let data = await res.json()
-        if (categoryId) {
-          data = data.filter(sub => sub.category?._id === categoryId)
-        }
-        setSubjects(Array.isArray(data) ? data : [])
-      }
-    } catch (err) {
-      console.error('Error fetching subjects:', err)
     }
   }
 
@@ -273,22 +481,91 @@ const MyQuizzes = () => {
   }
 
   // Open edit modal
-  const openEditModal = (quiz) => {
+  const openEditModal = async (quiz) => {
     setSelectedQuiz(quiz)
+    const categoryId = quiz.category?._id || quiz.category || ''
+    const subcategoryId = quiz.subcategory?._id || quiz.subcategory || quiz.subCategory?._id || quiz.subCategory || ''
+    
+    console.log('Opening edit modal for quiz:', quiz.title)
+    console.log('Category ID:', categoryId)
+    console.log('Subcategory ID:', subcategoryId)
+    console.log('Full quiz object:', quiz)
+    
+    // Extract date and time from startTime or scheduledDate if exists
+    let schedDate = ''
+    let schedTime = ''
+    const dateField = quiz.startTime || quiz.scheduledDate
+    if (dateField) {
+      const dateObj = new Date(dateField)
+      // Get local date and time (not UTC)
+      const year = dateObj.getFullYear()
+      const month = String(dateObj.getMonth() + 1).padStart(2, '0')
+      const day = String(dateObj.getDate()).padStart(2, '0')
+      const hours = String(dateObj.getHours()).padStart(2, '0')
+      const minutes = String(dateObj.getMinutes()).padStart(2, '0')
+      
+      schedDate = `${year}-${month}-${day}`
+      schedTime = `${hours}:${minutes}`
+    }
+    
     setEditFormData({
       title: quiz.title || '',
       duration: quiz.duration || '',
       fee: quiz.fee || 0,
-      negativeMarking: quiz.negativeMarking || 0
+      negativeMarking: quiz.negativeMarking || 0,
+      subject: quiz.subject?._id || quiz.subject || '',
+      category: categoryId,
+      subcategory: subcategoryId,
+      status: quiz.status || (quiz.isPublished ? 'published' : 'draft'),
+      scheduledDate: schedDate,
+      scheduledTime: schedTime,
+      levelsEnabled: quiz.levelsEnabled || false,
+      totalLevels: quiz.totalLevels || 1
     })
     setShowEditModal(true)
+    
+    // Fetch categories first
+    console.log('Fetching categories...')
+    await fetchCategories()
+    
+    // If category exists, fetch subcategories
+    if (categoryId) {
+      console.log('Fetching subcategories for category:', categoryId)
+      await fetchSubcategories(categoryId)
+    }
+    
+    // If subcategory exists, fetch subjects
+    if (subcategoryId) {
+      console.log('Fetching subjects for subcategory:', subcategoryId)
+      await fetchSubjects(subcategoryId, categoryId)
+    }
   }
 
   // Handle form submission
   const handleEditSubmit = (e) => {
     e.preventDefault()
     if (selectedQuiz) {
-      handleUpdate(selectedQuiz._id, editFormData)
+      // Combine date and time for startTime if status is scheduled
+      let updateData = { ...editFormData }
+      
+      if (editFormData.status === 'scheduled' && editFormData.scheduledDate && editFormData.scheduledTime) {
+        // Create a proper date object from local date/time and convert to ISO
+        const localDateTime = new Date(`${editFormData.scheduledDate}T${editFormData.scheduledTime}:00`)
+        // Convert to ISO string (this will be in UTC)
+        updateData.startTime = localDateTime.toISOString()
+        // Also send as scheduledDate for backwards compatibility
+        updateData.scheduledDate = updateData.startTime
+      } else if (editFormData.status !== 'scheduled') {
+        // If not scheduled, remove both fields
+        updateData.startTime = null
+        updateData.scheduledDate = null
+      }
+      
+      // Remove scheduledTime as it's only for UI
+      delete updateData.scheduledTime
+      
+      console.log('Updating exam with data:', updateData)
+      handleUpdate(selectedQuiz._id, updateData)
     }
   }
 
@@ -571,7 +848,10 @@ const MyQuizzes = () => {
                 <div className="flex items-center space-x-2">
                   <Calendar className="w-3 h-3 text-gray-400" />
                   <span className="text-xs text-gray-500">
-                    {new Date(quiz.createdAt).toLocaleDateString()}
+                    {(quiz.startTime || quiz.scheduledDate)
+                      ? `Scheduled: ${new Date(quiz.startTime || quiz.scheduledDate).toLocaleDateString()} ${new Date(quiz.startTime || quiz.scheduledDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                      : `Created: ${new Date(quiz.createdAt).toLocaleDateString()} ${new Date(quiz.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    }
                   </span>
                 </div>
                 <span className={`text-xs font-medium px-2 py-1 rounded ${quiz.isPublished
@@ -591,6 +871,16 @@ const MyQuizzes = () => {
                   <BookOpen className="w-3 h-3 mr-1" />
                   Assign
                 </button>
+                {quiz.levelsEnabled && (
+                  <button
+                    onClick={() => openLevelsModal(quiz)}
+                    className="flex items-center justify-center px-2 py-2 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-100 transition-colors text-xs"
+                    title="Manage Levels"
+                  >
+                    <Target className="w-3 h-3 mr-1" />
+                    Levels
+                  </button>
+                )}
                 <button
                   onClick={() => navigate(`/exam-submissions/${quiz._id}`)}
                   className="flex items-center justify-center px-2 py-2 bg-purple-50 text-purple-600 rounded-lg hover:bg-purple-100 transition-colors text-xs"
@@ -637,7 +927,7 @@ const MyQuizzes = () => {
               </div>
             </div>
 
-            <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleEditSubmit} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Exam Title *
@@ -649,6 +939,68 @@ const MyQuizzes = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   required
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Category *
+                </label>
+                <select
+                  value={editFormData.category}
+                  onChange={(e) => {
+                    const categoryId = e.target.value
+                    setEditFormData({ ...editFormData, category: categoryId, subcategory: '', subject: '' })
+                    fetchSubcategories(categoryId)
+                    setSubjects([])
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  required
+                >
+                  <option value="">Select Category</option>
+                  {categories.map(cat => (
+                    <option key={cat._id} value={cat._id}>{cat.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Sub Category *
+                </label>
+                <select
+                  value={editFormData.subcategory}
+                  onChange={(e) => {
+                    const subcategoryId = e.target.value
+                    setEditFormData({ ...editFormData, subcategory: subcategoryId, subject: '' })
+                    fetchSubjects(subcategoryId, editFormData.category)
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  required
+                  disabled={!editFormData.category}
+                >
+                  <option value="">Select Sub Category</option>
+                  {subcategories.map(sub => (
+                    <option key={sub._id} value={sub._id}>{sub.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Subject *
+                </label>
+                <select
+                  value={editFormData.subject}
+                  onChange={(e) => setEditFormData({ ...editFormData, subject: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  required
+                  disabled={!editFormData.subcategory}
+                >
+                  <option value="">Select Subject</option>
+                  {subjects.map(sub => (
+                    <option key={sub._id} value={sub._id}>{sub.name}</option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -691,6 +1043,82 @@ const MyQuizzes = () => {
                   step="0.25"
                 />
               </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Status *
+                </label>
+                <select
+                  value={editFormData.status}
+                  onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  required
+                >
+                  <option value="draft">Draft</option>
+                  <option value="scheduled">Scheduled</option>
+                  <option value="published">Published</option>
+                </select>
+              </div>
+
+              {editFormData.status === 'scheduled' && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Schedule Date *
+                    </label>
+                    <input
+                      type="date"
+                      value={editFormData.scheduledDate}
+                      onChange={(e) => setEditFormData({ ...editFormData, scheduledDate: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      min={new Date().toISOString().split('T')[0]}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Schedule Time *
+                    </label>
+                    <input
+                      type="time"
+                      value={editFormData.scheduledTime}
+                      onChange={(e) => setEditFormData({ ...editFormData, scheduledTime: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      required
+                    />
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="flex items-center space-x-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editFormData.levelsEnabled}
+                    onChange={(e) => setEditFormData({ ...editFormData, levelsEnabled: e.target.checked })}
+                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  />
+                  <span className="text-sm font-medium text-gray-700">Enable Levels</span>
+                </label>
+              </div>
+
+              {editFormData.levelsEnabled && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Total Levels *
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.totalLevels}
+                    onChange={(e) => setEditFormData({ ...editFormData, totalLevels: parseInt(e.target.value) || 1 })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="1"
+                    max="10"
+                    required
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Number of levels (1-10)</p>
+                </div>
+              )}
 
               <div className="flex space-x-3 pt-4">
                 <button
@@ -912,6 +1340,184 @@ const MyQuizzes = () => {
                     Assign {selectedQuestions.length} Question(s)
                   </>
                 )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Levels Management Modal */}
+      {showLevelsModal && selectedQuiz && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="p-6 border-b border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xl font-semibold text-gray-900">Manage Levels</h3>
+                  <p className="text-sm text-gray-600 mt-1">{selectedQuiz.title}</p>
+                </div>
+                <button
+                  onClick={() => {
+                    setShowLevelsModal(false)
+                    setShowLevelForm(false)
+                    setSelectedLevel(null)
+                  }}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <XCircle className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6">
+              {/* Add Level Button */}
+              {!showLevelForm && (
+                <button
+                  onClick={() => {
+                    setShowLevelForm(true)
+                    setLevelFormData({ name: '', order: examLevels.length + 1, passPercentage: 40 })
+                  }}
+                  className="mb-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Level
+                </button>
+              )}
+
+              {/* Level Form */}
+              {showLevelForm && (
+                <div className="bg-gray-50 rounded-lg p-4 mb-4">
+                  <h4 className="font-semibold text-gray-900 mb-4">
+                    {selectedLevel ? 'Edit Level' : 'New Level'}
+                  </h4>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Level Name *</label>
+                      <input
+                        type="text"
+                        value={levelFormData.name}
+                        onChange={(e) => setLevelFormData({ ...levelFormData, name: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        placeholder="e.g., Level 1 - Easy"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Order</label>
+                      <input
+                        type="number"
+                        value={levelFormData.order}
+                        onChange={(e) => setLevelFormData({ ...levelFormData, order: parseInt(e.target.value) || 1 })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        min="1"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Pass Percentage</label>
+                      <input
+                        type="number"
+                        value={levelFormData.passPercentage}
+                        onChange={(e) => setLevelFormData({ ...levelFormData, passPercentage: parseInt(e.target.value) || 0 })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        min="0"
+                        max="100"
+                      />
+                    </div>
+                    <div className="flex space-x-2">
+                      <button
+                        onClick={() => {
+                          if (selectedLevel) {
+                            handleUpdateLevel(selectedLevel._id)
+                          } else {
+                            handleCreateLevel(selectedQuiz._id)
+                          }
+                        }}
+                        className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                      >
+                        {selectedLevel ? 'Update' : 'Create'} Level
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowLevelForm(false)
+                          setSelectedLevel(null)
+                          setLevelFormData({ name: '', order: 1, passPercentage: 40 })
+                        }}
+                        className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Levels List */}
+              <div className="space-y-3">
+                {examLevels.length === 0 ? (
+                  <div className="text-center py-12">
+                    <Target className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                    <p className="text-gray-600">No levels created yet</p>
+                    <p className="text-sm text-gray-500 mt-1">Click "Add Level" to create levels for this exam</p>
+                  </div>
+                ) : (
+                  examLevels.sort((a, b) => a.order - b.order).map((level) => (
+                    <div key={level._id} className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors">
+                      <div className="flex items-center justify-between mb-3">
+                        <div>
+                          <h4 className="font-semibold text-gray-900">{level.name}</h4>
+                          <p className="text-sm text-gray-600">
+                            Order: {level.order} | Pass: {level.passPercentage}% | Questions: {level.questions?.length || 0}
+                          </p>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => {
+                              setSelectedLevel(level)
+                              setLevelFormData({
+                                name: level.name,
+                                order: level.order,
+                                passPercentage: level.passPercentage
+                              })
+                              setShowLevelForm(true)
+                            }}
+                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                            title="Edit Level"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteLevel(level._id)}
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                            title="Delete Level"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setSelectedLevel(level)
+                          openAssignModal(selectedQuiz)
+                        }}
+                        className="w-full px-3 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors text-sm font-medium"
+                      >
+                        Assign Questions to this Level
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-gray-200 bg-gray-50">
+              <button
+                onClick={() => {
+                  setShowLevelsModal(false)
+                  setShowLevelForm(false)
+                  setSelectedLevel(null)
+                }}
+                className="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors"
+              >
+                Close
               </button>
             </div>
           </div>

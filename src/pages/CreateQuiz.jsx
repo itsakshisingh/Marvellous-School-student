@@ -52,6 +52,8 @@ const CreateQuiz = () => {
     isMock: true,
     maxAttempts: 5,
     showInstantResult: false,
+    levelsEnabled: true,
+    totalLevels: 3
   })
 
   const [questions, setQuestions] = useState([
@@ -563,10 +565,13 @@ const CreateQuiz = () => {
       console.log('Creating exam with data:', {
         title: quizData.title,
         category: quizData.category,
+        subCategory: quizData.subCategory,
         subject: quizData.subject,
         duration: quizData.duration,
         fee: quizData.fee,
         negativeMarking: quizData.negativeMarking,
+        levelsEnabled: quizData.levelsEnabled,
+        totalLevels: quizData.totalLevels
       })
 
       const res = await fetch(`${API_BASE_URL}/exams/create`, {
@@ -577,17 +582,14 @@ const CreateQuiz = () => {
         },
         body: JSON.stringify({
           title: quizData.title,
-          description: quizData.description,
           category: quizData.category,
-          subCategory: quizData.subCategory,
           subject: quizData.subject,
+          subCategory: quizData.subCategory,
           duration: quizData.duration,
-          totalMarks: quizData.totalMarks,
-          negativeMarking: quizData.negativeMarking,
           fee: quizData.fee,
-          isMock: quizData.isMock,
-          maxAttempts: quizData.maxAttempts,
-          showInstantResult: quizData.showInstantResult
+          negativeMarking: quizData.negativeMarking,
+          levelsEnabled: quizData.levelsEnabled,
+          totalLevels: quizData.totalLevels
         })
       })
 
@@ -1030,6 +1032,41 @@ const CreateQuiz = () => {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
               />
             </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                Enable Levels
+              </label>
+              <div className="flex items-center space-x-3">
+                <label className="flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={quizData.levelsEnabled}
+                    onChange={(e) => setQuizData({ ...quizData, levelsEnabled: e.target.checked })}
+                    className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
+                  />
+                  <span className="ml-2 text-sm text-gray-700">Enable multi-level quiz</span>
+                </label>
+              </div>
+            </div>
+
+            {quizData.levelsEnabled && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Total Levels *
+                </label>
+                <input
+                  type="number"
+                  value={quizData.totalLevels}
+                  onChange={(e) => setQuizData({ ...quizData, totalLevels: parseInt(e.target.value) || 1 })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  min="1"
+                  max="10"
+                  required={quizData.levelsEnabled}
+                />
+                <p className="text-xs text-gray-500 mt-1">Number of levels in this quiz (1-10)</p>
+              </div>
+            )}
           </div>
         </div>
 

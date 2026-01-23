@@ -1,13 +1,13 @@
 import {
-  AlertCircle,
-  Check,
-  ChevronRight,
-  GraduationCap,
-  Grid3X3,
-  Layers,
-  Loader,
-  Search,
-  X
+    AlertCircle,
+    Check,
+    ChevronRight,
+    GraduationCap,
+    Grid3X3,
+    Layers,
+    Loader,
+    Search,
+    X
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -34,6 +34,9 @@ const StudentCategories = () => {
   // Subjects state
   const [subjects, setSubjects] = useState({}) // categoryId-subcategoryId -> subjects array
   const [loadingSubjects, setLoadingSubjects] = useState({})
+  const [selectedSubjects, setSelectedSubjects] = useState([]) // Selected subject IDs
+  const [allowedSubjects, setAllowedSubjects] = useState([]) // Allowed subjects from API
+  const [loadingAllowedSubjects, setLoadingAllowedSubjects] = useState(false)
 
   // UI state
   const [activeTab, setActiveTab] = useState('categories') // categories, subcategories, subjects
@@ -188,6 +191,49 @@ const StudentCategories = () => {
     }
   }
 
+  // Fetch allowed subjects for student
+  const fetchAllowedSubjects = async () => {
+    const token = getToken()
+    if (!token) return
+
+    try {
+      setLoadingAllowedSubjects(true)
+
+      const response = await fetch(`${API_BASE_URL}/subjects/allowed-for-student`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch allowed subjects: ${response.status}`)
+      }
+
+      const data = await response.json()
+      const subjectsList = Array.isArray(data) ? data : data.subjects || []
+      setAllowedSubjects(subjectsList)
+      
+      // Pre-select already allowed subjects
+      const allowedIds = subjectsList.map(s => s._id || s.id)
+      setSelectedSubjects(allowedIds)
+      
+      console.log('Allowed subjects loaded:', subjectsList)
+    } catch (err) {
+      console.error('Error fetching allowed subjects:', err)
+      setAllowedSubjects([])
+    } finally {
+      setLoadingAllowedSubjects(false)
+    }
+  }
+
+  // Fetch allowed subjects when component mounts
+  useEffect(() => {
+    if (user) {
+      fetchAllowedSubjects()
+    }
+  }, [user])
+
   // Auto-fetch subjects when subcategories are selected
   useEffect(() => {
     selectedSubcategories.forEach(subcategoryId => {
@@ -220,11 +266,6 @@ const StudentCategories = () => {
         setExpandedCategories(prevExpanded => new Set([...prevExpanded, categoryId]))
       }
 
-      // Auto-move to subcategories tab if categories are selected
-      if (newSelected.length > 0 && activeTab === 'categories') {
-        setTimeout(() => setActiveTab('subcategories'), 500)
-      }
-
       return newSelected
     })
   }
@@ -241,13 +282,98 @@ const StudentCategories = () => {
         fetchSubjects(categoryId, subcategoryId)
       }
 
-      // Auto-move to subjects tab if subcategories are selected
-      if (newSelected.length > 0 && activeTab === 'subcategories') {
-        setTimeout(() => setActiveTab('subjects'), 500)
-      }
-
       return newSelected
     })
+  }
+
+  // Select/deselect subject
+  const handleSubjectSelect = (subjectId) => {
+    setSelectedSubjects(prev => {
+      if (prev.includes(subjectId)) {
+        return prev.filter(id => id !== subjectId)
+      } else {
+        return [...prev, subjectId]
+      }
+    })
+  }
+
+  // Save all preferences (categories, subcategories, and subjects)
+  const saveSelectedSubjects = async () => {
+    const token = getToken()
+    if (!token) {
+      alert('Authentication required')
+      return
+    }
+
+    try {
+      setSaving(true)
+
+      // Save all three: categories, subcategories, and subjects
+      const requests = []
+      
+      // 1. Save categories
+      if (selectedCategories.length > 0) {
+        requests.push(
+          fetch(`${API_BASE_URL}/students/categories`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ categories: selectedCategories })
+          })
+        )
+      }
+
+      // 2. Save subcategories
+      if (selectedSubcategories.length > 0) {
+        requests.push(
+          fetch(`${API_BASE_URL}/students/sub-categories`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ subCategories: selectedSubcategories })
+          })
+        )
+      }
+
+      // 3. Save subjects
+      if (selectedSubjects.length > 0) {
+        requests.push(
+          fetch(`${API_BASE_URL}/students/subjects`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ subjects: selectedSubjects })
+          })
+        )
+      }
+
+      // Execute all API calls
+      const responses = await Promise.all(requests)
+      
+      // Check if all succeeded
+      const allSuccess = responses.every(res => res.ok)
+      
+      if (allSuccess) {
+        console.log('All preferences saved successfully')
+        alert('Preferences saved successfully! You can now browse quizzes based on your selections.')
+        
+        // Optionally navigate to browse quizzes
+        // navigate('/browse-quizzes')
+      } else {
+        throw new Error('Some preferences failed to save')
+      }
+    } catch (err) {
+      console.error('Error saving preferences:', err)
+      alert('Failed to save preferences. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   // Save selected categories - make it optional/remove API dependency
@@ -263,7 +389,7 @@ const StudentCategories = () => {
     try {
       setSaving(true)
 
-      const response = await fetch(`${API_BASE_URL}/students/select-categories`, {
+      const response = await fetch(`${API_BASE_URL}/students/categories`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -298,7 +424,7 @@ const StudentCategories = () => {
     try {
       setSaving(true)
 
-      const response = await fetch(`${API_BASE_URL}/students/select-subcategories`, {
+      const response = await fetch(`${API_BASE_URL}/students/sub-categories`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -484,18 +610,25 @@ const StudentCategories = () => {
         <div className="bg-white rounded-xl p-6 shadow-md">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-semibold text-gray-900">Select Categories</h2>
-            {selectedCategories.length > 0 && (
-              <div className="flex space-x-2">
-                <span className="text-sm text-gray-600">{selectedCategories.length} selected</span>
-                <button
-                  onClick={() => setActiveTab('subcategories')}
-                  className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                  <span>View Subcategories</span>
-                </button>
-              </div>
-            )}
+            <div className="flex items-center space-x-3">
+              {selectedCategories.length > 0 && (
+                <span className="text-sm text-gray-600">{selectedCategories.length} category selected</span>
+              )}
+              <button
+                onClick={() => {
+                  if (selectedCategories.length === 0) {
+                    alert('Please select at least one category first')
+                    return
+                  }
+                  setActiveTab('subcategories')
+                }}
+                disabled={selectedCategories.length === 0}
+                className="flex items-center space-x-2 bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-600"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {filteredCategories.length === 0 ? (
@@ -543,18 +676,25 @@ const StudentCategories = () => {
         <div className="bg-white rounded-xl p-6 shadow-md">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-semibold text-gray-900">Select Subcategories</h2>
-            {selectedSubcategories.length > 0 && (
-              <div className="flex space-x-2">
-                <span className="text-sm text-gray-600">{selectedSubcategories.length} selected</span>
-                <button
-                  onClick={() => setActiveTab('subjects')}
-                  className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                  <span>View Subjects</span>
-                </button>
-              </div>
-            )}
+            <div className="flex items-center space-x-3">
+              {selectedSubcategories.length > 0 && (
+                <span className="text-sm text-gray-600">{selectedSubcategories.length} subcategory selected</span>
+              )}
+              <button
+                onClick={() => {
+                  if (selectedSubcategories.length === 0) {
+                    alert('Please select at least one subcategory first')
+                    return
+                  }
+                  setActiveTab('subjects')
+                }}
+                disabled={selectedSubcategories.length === 0}
+                className="flex items-center space-x-2 bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-600"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {selectedCategories.length === 0 ? (
@@ -585,25 +725,28 @@ const StudentCategories = () => {
                       {isLoading ? (
                         <div className="text-center py-4">
                           <Loader className="w-6 h-6 animate-spin text-blue-500 mx-auto" />
+                          <p className="text-sm text-gray-600 mt-2">Loading subcategories...</p>
                         </div>
                       ) : categorySubcategories.length === 0 ? (
                         <p className="text-gray-500 text-center py-4">No subcategories available</p>
                       ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                           {categorySubcategories.map(subcategory => (
                             <div
                               key={subcategory._id || subcategory.id}
                               onClick={() => handleSubcategorySelect(subcategory._id || subcategory.id, categoryId)}
-                              className={`p-3 border rounded cursor-pointer transition-all duration-200 ${selectedSubcategories.includes(subcategory._id || subcategory.id)
+                              className={`p-3 border rounded cursor-pointer transition-all duration-200 ${
+                                selectedSubcategories.includes(subcategory._id || subcategory.id)
                                   ? 'border-blue-500 bg-blue-50'
                                   : 'border-gray-200 hover:border-blue-300'
-                                }`}
+                              }`}
                             >
                               <div className="flex items-center space-x-3">
-                                <div className={`w-4 h-4 rounded border flex items-center justify-center ${selectedSubcategories.includes(subcategory._id || subcategory.id)
+                                <div className={`w-4 h-4 rounded border flex items-center justify-center ${
+                                  selectedSubcategories.includes(subcategory._id || subcategory.id)
                                     ? 'border-blue-500 bg-blue-500'
                                     : 'border-gray-300'
-                                  }`}>
+                                }`}>
                                   {selectedSubcategories.includes(subcategory._id || subcategory.id) && (
                                     <Check className="w-2.5 h-2.5 text-white" />
                                   )}
@@ -626,79 +769,132 @@ const StudentCategories = () => {
       {/* Subjects Tab */}
       {activeTab === 'subjects' && (
         <div className="bg-white rounded-xl p-6 shadow-md">
-          <h2 className="text-xl font-semibold text-gray-900 mb-6">Available Subjects</h2>
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-xl font-semibold text-gray-900">Select Your Subjects</h2>
+              <p className="text-sm text-gray-600 mt-1">
+                {selectedSubcategories.length > 0 
+                  ? `Showing subjects for your selected categories and subcategories`
+                  : 'Please select categories and subcategories first'}
+              </p>
+            </div>
+            <div className="flex items-center space-x-3">
+              {selectedSubjects.length > 0 && (
+                <span className="text-sm text-gray-600">{selectedSubjects.length} subject{selectedSubjects.length !== 1 ? 's' : ''} selected</span>
+              )}
+              <button
+                onClick={() => {
+                  if (selectedSubjects.length === 0) {
+                    alert('Please select at least one subject first')
+                    return
+                  }
+                  saveSelectedSubjects()
+                }}
+                disabled={saving || selectedSubjects.length === 0}
+                className="flex items-center space-x-2 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-green-600"
+              >
+                {saving ? (
+                  <>
+                    <Loader className="w-4 h-4 animate-spin" />
+                    <span>Submitting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>Submit Preferences</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
 
           {selectedSubcategories.length === 0 ? (
             <div className="text-center py-12">
               <GraduationCap className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No subcategories selected</h3>
-              <p className="text-gray-600">Please select subcategories first to see subjects.</p>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">Select Subcategories First</h3>
+              <p className="text-gray-600 mb-4">Please go back and select at least one subcategory to see available subjects.</p>
               <button
                 onClick={() => setActiveTab('subcategories')}
-                className="mt-4 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
               >
                 Go to Subcategories
               </button>
             </div>
           ) : (
             <div className="space-y-6">
-              {selectedSubcategories.map(subcategoryId => {
-                const subcategory = Object.values(subcategories).flat().find(sc => (sc._id || sc.id) === subcategoryId)
-                const categoryId = selectedCategories.find(catId => {
-                  const catSubcategories = subcategories[catId] || []
-                  return catSubcategories.some(sc => (sc._id || sc.id) === subcategoryId)
-                })
+              {selectedCategories.map(categoryId => {
+                const category = categories.find(c => (c._id || c.id) === categoryId)
+                if (!category) return null
 
-                const subjectKey = `${categoryId}-${subcategoryId}`
-                const subjectList = subjects[subjectKey] || []
-                const isLoading = loadingSubjects[subjectKey]
+                const categorySubcategories = (subcategories[categoryId] || []).filter(sc => 
+                  selectedSubcategories.includes(sc._id || sc.id)
+                )
+
+                if (categorySubcategories.length === 0) return null
 
                 return (
-                  <div key={subcategoryId} className="border border-gray-200 rounded-lg">
-                    <div className="p-4 bg-gray-50 border-b border-gray-200">
-                      <h3 className="font-medium text-gray-900">{subcategory?.name || 'Subcategory'}</h3>
-                    </div>
-                    <div className="p-4">
-                      {isLoading ? (
-                        <div className="text-center py-4">
-                          <Loader className="w-6 h-6 animate-spin text-blue-500 mx-auto" />
-                          <p className="text-gray-600 text-sm mt-2">Loading allowed subjects...</p>
+                  <div key={categoryId} className="border border-gray-200 rounded-lg p-4">
+                    <h3 className="font-semibold text-gray-900 mb-4 flex items-center space-x-2">
+                      <span>{category.icon || '📚'}</span>
+                      <span>{category.name}</span>
+                    </h3>
+
+                    {categorySubcategories.map(subcategory => {
+                      const subjectKey = `${categoryId}-${subcategory._id || subcategory.id}`
+                      const subjectList = subjects[subjectKey] || []
+                      const isLoadingSubjects = loadingSubjects[subjectKey]
+
+                      return (
+                        <div key={subcategory._id || subcategory.id} className="mb-4 last:mb-0">
+                          <h4 className="text-sm font-medium text-gray-700 mb-2 pl-4">
+                            {subcategory.name}
+                          </h4>
+
+                          {isLoadingSubjects ? (
+                            <div className="text-center py-6">
+                              <Loader className="w-8 h-8 animate-spin text-blue-500 mx-auto" />
+                              <p className="text-sm text-gray-500 mt-2">Loading subjects...</p>
+                            </div>
+                          ) : subjectList.length === 0 ? (
+                            <div className="text-center py-6 bg-gray-50 rounded-lg">
+                              <p className="text-sm text-gray-500">No subjects available for this subcategory</p>
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pl-4">
+                              {subjectList.map((subject) => (
+                                <div
+                                  key={subject._id || subject.id}
+                                  onClick={() => handleSubjectSelect(subject._id || subject.id)}
+                                  className={`relative p-3 border rounded-lg cursor-pointer transition-all duration-200 ${
+                                    selectedSubjects.includes(subject._id || subject.id)
+                                      ? 'border-green-500 bg-green-50'
+                                      : 'border-gray-200 hover:border-green-300'
+                                  }`}
+                                >
+                                  <div className="flex items-start space-x-3">
+                                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 mt-0.5 ${
+                                      selectedSubjects.includes(subject._id || subject.id)
+                                        ? 'border-green-500 bg-green-500'
+                                        : 'border-gray-300'
+                                    }`}>
+                                      {selectedSubjects.includes(subject._id || subject.id) && (
+                                        <Check className="w-3 h-3 text-white" />
+                                      )}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <h3 className="font-medium text-gray-900 text-sm">{subject.name}</h3>
+                                      {subject.description && (
+                                        <p className="text-xs text-gray-600 mt-1 line-clamp-2">{subject.description}</p>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      ) : subjectList.length === 0 ? (
-                        <div className="text-center py-4">
-                          <GraduationCap className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                          <p className="text-gray-500 mb-2">No subjects available for this category</p>
-                          <p className="text-gray-400 text-xs mb-3">You may not have access to subjects in this category</p>
-                          <button
-                            onClick={() => fetchSubjects(categoryId, subcategoryId)}
-                            className="mt-2 text-blue-600 hover:text-blue-700 text-sm underline flex items-center justify-center mx-auto"
-                          >
-                            <Loader className="w-3 h-3 mr-1" />
-                            Try loading again
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="mb-3 text-xs text-gray-500">
-                            {subjectList.length} allowed subject{subjectList.length !== 1 ? 's' : ''} found
-                          </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                            {subjectList.map(subject => (
-                              <div
-                                key={subject._id || subject.id}
-                                className="p-4 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 transition-colors cursor-pointer"
-                              >
-                                <h4 className="font-medium text-gray-900 mb-1">{subject.name}</h4>
-                                {subject.description && (
-                                  <p className="text-sm text-gray-600">{subject.description}</p>
-                                )}
-                                <div className="mt-2 text-xs text-green-600 font-medium">Allowed</div>
-                              </div>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </div>
+                      )
+                    })}
                   </div>
                 )
               })}

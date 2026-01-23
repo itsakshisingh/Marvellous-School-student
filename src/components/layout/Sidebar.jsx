@@ -3,7 +3,6 @@ import {
     BarChart3,
     Bell,
     BookOpen,
-    Clock,
     CreditCard,
     FileText,
     GraduationCap,
@@ -74,8 +73,8 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: FileText, label: 'Questions', path: '/questions' },
         { icon: Upload, label: 'Answer Keys', path: '/answer-keys' },
         { icon: Award, label: 'Exam Results', path: '/exam-results' },
-        { icon: BarChart3, label: 'Analytics', path: '/analytics' },
-        { icon: Clock, label: 'Schedule Exams', path: '/schedule-exams' },
+        // { icon: BarChart3, label: 'Analytics', path: '/analytics' },
+        // { icon: Clock, label: 'Schedule Exams', path: '/schedule-exams' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
       ]
     } else if (user?.role === 'student' || user?.role === 'user') {
@@ -87,6 +86,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: Award, label: 'My Results', path: '/my-results' },
         { icon: BarChart3, label: 'Leaderboard', path: '/leaderboard' },
         { icon: CreditCard, label: 'Reward Wallet', path: '/reward-wallet' },
+        { icon: Bell, label: 'Notifications', path: '/notifications' },
         { icon: User, label: 'Profile', path: '/profile' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
       ]

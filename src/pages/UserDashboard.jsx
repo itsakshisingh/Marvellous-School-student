@@ -1,20 +1,20 @@
 import {
-  Award,
-  BookOpen,
-  CheckCircle,
-  ChevronRight,
-  Clock,
-  Eye,
-  FileText,
-  History,
-  Loader,
-  Play,
-  Settings,
-  Target,
-  Timer,
-  Trophy,
-  Wallet,
-  XCircle
+    Award,
+    BookOpen,
+    CheckCircle,
+    ChevronRight,
+    Clock,
+    Eye,
+    FileText,
+    History,
+    Loader,
+    Play,
+    Settings,
+    Target,
+    Timer,
+    Trophy,
+    Wallet,
+    XCircle
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -338,18 +338,17 @@ const UserDashboard = () => {
     fetchDashboardData()
   }, [token, navigate])
 
-  // Calculate stats from exam history and analytics data
+  // Calculate stats from dashboard summary API only
   useEffect(() => {
-    // Priority: dashboardSummary > analyticsData > calculated data
+    // Use only API data - no frontend calculations
     const summaryData = dashboardSummary || analyticsData
     
     if (summaryData) {
-      // Use dashboard summary or analytics data instead of hardcoded calculations
       setUserStats([
         {
           title: 'Quizzes Completed',
           value: (summaryData.completedExams || 0).toString(),
-          change: `${summaryData.totalAttempts || examHistory.length} total attempts`,
+          change: `${summaryData.totalAttempts || 0} total attempts`,
           color: 'bg-blue-500',
           icon: BookOpen
         },
@@ -369,53 +368,22 @@ const UserDashboard = () => {
         },
         {
           title: 'Reward Points',
-          value: (summaryData.rewardPoints || walletBalance).toString(),
+          value: (summaryData.rewardPoints || 0).toString(),
           change: 'Available balance',
           color: 'bg-orange-500',
           icon: Wallet
         }
       ])
     } else {
-      // Fallback to calculated stats if no API data available
-      const completedExams = examHistory.filter(h => h.status === 'submitted')
-      const totalAttempts = completedExams.length
-
-      // Calculate average score from completed exams
-      const totalScore = completedExams.reduce((sum, exam) => sum + (exam.score || 0), 0)
-      const avgScore = totalAttempts > 0 ? (totalScore / totalAttempts).toFixed(1) : 0
-
+      // Show loading state if API data not available
       setUserStats([
-        {
-          title: 'Quizzes Completed',
-          value: totalAttempts.toString(),
-          change: `${examHistory.length} total attempts`,
-          color: 'bg-blue-500',
-          icon: BookOpen
-        },
-        {
-          title: 'Average Score',
-          value: `${avgScore}%`,
-          change: totalAttempts > 0 ? 'From completed exams' : 'No exams completed',
-          color: 'bg-green-500',
-          icon: Target
-        },
-        {
-          title: 'Total Attempts',
-          value: examHistory.length.toString(),
-          change: `${completedExams.length} completed`,
-          color: 'bg-purple-500',
-          icon: Trophy
-        },
-        {
-          title: 'Reward Points',
-          value: walletBalance.toString(),
-          change: 'Available balance',
-          color: 'bg-orange-500',
-          icon: Wallet
-        }
+        { title: 'Quizzes Completed', value: '0', change: 'Loading...', color: 'bg-blue-500', icon: BookOpen },
+        { title: 'Average Score', value: '0%', change: 'Loading...', color: 'bg-green-500', icon: Target },
+        { title: 'Current Rank', value: '-', change: 'Loading...', color: 'bg-purple-500', icon: Trophy },
+        { title: 'Reward Points', value: '0', change: 'Loading...', color: 'bg-orange-500', icon: Wallet }
       ])
     }
-  }, [examHistory, walletBalance, analyticsData, dashboardSummary, userRankData])
+  }, [analyticsData, dashboardSummary, userRankData])
 
   const handleStartExam = async (exam) => {
     try {
@@ -969,9 +937,7 @@ const UserDashboard = () => {
               <span className="font-semibold text-green-600">
                 {(dashboardSummary?.successRate || analyticsData?.successRate)
                   ? `${dashboardSummary?.successRate || analyticsData?.successRate}%`
-                  : examHistory.length > 0 
-                    ? `${Math.round((examHistory.filter(h => h.status === 'submitted' && (h.score || 0) >= 60).length / examHistory.filter(h => h.status === 'submitted').length) * 100)}%`
-                    : '0%'
+                  : '0%'
                 }
               </span>
             </div>
@@ -987,7 +953,7 @@ const UserDashboard = () => {
             <div className="flex justify-between items-center">
               <span className="text-gray-600">Completed Exams</span>
               <span className="font-semibold text-blue-600">
-                {dashboardSummary?.completedExams || analyticsData?.completedExams || examHistory.filter(h => h.status === 'submitted').length}
+                {dashboardSummary?.completedExams || analyticsData?.completedExams || 0}
               </span>
             </div>
           </div>
