@@ -36,45 +36,69 @@ const MyResults = () => {
     const fetchResultsData = async () => {
       try {
         setLoading(true);
+        console.log('🔄 Fetching exam results...');
 
-        // Fetch exam history (attempts)
-        const historyRes = await fetch(`${API_BASE_URL}/exam/history`, {
+        // Fetch exam history (attempts) - CORRECT API
+        const historyRes = await fetch(`${API_BASE_URL}/exam-attempts/history`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
 
+        console.log('📡 History API response:', historyRes.status);
+
         if (historyRes.ok) {
           const attempts = await historyRes.json();
-          setExamAttempts(attempts);
+          console.log('📋 Exam attempts:', attempts);
 
-          // Fetch result for each exam
-          const resultsPromises = attempts.map(async (attempt) => {
-            try {
-              const resultRes = await fetch(`${API_BASE_URL}/results/my/${attempt.exam._id}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-              });
+          // Filter only submitted attempts
+          const submittedAttempts = attempts.filter(a => a.status === 'submitted');
+          console.log('✅ Submitted attempts:', submittedAttempts.length);
 
-              if (resultRes.ok) {
-                const result = await resultRes.json();
-                return {
-                  ...result,
-                  examTitle: attempt.exam.title,
-                  attemptedAt: attempt.createdAt,
-                  submittedAt: attempt.submittedAt,
-                  answers: attempt.answers
-                };
-              }
-            } catch (err) {
-              console.log('Result not yet published for:', attempt.exam.title);
-            }
-            return null;
+          setExamAttempts(submittedAttempts);
+
+          // Transform attempts to results format
+          const transformedResults = submittedAttempts.map(attempt => {
+            console.log('🔍 Processing attempt:', attempt.exam?.title);
+            console.log('  - Score:', attempt.score);
+            console.log('  - Correct Answers:', attempt.correctAnswers);
+            console.log('  - Wrong Answers:', attempt.wrongAnswers);
+            console.log('  - Total Marks:', attempt.exam?.totalMarks);
+            console.log('  - Answers:', attempt.answers?.length);
+
+            // Calculate percentage if score is available
+            const totalMarks = attempt.exam?.totalMarks || 100;
+            const score = attempt.score || 0;
+            const percentage = (score / totalMarks) * 100;
+
+            console.log('  - Calculated Percentage:', percentage);
+
+            return {
+              examId: attempt.exam?._id || attempt.exam,
+              examTitle: attempt.exam?.title || 'Exam',
+              score: score,
+              totalMarks: totalMarks,
+              correctAnswers: attempt.correctAnswers || 0,
+              wrongAnswers: attempt.wrongAnswers || 0,
+              totalQuestions: attempt.exam?.questions?.length || 0,
+              attemptedAt: attempt.startedAt || attempt.createdAt,
+              submittedAt: attempt.submittedAt || attempt.updatedAt,
+              duration: attempt.exam?.duration || 0,
+              subject: attempt.exam?.subject?.name || 'General',
+              category: attempt.exam?.category?.name || 'General',
+              answers: attempt.answers || [],
+              rank: attempt.rank || null,
+              percentage: percentage,
+              status: attempt.status || 'submitted',
+              createdAt: attempt.submittedAt || attempt.updatedAt
+            };
           });
 
-          const allResults = await Promise.all(resultsPromises);
-          const publishedResults = allResults.filter(r => r !== null);
-          setResults(publishedResults);
+          console.log('📊 Transformed results:', transformedResults);
+          setResults(transformedResults);
+        } else {
+          console.error('❌ Failed to fetch history:', historyRes.status);
         }
       } catch (err) {
-        console.error('Error fetching results:', err);
+        console.error('💥 Error fetching results:', err);
       } finally {
         setLoading(false);
       }
@@ -82,6 +106,8 @@ const MyResults = () => {
 
     if (token) {
       fetchResultsData();
+    } else {
+      console.error('❌ No token found');
     }
   }, [token]);
 
@@ -89,7 +115,7 @@ const MyResults = () => {
   const stats = [
     {
       title: 'Exams Taken',
-      value: examAttempts.filter(a => a.status === 'submitted').length.toString(),
+      value: examAttempts.length.toString(),
       change: `${examAttempts.length} total attempts`,
       color: 'bg-blue-500',
       icon: Trophy
@@ -97,16 +123,16 @@ const MyResults = () => {
     {
       title: 'Average Score',
       value: results.length > 0
-        ? `${(results.reduce((acc, r) => acc + (r.score || 0), 0) / results.length).toFixed(1)}`
-        : '0',
+        ? `${(results.reduce((acc, r) => acc + (r.percentage || 0), 0) / results.length).toFixed(1)}%`
+        : '0%',
       change: `${results.length} results published`,
       color: 'bg-green-500',
       icon: Target
     },
     {
       title: 'Best Rank',
-      value: results.length > 0
-        ? Math.min(...results.map(r => r.rank || 999)).toString()
+      value: results.length > 0 && results.some(r => r.rank)
+        ? `#${Math.min(...results.filter(r => r.rank).map(r => r.rank))}`
         : '-',
       change: 'Across all exams',
       color: 'bg-purple-500',
@@ -115,16 +141,16 @@ const MyResults = () => {
     {
       title: 'Published Results',
       value: results.length.toString(),
-      change: `${examAttempts.length - results.length} pending`,
+      change: '0 pending',
       color: 'bg-orange-500',
       icon: Clock
     }
   ];
 
   const performanceData = results.slice(-6).map((result, idx) => ({
-    date: new Date(result.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    score: result.score || 0,
-    average: results.reduce((acc, r) => acc + (r.score || 0), 0) / results.length
+    date: new Date(result.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    score: result.percentage || 0,
+    average: results.reduce((acc, r) => acc + (r.percentage || 0), 0) / results.length
   }));
 
   const subjectPerformance = [];

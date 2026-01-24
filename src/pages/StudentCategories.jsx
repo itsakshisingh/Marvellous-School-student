@@ -361,10 +361,14 @@ const StudentCategories = () => {
       
       if (allSuccess) {
         console.log('All preferences saved successfully')
-        alert('Preferences saved successfully! You can now browse quizzes based on your selections.')
         
-        // Optionally navigate to browse quizzes
-        // navigate('/browse-quizzes')
+        // Clear any cached data
+        sessionStorage.removeItem('cachedQuizzes')
+        
+        alert('Preferences saved successfully! Redirecting to Browse Quizzes...')
+        
+        // Navigate to browse quizzes with state to force refresh
+        navigate('/browse-quizzes', { replace: true, state: { refresh: Date.now() } })
       } else {
         throw new Error('Some preferences failed to save')
       }

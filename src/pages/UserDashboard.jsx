@@ -1,20 +1,20 @@
 import {
-    Award,
-    BookOpen,
-    CheckCircle,
-    ChevronRight,
-    Clock,
-    Eye,
-    FileText,
-    History,
-    Loader,
-    Play,
-    Settings,
-    Target,
-    Timer,
-    Trophy,
-    Wallet,
-    XCircle
+  Award,
+  BookOpen,
+  CheckCircle,
+  ChevronRight,
+  Clock,
+  Eye,
+  FileText,
+  History,
+  Loader,
+  Play,
+  Settings,
+  Target,
+  Timer,
+  Trophy,
+  Wallet,
+  XCircle
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -342,7 +342,7 @@ const UserDashboard = () => {
   useEffect(() => {
     // Use only API data - no frontend calculations
     const summaryData = dashboardSummary || analyticsData
-    
+
     if (summaryData) {
       setUserStats([
         {
@@ -402,7 +402,7 @@ const UserDashboard = () => {
       }
 
       // Start new exam
-      const startRes = await fetch(`${API_BASE_URL}/exam/start/${exam._id}`, {
+      const startRes = await fetch(`${API_BASE_URL}/exam-attempts/start/${exam._id}`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -413,7 +413,12 @@ const UserDashboard = () => {
       if (startRes.ok) {
         navigate(`/take-quiz/${exam._id}`)
       } else {
-        alert('Failed to start exam')
+        const errorData = await startRes.json();
+        if (errorData.message === 'Maximum attempts reached') {
+          alert('❌ Maximum attempts reached. You have used all your attempts for this quiz.');
+        } else {
+          alert(errorData.message || 'Failed to start exam');
+        }
       }
     } catch (err) {
       console.error('Error starting exam:', err)
@@ -574,7 +579,7 @@ const UserDashboard = () => {
       <div className="bg-white rounded-xl p-6 card-shadow">
         <h2 className="text-xl font-semibold text-gray-900 mb-6">Quick Actions</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-          <button 
+          <button
             onClick={() => navigate('/browse-quizzes')}
             className="p-4 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors text-left"
           >
@@ -582,8 +587,8 @@ const UserDashboard = () => {
             <h3 className="font-semibold text-gray-900">Browse Quizzes</h3>
             <p className="text-sm text-gray-600">Find new quizzes to attempt</p>
           </button>
-          
-          <button 
+
+          <button
             onClick={() => navigate('/exam-history')}
             className="p-4 bg-green-50 rounded-lg hover:bg-green-100 transition-colors text-left"
           >
@@ -591,8 +596,8 @@ const UserDashboard = () => {
             <h3 className="font-semibold text-gray-900">Exam History</h3>
             <p className="text-sm text-gray-600">View past attempts</p>
           </button>
-          
-          <button 
+
+          <button
             onClick={() => navigate('/reward-wallet')}
             className="p-4 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors text-left"
           >
@@ -600,8 +605,8 @@ const UserDashboard = () => {
             <h3 className="font-semibold text-gray-900">Reward Wallet</h3>
             <p className="text-sm text-gray-600">Manage your earnings</p>
           </button>
-          
-          <button 
+
+          <button
             onClick={() => navigate('/leaderboard')}
             className="p-4 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors text-left"
           >
@@ -610,7 +615,7 @@ const UserDashboard = () => {
             <p className="text-sm text-gray-600">See your ranking</p>
           </button>
 
-          <button 
+          <button
             onClick={() => navigate('/my-results')}
             className="p-4 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors text-left"
           >
@@ -621,7 +626,8 @@ const UserDashboard = () => {
         </div>
       </div>
 
-      {/* Exam Types & Pricing Info */}
+      {/* Exam Types & Pricing Info - COMMENTED OUT */}
+      {/*
       <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -629,7 +635,7 @@ const UserDashboard = () => {
             <p className="text-gray-600">Choose from free practice tests or premium exams</p>
           </div>
         </div>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="bg-white rounded-lg p-4 border border-gray-200">
             <div className="flex items-center space-x-3 mb-3">
@@ -680,15 +686,17 @@ const UserDashboard = () => {
           </div>
         </div>
       </div>
+      */}
 
-      {/* Categories Preview */}
-      <CategoriesPreview />
+      {/* Categories Preview - COMMENTED OUT */}
+      {/* <CategoriesPreview /> */}
 
-      {/* Available Quizzes */}
+      {/* Available Quizzes - COMMENTED OUT */}
+      {/*
       <div className="bg-white rounded-xl p-6 card-shadow">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-gray-900">Available Exams</h2>
-          <button 
+          <button
             onClick={() => navigate('/browse-quizzes')}
             className="text-blue-600 hover:text-blue-700 flex items-center space-x-1"
           >
@@ -719,65 +727,67 @@ const UserDashboard = () => {
               console.log(`Exam ${exam.title} hasSubmitted:`, hasSubmitted);
 
               return (
-              <div key={exam._id} className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors">
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <h3 className="font-medium text-gray-900">{exam.title}</h3>
-                    <p className="text-sm text-gray-600">{exam.subject?.name || 'General'}</p>
+                <div key={exam._id} className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors">
+                  <div className="flex items-start justify-between mb-3">
+                    <div>
+                      <h3 className="font-medium text-gray-900">{exam.title}</h3>
+                      <p className="text-sm text-gray-600">{exam.subject?.name || 'General'}</p>
+                    </div>
+                    <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                      {exam.status || 'Published'}
+                    </span>
                   </div>
-                  <span className="px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    {exam.status || 'Published'}
-                  </span>
-                </div>
 
-                <div className="grid grid-cols-3 gap-3 text-xs text-gray-600 mb-4">
-                  <div className="flex items-center space-x-1">
-                    <BookOpen className="w-3 h-3" />
-                    <span>{exam.questions?.length || 0} Qs</span>
+                  <div className="grid grid-cols-3 gap-3 text-xs text-gray-600 mb-4">
+                    <div className="flex items-center space-x-1">
+                      <BookOpen className="w-3 h-3" />
+                      <span>{exam.questions?.length || 0} Qs</span>
+                    </div>
+                    <div className="flex items-center space-x-1">
+                      <Timer className="w-3 h-3" />
+                      <span>{exam.duration || 0}m</span>
+                    </div>
+                    <div className="flex items-center space-x-1">
+                      <Award className="w-3 h-3" />
+                      <span>₹{exam.fee || 0}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center space-x-1">
-                    <Timer className="w-3 h-3" />
-                    <span>{exam.duration || 0}m</span>
-                  </div>
-                  <div className="flex items-center space-x-1">
-                    <Award className="w-3 h-3" />
-                    <span>₹{exam.fee || 0}</span>
-                  </div>
-                </div>
 
-                <div className="flex space-x-2">
-                  {hasSubmitted ? (
-                    <button 
-                      disabled
-                      className="flex-1 px-3 py-2 bg-gray-400 text-white rounded-lg cursor-not-allowed text-sm flex items-center justify-center space-x-1"
+                  <div className="flex space-x-2">
+                    {hasSubmitted ? (
+                      <button
+                        disabled
+                        className="flex-1 px-3 py-2 bg-gray-400 text-white rounded-lg cursor-not-allowed text-sm flex items-center justify-center space-x-1"
+                      >
+                        <CheckCircle className="w-4 h-4" />
+                        <span>Already Attempted</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setSelectedQuiz(exam)}
+                        className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm flex items-center justify-center space-x-1"
+                      >
+                        <Play className="w-4 h-4" />
+                        <span>Start Exam</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => navigate(`/exam-details/${exam._id}`)}
+                      className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                     >
-                      <CheckCircle className="w-4 h-4" />
-                      <span>Already Attempted</span>
+                      <Eye className="w-4 h-4 text-gray-600" />
                     </button>
-                  ) : (
-                    <button 
-                      onClick={() => setSelectedQuiz(exam)}
-                      className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm flex items-center justify-center space-x-1"
-                    >
-                      <Play className="w-4 h-4" />
-                      <span>Start Exam</span>
-                    </button>
-                  )}
-                  <button 
-                    onClick={() => navigate(`/exam-details/${exam._id}`)}
-                    className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    <Eye className="w-4 h-4 text-gray-600" />
-                  </button>
+                  </div>
                 </div>
-              </div>
               );
             })}
           </div>
         )}
       </div>
+      */}
 
-      {/* Recent Results */}
+      {/* Recent Results - COMMENTED OUT */}
+      {/*
       <div className="bg-white rounded-xl p-6 card-shadow">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-semibold text-gray-900">Recent Exam Attempts</h2>
@@ -883,8 +893,10 @@ const UserDashboard = () => {
           </div>
         )}
       </div>
+      */}
 
-      {/* Profile & Settings Section */}
+      {/* Profile & Settings Section - COMMENTED OUT */}
+      {/*
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl p-6 card-shadow">
           <div className="flex items-center justify-between mb-4">
@@ -993,6 +1005,7 @@ const UserDashboard = () => {
                       index === 1 ? 'text-gray-500' :
                       'text-orange-500'
                     }`} />
+
                   )}
                 </div>
               ))}
@@ -1005,6 +1018,7 @@ const UserDashboard = () => {
           )}
         </div>
       </div>
+      */}
 
       {/* Quiz Modal */}
       {selectedQuiz && (

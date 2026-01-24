@@ -1,14 +1,14 @@
 import {
-    ArrowLeft,
-    BookOpen,
-    Calendar,
-    CheckCircle,
-    Clock,
-    Eye,
-    FileText,
-    Filter,
-    RefreshCw,
-    Timer
+  ArrowLeft,
+  BookOpen,
+  Calendar,
+  CheckCircle,
+  Clock,
+  Eye,
+  FileText,
+  Filter,
+  RefreshCw,
+  Timer
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -34,16 +34,16 @@ const ExamHistory = () => {
   const fetchExamHistory = async () => {
     try {
       setLoading(true)
-      
+
       // Fetch exam history
-      const historyRes = await fetch(`${API_BASE_URL}/exam/history`, {
+      const historyRes = await fetch(`${API_BASE_URL}/exam-attempts/history`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (historyRes.ok) {
         const history = await historyRes.json()
         setExamHistory(history)
-        
+
         // Fetch answer keys for submitted exams
         const submittedExams = history.filter(h => h.status === 'submitted')
         const answerKeyPromises = submittedExams.map(async (attempt) => {
@@ -66,7 +66,7 @@ const ExamHistory = () => {
             return null
           }
         })
-        
+
         const answerKeyResults = await Promise.all(answerKeyPromises)
         const answerKeysMap = {}
         answerKeyResults.forEach(result => {
@@ -91,13 +91,13 @@ const ExamHistory = () => {
   // Helper function to check if exam has expired
   const isExamExpired = (attempt) => {
     if (attempt.status === 'submitted') return false
-    
+
     const exam = attempt.exam
     const now = new Date()
-    
+
     // Try to determine exam start time from multiple sources
     let examStartTime = null
-    
+
     // Priority 1: Use exam's scheduled start time
     if (exam?.startTime) {
       examStartTime = new Date(exam.startTime)
@@ -110,15 +110,15 @@ const ExamHistory = () => {
       // Priority 3: Use attempt creation time
       examStartTime = new Date(attempt.createdAt)
     }
-    
+
     if (examStartTime) {
       const duration = exam?.duration || 60 // Duration in minutes, default 60
       const examEndTime = new Date(examStartTime.getTime() + duration * 60000)
-      
+
       // If current time is past exam end time, it's expired
       return now > examEndTime
     }
-    
+
     return false
   }
 
@@ -214,31 +214,28 @@ const ExamHistory = () => {
           <div className="flex space-x-2">
             <button
               onClick={() => setFilter('all')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                filter === 'all'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
+              className={`px-4 py-2 rounded-lg transition-colors ${filter === 'all'
+                ? 'bg-blue-600 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
             >
               All ({stats.total})
             </button>
             <button
               onClick={() => setFilter('submitted')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                filter === 'submitted'
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
+              className={`px-4 py-2 rounded-lg transition-colors ${filter === 'submitted'
+                ? 'bg-green-600 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
             >
               Submitted ({stats.submitted})
             </button>
             <button
               onClick={() => setFilter('inProgress')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                filter === 'inProgress'
-                  ? 'bg-yellow-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
+              className={`px-4 py-2 rounded-lg transition-colors ${filter === 'inProgress'
+                ? 'bg-yellow-600 text-white'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
             >
               In Progress ({stats.inProgress})
             </button>
@@ -265,7 +262,7 @@ const ExamHistory = () => {
             <BookOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">No Exams Found</h3>
             <p className="text-gray-600">
-              {filter === 'all' 
+              {filter === 'all'
                 ? 'You haven\'t attempted any exams yet'
                 : `No ${filter === 'submitted' ? 'submitted' : 'in-progress'} exams found`}
             </p>
@@ -276,17 +273,16 @@ const ExamHistory = () => {
               const examId = attempt.exam?._id || attempt.exam
               const answerKey = answerKeys[examId]
               const displayStatus = getDisplayStatus(attempt)
-              
+
               return (
                 <div key={index} className="p-6 hover:bg-gray-50 transition-colors">
                   <div className="flex items-start justify-between">
                     {/* Left Side - Exam Info */}
                     <div className="flex items-start space-x-4 flex-1">
-                      <div className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${
-                        displayStatus === 'submitted' ? 'bg-green-100' : 
-                        displayStatus === 'expired' ? 'bg-gray-100' : 
-                        'bg-blue-100'
-                      }`}>
+                      <div className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${displayStatus === 'submitted' ? 'bg-green-100' :
+                        displayStatus === 'expired' ? 'bg-gray-100' :
+                          'bg-blue-100'
+                        }`}>
                         {displayStatus === 'submitted' ? (
                           <CheckCircle className="w-6 h-6 text-green-600" />
                         ) : displayStatus === 'expired' ? (
@@ -300,12 +296,12 @@ const ExamHistory = () => {
                         <h3 className="text-lg font-semibold text-gray-900">
                           {attempt.exam?.title || 'Exam'}
                         </h3>
-                        
+
                         <div className="flex items-center space-x-4 mt-2 text-sm text-gray-600">
                           <div className="flex items-center space-x-1">
                             <Calendar className="w-4 h-4" />
                             <span>
-                              {displayStatus === 'submitted' 
+                              {displayStatus === 'submitted'
                                 ? `Submitted: ${new Date(attempt.submittedAt || attempt.updatedAt).toLocaleString()}`
                                 : `Started: ${new Date(attempt.startedAt || attempt.createdAt).toLocaleString()}`}
                             </span>
@@ -327,16 +323,15 @@ const ExamHistory = () => {
 
                         {/* Status Badge */}
                         <div className="mt-3">
-                          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${
-                            displayStatus === 'submitted'
-                              ? 'bg-green-100 text-green-700'
-                              : displayStatus === 'expired'
+                          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${displayStatus === 'submitted'
+                            ? 'bg-green-100 text-green-700'
+                            : displayStatus === 'expired'
                               ? 'bg-gray-100 text-gray-700'
                               : 'bg-blue-100 text-blue-700'
-                          }`}>
-                            {displayStatus === 'submitted' ? 'Submitted' : 
-                             displayStatus === 'expired' ? 'Completed (Not Submitted)' : 
-                             'In Progress'}
+                            }`}>
+                            {displayStatus === 'submitted' ? 'Submitted' :
+                              displayStatus === 'expired' ? 'Completed (Not Submitted)' :
+                                'In Progress'}
                           </span>
                         </div>
                       </div>
@@ -364,13 +359,25 @@ const ExamHistory = () => {
                         </div>
                       )}
 
-                      {/* Resume Exam Button - only show for truly in-progress exams */}
+                      {/* Resume Exam Button - show for in-progress and expired (not submitted) exams */}
                       {displayStatus === 'started' && (
                         <button
                           onClick={() => navigate(`/take-quiz/${examId}`)}
-                          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2"
                         >
-                          Resume Exam
+                          <Clock className="w-4 h-4" />
+                          <span>Resume Exam</span>
+                        </button>
+                      )}
+
+                      {/* Resume Button for Expired (Not Submitted) Exams */}
+                      {displayStatus === 'expired' && (
+                        <button
+                          onClick={() => navigate(`/take-quiz/${examId}`)}
+                          className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors flex items-center space-x-2"
+                        >
+                          <RefreshCw className="w-4 h-4" />
+                          <span>Resume Quiz</span>
                         </button>
                       )}
                     </div>

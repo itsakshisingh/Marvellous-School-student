@@ -73,6 +73,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: FileText, label: 'Questions', path: '/questions' },
         { icon: Upload, label: 'Answer Keys', path: '/answer-keys' },
         { icon: Award, label: 'Exam Results', path: '/exam-results' },
+        { icon: Bell, label: 'Notifications', path: '/notifications' },
         // { icon: BarChart3, label: 'Analytics', path: '/analytics' },
         // { icon: Clock, label: 'Schedule Exams', path: '/schedule-exams' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
@@ -85,7 +86,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: History, label: 'Exam History', path: '/exam-history' },
         { icon: Award, label: 'My Results', path: '/my-results' },
         { icon: BarChart3, label: 'Leaderboard', path: '/leaderboard' },
-        { icon: CreditCard, label: 'Reward Wallet', path: '/reward-wallet' },
+        { icon: CreditCard, label: 'Transaction History', path: '/reward-wallet' },
         { icon: Bell, label: 'Notifications', path: '/notifications' },
         { icon: User, label: 'Profile', path: '/profile' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
@@ -97,7 +98,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: BarChart3, label: 'Progress Reports', path: '/progress-reports' },
         { icon: Award, label: 'Achievements', path: '/achievements' },
         { icon: FileText, label: 'Activity Log', path: '/activity-log' },
-        { icon: CreditCard, label: 'Reward Wallet', path: '/reward-wallet' },
+        { icon: CreditCard, label: 'Transaction History', path: '/reward-wallet' },
         { icon: Bell, label: 'Notifications', path: '/notifications' },
         { icon: Settings, label: 'Settings', path: '/settings' }
       ]

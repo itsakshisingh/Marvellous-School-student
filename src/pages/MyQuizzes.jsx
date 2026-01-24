@@ -35,6 +35,7 @@ const MyQuizzes = () => {
   const [showEditModal, setShowEditModal] = useState(false)
   const [showAssignModal, setShowAssignModal] = useState(false)
   const [showLevelsModal, setShowLevelsModal] = useState(false)
+  const [showAssignToLevelModal, setShowAssignToLevelModal] = useState(false)
   const [availableQuestions, setAvailableQuestions] = useState([])
   const [categories, setCategories] = useState([])
   const [subcategories, setSubcategories] = useState([])
@@ -152,7 +153,7 @@ const MyQuizzes = () => {
   }
 
   // ============= LEVEL MANAGEMENT APIs =============
-  
+
   // Fetch exam levels
   const fetchExamLevels = async (examId) => {
     try {
@@ -281,6 +282,7 @@ const MyQuizzes = () => {
       if (res.ok) {
         alert(`${selectedQuestions.length} questions assigned to level successfully!`)
         setSelectedQuestions([])
+        setShowAssignToLevelModal(false)
         fetchExamLevels(selectedQuiz._id)
       } else {
         const error = await res.json()
@@ -291,6 +293,19 @@ const MyQuizzes = () => {
     } finally {
       setAssignLoading(false)
     }
+  }
+
+  // Open assign questions to level modal
+  const openAssignToLevelModal = (level) => {
+    setSelectedLevel(level)
+    // Pre-select already assigned questions to this level
+    const assignedIds = level.questions?.map(q => typeof q === 'object' ? q._id : q) || []
+    setSelectedQuestions(assignedIds)
+    setShowAssignToLevelModal(true)
+    fetchCategories()
+    fetchQuestions()
+    setCategoryFilterAssign('')
+    setSubjectFilterAssign('')
   }
 
   // Open levels modal
@@ -351,7 +366,7 @@ const MyQuizzes = () => {
         setSubjects([])
         return
       }
-      
+
       const url = `${API_BASE_URL}/subjects/by-category-sub/${categoryId}/${subcategoryId}`
       console.log('Fetching subjects from URL:', url)
       const res = await fetch(url, {
@@ -485,12 +500,12 @@ const MyQuizzes = () => {
     setSelectedQuiz(quiz)
     const categoryId = quiz.category?._id || quiz.category || ''
     const subcategoryId = quiz.subcategory?._id || quiz.subcategory || quiz.subCategory?._id || quiz.subCategory || ''
-    
+
     console.log('Opening edit modal for quiz:', quiz.title)
     console.log('Category ID:', categoryId)
     console.log('Subcategory ID:', subcategoryId)
     console.log('Full quiz object:', quiz)
-    
+
     // Extract date and time from startTime or scheduledDate if exists
     let schedDate = ''
     let schedTime = ''
@@ -503,11 +518,11 @@ const MyQuizzes = () => {
       const day = String(dateObj.getDate()).padStart(2, '0')
       const hours = String(dateObj.getHours()).padStart(2, '0')
       const minutes = String(dateObj.getMinutes()).padStart(2, '0')
-      
+
       schedDate = `${year}-${month}-${day}`
       schedTime = `${hours}:${minutes}`
     }
-    
+
     setEditFormData({
       title: quiz.title || '',
       duration: quiz.duration || '',
@@ -523,17 +538,17 @@ const MyQuizzes = () => {
       totalLevels: quiz.totalLevels || 1
     })
     setShowEditModal(true)
-    
+
     // Fetch categories first
     console.log('Fetching categories...')
     await fetchCategories()
-    
+
     // If category exists, fetch subcategories
     if (categoryId) {
       console.log('Fetching subcategories for category:', categoryId)
       await fetchSubcategories(categoryId)
     }
-    
+
     // If subcategory exists, fetch subjects
     if (subcategoryId) {
       console.log('Fetching subjects for subcategory:', subcategoryId)
@@ -547,7 +562,7 @@ const MyQuizzes = () => {
     if (selectedQuiz) {
       // Combine date and time for startTime if status is scheduled
       let updateData = { ...editFormData }
-      
+
       if (editFormData.status === 'scheduled' && editFormData.scheduledDate && editFormData.scheduledTime) {
         // Create a proper date object from local date/time and convert to ISO
         const localDateTime = new Date(`${editFormData.scheduledDate}T${editFormData.scheduledTime}:00`)
@@ -560,10 +575,10 @@ const MyQuizzes = () => {
         updateData.startTime = null
         updateData.scheduledDate = null
       }
-      
+
       // Remove scheduledTime as it's only for UI
       delete updateData.scheduledTime
-      
+
       console.log('Updating exam with data:', updateData)
       handleUpdate(selectedQuiz._id, updateData)
     }
@@ -863,14 +878,6 @@ const MyQuizzes = () => {
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                <button
-                  onClick={() => openAssignModal(quiz)}
-                  className="flex items-center justify-center px-2 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors text-xs"
-                  title="Assign Questions"
-                >
-                  <BookOpen className="w-3 h-3 mr-1" />
-                  Assign
-                </button>
                 {quiz.levelsEnabled && (
                   <button
                     onClick={() => openLevelsModal(quiz)}
@@ -1494,10 +1501,7 @@ const MyQuizzes = () => {
                         </div>
                       </div>
                       <button
-                        onClick={() => {
-                          setSelectedLevel(level)
-                          openAssignModal(selectedQuiz)
-                        }}
+                        onClick={() => openAssignToLevelModal(level)}
                         className="w-full px-3 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors text-sm font-medium"
                       >
                         Assign Questions to this Level
@@ -1518,6 +1522,205 @@ const MyQuizzes = () => {
                 className="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Questions to Level Modal */}
+      {showAssignToLevelModal && selectedLevel && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="p-6 border-b border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xl font-semibold text-gray-900">Assign Questions to Level</h3>
+                  <p className="text-sm text-gray-600 mt-1">
+                    {selectedLevel.name} - Select questions to assign
+                  </p>
+                </div>
+                <button
+                  onClick={() => { setShowAssignToLevelModal(false); setSelectedQuestions([]); setSelectedLevel(null); }}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <XCircle className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-hidden flex">
+              {/* Left side - Available Questions */}
+              <div className="flex-1 border-r border-gray-200 overflow-y-auto">
+                <div className="p-6">
+                  {/* Filters */}
+                  <div className="flex flex-col space-y-4 mb-6">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                      <select
+                        value={categoryFilterAssign}
+                        onChange={e => {
+                          setCategoryFilterAssign(e.target.value)
+                          setSubjectFilterAssign('')
+                          fetchSubcategories(e.target.value)
+                          fetchQuestions(e.target.value, '')
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      >
+                        <option value="">All Categories</option>
+                        {categories.map(cat => (
+                          <option key={cat._id} value={cat._id}>{cat.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                      <select
+                        value={subjectFilterAssign}
+                        onChange={e => {
+                          setSubjectFilterAssign(e.target.value)
+                          fetchQuestions(categoryFilterAssign, e.target.value)
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      >
+                        <option value="">All Subjects</option>
+                        {subjects.map(sub => (
+                          <option key={sub._id} value={sub._id}>{sub.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {availableQuestions.length === 0 ? (
+                    <div className="text-center py-12">
+                      <BookOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                      <p className="text-gray-600 mb-4">No questions available</p>
+                      <p className="text-sm text-gray-500">Create questions first to assign them to levels</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {availableQuestions.map((question) => (
+                        <div
+                          key={question._id}
+                          className={`p-4 border-2 rounded-lg transition-all ${selectedQuestions.includes(question._id)
+                            ? 'border-green-500 bg-green-50'
+                            : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50'
+                            }`}
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1">
+                              <div className="flex items-center space-x-2 mb-2">
+                                <span className={`px-2 py-1 rounded text-xs font-medium ${question.type === 'mcq' ? 'bg-blue-100 text-blue-800' :
+                                  question.type === 'true_false' ? 'bg-green-100 text-green-800' :
+                                    'bg-yellow-100 text-yellow-800'
+                                  }`}>
+                                  {question.type.toUpperCase().replace('_', ' ')}
+                                </span>
+                                <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
+                                  {question.category?.name || 'N/A'}
+                                </span>
+                              </div>
+                              <p className="text-gray-900 font-medium mb-2 line-clamp-2">
+                                {question.questionText}
+                              </p>
+                              <div className="flex items-center space-x-3 text-xs text-gray-500">
+                                <span>Subject: {question.subject?.name || 'N/A'}</span>
+                                <span>•</span>
+                                <span>{question.options?.length || 0} options</span>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => toggleQuestionSelection(question._id)}
+                              className={`px-3 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors flex-shrink-0 ${selectedQuestions.includes(question._id)
+                                ? 'bg-green-600 text-white hover:bg-green-700'
+                                : 'bg-blue-500 text-white hover:bg-blue-600'
+                                }`}
+                            >
+                              {selectedQuestions.includes(question._id) ? 'Added ✓' : 'Add'}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right side - Selected Questions */}
+              <div className="w-80 bg-gray-50 border-l border-gray-200 overflow-y-auto">
+                <div className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h4 className="font-semibold text-gray-900">Selected Questions</h4>
+                    <span className="bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded-full">
+                      {selectedQuestions.length}
+                    </span>
+                  </div>
+
+                  {selectedQuestions.length === 0 ? (
+                    <div className="text-center py-8">
+                      <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                      <p className="text-gray-500 text-sm">No questions selected</p>
+                      <p className="text-gray-400 text-xs mt-1">Click "Add" to select questions</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedQuestions.map((questionId) => {
+                        const question = availableQuestions.find(q => q._id === questionId)
+                        return question ? (
+                          <div
+                            key={questionId}
+                            className="p-3 bg-white border border-gray-200 rounded-lg hover:shadow-md transition-shadow"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium text-gray-900 line-clamp-2">
+                                  {question.questionText}
+                                </p>
+                                <p className="text-xs text-gray-600 mt-1">
+                                  {question.category?.name}
+                                </p>
+                              </div>
+                              <button
+                                onClick={() => toggleQuestionSelection(questionId)}
+                                className="flex-shrink-0 p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
+                                title="Remove question"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ) : null
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="p-6 border-t border-gray-200 bg-gray-50 flex space-x-3">
+              <button
+                onClick={() => { setShowAssignToLevelModal(false); setSelectedQuestions([]); setSelectedLevel(null); }}
+                disabled={assignLoading}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleAssignQuestionsToLevel(selectedLevel._id)}
+                disabled={assignLoading || selectedQuestions.length === 0}
+                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+              >
+                {assignLoading ? (
+                  <>
+                    <Loader className="w-4 h-4 mr-2 animate-spin" />
+                    Assigning...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle className="w-4 h-4 mr-2" />
+                    Assign {selectedQuestions.length} Question(s) to Level
+                  </>
+                )}
               </button>
             </div>
           </div>

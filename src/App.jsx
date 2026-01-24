@@ -52,6 +52,9 @@ import ProgressReports from './pages/ProgressReports'
 // Student Pages
 import StudentCategories from './pages/StudentCategories'
 import StudentProfile from './pages/StudentProfile'
+// Notifications Pages
+import Notifications from './pages/Notifications'
+import TeacherNotifications from './pages/TeacherNotifications'
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -84,6 +87,21 @@ function DashboardRoute() {
     return <ParentsDashboard />
   } else {
     return <Navigate to="/login" />
+  }
+}
+
+// Notifications Route Component
+function NotificationsRoute() {
+  const { user } = useAuth()
+  
+  if (user?.role === 'teacher') {
+    return <TeacherNotifications />
+  } else if (user?.role === 'parent') {
+    return <ParentNotifications />
+  } else if (user?.role === 'student' || user?.role === 'user') {
+    return <Notifications />
+  } else {
+    return <Notifications />
   }
 }
 
@@ -148,7 +166,7 @@ function App() {
               <Route path="achievements" element={<Achievements />} />
               <Route path="activity-log" element={<ActivityLog />} />
               <Route path="parent-reward-wallet" element={<ParentRewardWallet />} />
-              <Route path="notifications" element={<ParentNotifications />} />
+              <Route path="notifications" element={<NotificationsRoute />} />
               <Route path="parent-settings" element={<ParentSettings />} />
             </Route>
 

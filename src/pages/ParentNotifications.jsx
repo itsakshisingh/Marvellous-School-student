@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { 
   Bell, 
   Mail,
@@ -17,90 +17,64 @@ import {
   Target
 } from 'lucide-react'
 
+const API_BASE_URL = 'https://a2.onetradebot.com/api'
+
 const ParentNotifications = () => {
   const [selectedChild, setSelectedChild] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
   const [activeFilter, setActiveFilter] = useState('All')
   const [showUnreadOnly, setShowUnreadOnly] = useState(false)
+  const [notifications, setNotifications] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   const children = [
-    { id: '', name: 'All Children' },
-    { id: 'john', name: 'John Smith' },
-    { id: 'sarah', name: 'Sarah Smith' }
+    { id: '', name: 'All Children' }
   ]
 
-  // Sample notifications data
-  const notificationsData = {
-    john: [
-      {
-        id: 1,
-        type: 'attendance',
-        title: 'Attendance Alert',
-        message: 'John was marked absent today. Please contact the school if this is incorrect.',
-        timestamp: '2024-01-10 08:30:00',
-        read: false,
-        priority: 'high',
-        actionRequired: true
-      },
-      {
-        id: 2,
-        type: 'academic',
-        title: 'Quiz Score Available',
-        message: 'John completed a Mathematics quiz and scored 85%. Great improvement!',
-        timestamp: '2024-01-09 14:20:00',
-        read: false,
-        priority: 'medium',
-        actionRequired: false,
-        score: 85,
-        subject: 'Mathematics'
-      },
-      {
-        id: 3,
-        type: 'achievement',
-        title: 'Achievement Unlocked!',
-        message: 'John earned the "Quick Learner" badge for completing 5 lessons ahead of schedule.',
-        timestamp: '2024-01-08 11:15:00',
-        read: true,
-        priority: 'medium',
-        actionRequired: false,
-        points: 200
-      }
-    ],
-    sarah: [
-      {
-        id: 4,
-        type: 'achievement',
-        title: 'Top Performer Recognition',
-        message: 'Sarah has been recognized as a top performer, ranking in the top 5 for 3 consecutive weeks!',
-        timestamp: '2024-01-09 15:21:00',
-        read: false,
-        priority: 'high',
-        actionRequired: false,
-        rank: 3,
-        points: 500
-      },
-      {
-        id: 5,
-        type: 'academic',
-        title: 'Weekly Report Available',
-        message: 'Sarah\'s weekly progress report is now available. Overall performance: Excellent.',
-        timestamp: '2024-01-08 16:45:00',
-        read: true,
-        priority: 'medium',
-        actionRequired: false
-      }
-    ]
-  }
+  useEffect(() => {
+    fetchNotifications()
+  }, [])
 
-  // Get current notifications based on selected child
-  const getCurrentNotifications = () => {
-    if (!selectedChild || selectedChild === '') {
-      return Object.values(notificationsData).flat()
+  const fetchNotifications = async () => {
+    try {
+      setLoading(true)
+      const token = localStorage.getItem('accessToken')
+      
+      if (!token) {
+        setError('Please login to view notifications')
+        setLoading(false)
+        return
+      }
+
+      const response = await fetch(`${API_BASE_URL}/notification/my`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success) {
+          setNotifications(data.notifications || [])
+          setError(null)
+        } else {
+          throw new Error('Failed to fetch notifications')
+        }
+      } else {
+        throw new Error('Failed to fetch notifications')
+      }
+    } catch (err) {
+      console.error('Error fetching notifications:', err)
+      setError('Failed to load notifications. Please try again later.')
+      setNotifications([])
+    } finally {
+      setLoading(false)
     }
-    return notificationsData[selectedChild] || []
   }
 
-  const currentNotifications = getCurrentNotifications()
+  const currentNotifications = notifications
 
   // Filter notifications
   const filteredNotifications = currentNotifications.filter(notification => {
@@ -108,36 +82,25 @@ const ParentNotifications = () => {
                          notification.message.toLowerCase().includes(searchTerm.toLowerCase())
     
     const matchesFilter = activeFilter === 'All' || 
-                         notification.type.toLowerCase() === activeFilter.toLowerCase()
-    
-    const matchesUnread = !showUnreadOnly || !notification.read
+                         notification.category.toLowerCase() === activeFilter.toLowerCase()
 
-    return matchesSearch && matchesFilter && matchesUnread
+    return matchesSearch && matchesFilter
   })
 
   // Stats calculations
-  const unreadCount = currentNotifications.filter(n => !n.read).length
-  const highPriorityCount = currentNotifications.filter(n => n.priority === 'high').length
-  const actionRequiredCount = currentNotifications.filter(n => n.actionRequired).length
+  const unreadCount = currentNotifications.filter(n => n.isActive).length
+  const highPriorityCount = currentNotifications.filter(n => n.metadata?.actionRequired).length
+  const actionRequiredCount = currentNotifications.filter(n => n.metadata?.actionRequired).length
 
-  const getNotificationIcon = (type) => {
-    switch (type) {
+  const getNotificationIcon = (category) => {
+    switch (category) {
       case 'attendance': return User
       case 'academic': return Book
       case 'achievement': return Trophy
       case 'behavior': return Star
-      case 'event': return Calendar
+      case 'events': return Calendar
       case 'health': return AlertCircle
       default: return Bell
-    }
-  }
-
-  const getPriorityColor = (priority) => {
-    switch (priority) {
-      case 'high': return 'text-red-600 bg-red-100'
-      case 'medium': return 'text-yellow-600 bg-yellow-100'
-      case 'low': return 'text-green-600 bg-green-100'
-      default: return 'text-gray-600 bg-gray-100'
     }
   }
 
@@ -157,11 +120,13 @@ const ParentNotifications = () => {
   }
 
   const markAsRead = (notificationId) => {
-    console.log('Mark as read:', notificationId)
+    setNotifications(notifications.map(n => 
+      n._id === notificationId ? { ...n, isActive: false } : n
+    ))
   }
 
   const markAllAsRead = () => {
-    console.log('Mark all as read for:', selectedChild)
+    setNotifications(notifications.map(n => ({ ...n, isActive: false })))
   }
 
   return (
@@ -260,15 +225,6 @@ const ParentNotifications = () => {
 
           {/* Filter Buttons */}
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setShowUnreadOnly(!showUnreadOnly)}
-              className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                showUnreadOnly ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700'
-              }`}
-            >
-              <Eye className="w-4 h-4 mr-1 inline" />
-              {showUnreadOnly ? 'All' : 'Unread'}
-            </button>
             {['All', 'Attendance', 'Academic', 'Behavior', 'Events', 'Health', 'Achievement'].map((filter) => (
               <button
                 key={filter}
@@ -297,91 +253,90 @@ const ParentNotifications = () => {
       </div>
 
       {/* Notifications List */}
-      <div className="space-y-3">
-        {filteredNotifications.map((notification) => {
-          const Icon = getNotificationIcon(notification.type)
+      {loading ? (
+        <div className="flex items-center justify-center py-12 bg-white rounded-lg">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+          <span className="ml-3 text-gray-600">Loading notifications...</span>
+        </div>
+      ) : error ? (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-center">
+          <p className="text-red-800">{error}</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredNotifications.map((notification) => {
+            const Icon = getNotificationIcon(notification.category)
 
-          return (
-            <div 
-              key={notification.id} 
-              className={`bg-white rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow ${
-                !notification.read ? 'ring-2 ring-blue-200' : ''
-              }`}
-            >
-              <div className="flex items-start space-x-3">
-                <div className={`p-2 rounded-lg flex-shrink-0 ${
-                  notification.type === 'attendance' ? 'bg-red-100 text-red-600' :
-                  notification.type === 'academic' ? 'bg-blue-100 text-blue-600' :
-                  notification.type === 'achievement' ? 'bg-green-100 text-green-600' :
-                  'bg-gray-100 text-gray-600'
-                }`}>
-                  <Icon className="w-4 h-4" />
-                </div>
+            return (
+              <div 
+                key={notification._id} 
+                className={`bg-white rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow ${
+                  notification.isActive ? 'ring-2 ring-blue-200' : ''
+                }`}
+              >
+                <div className="flex items-start space-x-3">
+                  <div className={`p-2 rounded-lg flex-shrink-0 ${
+                    notification.category === 'attendance' ? 'bg-red-100 text-red-600' :
+                    notification.category === 'academic' ? 'bg-blue-100 text-blue-600' :
+                    notification.category === 'achievement' ? 'bg-green-100 text-green-600' :
+                    notification.category === 'events' ? 'bg-orange-100 text-orange-600' :
+                    notification.category === 'health' ? 'bg-red-100 text-red-600' :
+                    notification.category === 'behavior' ? 'bg-purple-100 text-purple-600' :
+                    'bg-gray-100 text-gray-600'
+                  }`}>
+                    <Icon className="w-4 h-4" />
+                  </div>
 
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-col space-y-1 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-                    <h3 className={`font-medium text-sm ${!notification.read ? 'text-gray-900' : 'text-gray-700'}`}>
-                      {notification.title}
-                      {!notification.read && <span className="w-2 h-2 bg-blue-600 rounded-full inline-block ml-2"></span>}
-                    </h3>
-                    <div className="flex items-center space-x-2">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(notification.priority)}`}>
-                        {notification.priority}
-                      </span>
-                      <span className="text-xs text-gray-500">{formatTimestamp(notification.timestamp)}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-col space-y-1 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
+                      <h3 className={`font-medium text-sm ${notification.isActive ? 'text-gray-900' : 'text-gray-700'}`}>
+                        {notification.title}
+                        {notification.isActive && <span className="w-2 h-2 bg-blue-600 rounded-full inline-block ml-2"></span>}
+                      </h3>
+                      <div className="flex items-center space-x-2">
+                        <span className="px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700 capitalize">
+                          {notification.category}
+                        </span>
+                        <span className="text-xs text-gray-500">{formatTimestamp(notification.createdAt)}</span>
+                      </div>
                     </div>
-                  </div>
 
-                  <p className="text-sm text-gray-600 mt-2 leading-relaxed">
-                    {notification.message}
-                  </p>
+                    <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+                      {notification.message}
+                    </p>
 
-                  {/* Additional Info */}
-                  <div className="flex flex-wrap items-center gap-3 mt-3 text-xs text-gray-500">
-                    {notification.score && (
-                      <span className="bg-green-50 text-green-700 px-2 py-1 rounded-full">
-                        Score: {notification.score}%
-                      </span>
-                    )}
-                    {notification.points && (
-                      <span className="bg-yellow-50 text-yellow-700 px-2 py-1 rounded-full">
-                        +{notification.points} points
-                      </span>
-                    )}
-                    {notification.subject && (
-                      <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded-full">
-                        {notification.subject}
-                      </span>
-                    )}
-                    {notification.actionRequired && (
-                      <span className="bg-red-50 text-red-700 px-2 py-1 rounded-full font-medium">
-                        Action Required
-                      </span>
-                    )}
-                  </div>
+                    {/* Additional Info */}
+                    <div className="flex flex-wrap items-center gap-3 mt-3 text-xs text-gray-500">
+                      {notification.metadata?.actionRequired && (
+                        <span className="bg-red-50 text-red-700 px-2 py-1 rounded-full font-medium">
+                          Action Required
+                        </span>
+                      )}
+                    </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center space-x-3 mt-3">
-                    {!notification.read && (
-                      <button
-                        onClick={() => markAsRead(notification.id)}
-                        className="text-blue-600 text-sm font-medium hover:underline"
-                      >
-                        Mark as read
-                      </button>
-                    )}
-                    {notification.actionRequired && (
-                      <button className="text-red-600 text-sm font-medium hover:underline">
-                        Take Action
-                      </button>
-                    )}
+                    {/* Actions */}
+                    <div className="flex items-center space-x-3 mt-3">
+                      {notification.isActive && (
+                        <button
+                          onClick={() => markAsRead(notification._id)}
+                          className="text-blue-600 text-sm font-medium hover:underline"
+                        >
+                          Mark as read
+                        </button>
+                      )}
+                      {notification.metadata?.actionRequired && (
+                        <button className="text-red-600 text-sm font-medium hover:underline">
+                          Take Action
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
+      )}
 
       {/* Empty State */}
       {filteredNotifications.length === 0 && (

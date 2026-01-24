@@ -1,5 +1,5 @@
 // src/pages/TakeQuiz.jsx
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Clock, Send, AlertCircle, Loader, ArrowLeft, 
@@ -28,6 +28,8 @@ const TakeQuiz = () => {
   const [showCalculator, setShowCalculator] = useState(false);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [showViolationWarning, setShowViolationWarning] = useState(false);
+  const [questionStartTime, setQuestionStartTime] = useState(Date.now());
+  const [timerInitialized, setTimerInitialized] = useState(false);
 
   const token = localStorage.getItem('accessToken');
 
@@ -40,8 +42,12 @@ const TakeQuiz = () => {
           return;
         }
 
-        // Start the exam
-        const startRes = await fetch(`${API_BASE_URL}/exam/start/${examId}`, {
+        let attemptData = null;
+        let isResume = false;
+
+        // Try to start/resume the exam
+        console.log('🚀 Attempting to start/resume exam...');
+        const startRes = await fetch(`${API_BASE_URL}/exam-attempts/start/${examId}`, {
           method: 'POST',
           headers: { 
             'Authorization': `Bearer ${token}`,
@@ -51,13 +57,54 @@ const TakeQuiz = () => {
 
         if (!startRes.ok) {
           const errorData = await startRes.json();
-          throw new Error(errorData.message || "Failed to start exam");
+          
+          // If maximum attempts reached, try to get the existing attempt
+          if (errorData.message === 'Maximum attempts reached' || errorData.message?.includes('already attempted')) {
+            console.log('⚠️ Maximum attempts or already attempted, fetching existing attempt...');
+            
+            // Try to get exam history to find the existing attempt
+            const historyRes = await fetch(`${API_BASE_URL}/exam-attempts/history`, {
+              headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (historyRes.ok) {
+              const history = await historyRes.json();
+              // Find the attempt for this exam that's not submitted
+              const existingAttempt = history.find(attempt => {
+                const attemptExamId = attempt.exam?._id || attempt.exam;
+                return attemptExamId === examId && attempt.status !== 'submitted';
+              });
+
+              if (existingAttempt) {
+                console.log('✅ Found existing non-submitted attempt, resuming...');
+                attemptData = existingAttempt;
+                isResume = true;
+              } else {
+                // All attempts are submitted
+                alert('❌ You have already submitted this exam. Maximum attempts reached.');
+                navigate('/exam-history');
+                return;
+              }
+            } else {
+              alert('❌ Maximum attempts reached. You have used all your attempts for this quiz.');
+              navigate('/browse-quizzes');
+              return;
+            }
+          } else {
+            throw new Error(errorData.message || "Failed to start exam");
+          }
+        } else {
+          attemptData = await startRes.json();
+          console.log('✅ New attempt created or resumed');
         }
 
-        const attemptData = await startRes.json();
+        console.log('📋 Attempt Data:', attemptData);
+        console.log('⏰ Attempt endTime:', attemptData.endTime);
+        console.log('🕐 Attempt startedAt:', attemptData.startedAt);
+        console.log('🔄 Is Resume:', isResume);
 
         // Get questions
-        const questionsRes = await fetch(`${API_BASE_URL}/exam/questions/${examId}`, {
+        const questionsRes = await fetch(`${API_BASE_URL}/exam-attempts/questions/${examId}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
 
@@ -66,7 +113,11 @@ const TakeQuiz = () => {
         }
 
         const questionsData = await questionsRes.json();
-        setQuestions(questionsData || []);
+        
+        // Handle new API response structure
+        const questionsList = questionsData.questions || questionsData || [];
+        console.log('Questions loaded:', questionsList);
+        setQuestions(questionsList);
 
         // Get exam details
         const examRes = await fetch(`${API_BASE_URL}/exams/details/${examId}`, {
@@ -77,17 +128,38 @@ const TakeQuiz = () => {
           const examDetails = await examRes.json();
           setExamData(examDetails);
           
+          console.log('📚 Exam Details:', examDetails);
+          console.log('⏱️ Exam Duration:', examDetails.duration, 'minutes');
+          
           // Calculate time left from endTime
           if (attemptData.endTime) {
             const endTime = new Date(attemptData.endTime).getTime();
             const now = Date.now();
             const remainingSeconds = Math.floor((endTime - now) / 1000);
-            setTimeLeft(Math.max(0, remainingSeconds));
+            const timeToSet = Math.max(0, remainingSeconds);
+            
+            console.log('🎯 TIMER CALCULATION:');
+            console.log('  - End Time:', new Date(attemptData.endTime).toLocaleString());
+            console.log('  - Current Time:', new Date(now).toLocaleString());
+            console.log('  - End Time (ms):', endTime);
+            console.log('  - Now (ms):', now);
+            console.log('  - Difference (ms):', endTime - now);
+            console.log('  - Remaining Seconds:', remainingSeconds);
+            console.log('  - Time to Set:', timeToSet);
+            console.log('  - Time in MM:SS:', Math.floor(timeToSet / 60) + ':' + (timeToSet % 60).toString().padStart(2, '0'));
+            
+            setTimeLeft(timeToSet);
+            setTimerInitialized(true);
           } else {
-            setTimeLeft((examDetails.duration || 30) * 60);
+            const timeToSet = (examDetails.duration || 30) * 60;
+            console.log('⚠️ No endTime found, using exam duration:', timeToSet, 'seconds');
+            setTimeLeft(timeToSet);
+            setTimerInitialized(true);
           }
         } else {
+          console.log('❌ Failed to fetch exam details, using default timer');
           setTimeLeft(1800); // 30 minutes default
+          setTimerInitialized(true);
         }
 
       } catch (err) {
@@ -100,23 +172,35 @@ const TakeQuiz = () => {
     initializeExam();
   }, [examId, token, navigate]);
 
-  // Countdown timer
+  // Countdown timer - starts once when timer is initialized
   useEffect(() => {
-    if (timeLeft === null || timeLeft <= 0) return;
+    if (!timerInitialized || timeLeft === null || timeLeft <= 0) {
+      return;
+    }
 
+    console.log('Starting timer countdown from:', timeLeft);
+    
     const timerId = setInterval(() => {
       setTimeLeft(prev => {
-        if (prev <= 1) {
+        if (prev === null || prev <= 0) {
+          console.log('Timer reached 0');
           clearInterval(timerId);
-          handleFinalSubmit(true);
           return 0;
         }
-        return prev - 1;
+        const newTime = prev - 1;
+        if (newTime % 10 === 0) {
+          console.log('Timer countdown:', newTime);
+        }
+        return newTime;
       });
     }, 1000);
 
-    return () => clearInterval(timerId);
-  }, [timeLeft]);
+    // Cleanup only on unmount
+    return () => {
+      console.log('Cleaning up timer');
+      clearInterval(timerId);
+    };
+  }, [timerInitialized]); // Only run when timerInitialized changes to true
 
   // Tab switching detection
   useEffect(() => {
@@ -177,6 +261,11 @@ const TakeQuiz = () => {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
+  // Update start time when question changes
+  useEffect(() => {
+    setQuestionStartTime(Date.now());
+  }, [currentIndex]);
+
   // Select answer
   const handleSelectAnswer = async (questionId, optionText) => {
     setAnswers(prev => ({
@@ -184,15 +273,18 @@ const TakeQuiz = () => {
       [questionId]: optionText
     }));
 
-    // Auto-save
+    // Auto-save with time tracking
     await saveAnswerToBackend(questionId, optionText);
   };
 
-  // Save answer to backend
+  // Save answer to backend using correct API
   const saveAnswerToBackend = async (questionId, answer) => {
     setSaving(true);
     try {
-      await fetch(`${API_BASE_URL}/exam/save-answer`, {
+      // Calculate time taken for this question (in seconds)
+      const timeTaken = Math.floor((Date.now() - questionStartTime) / 1000);
+
+      const response = await fetch(`${API_BASE_URL}/exam-attempts/save-answer`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -201,9 +293,17 @@ const TakeQuiz = () => {
         body: JSON.stringify({
           examId,
           questionId,
-          answer
+          answer,
+          timeTaken
         })
       });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error('Failed to save answer:', errorData);
+      } else {
+        console.log('Answer saved successfully');
+      }
     } catch (err) {
       console.error('Failed to save answer:', err);
     } finally {
@@ -223,7 +323,7 @@ const TakeQuiz = () => {
     setSubmitting(true);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/exam/submit/${examId}`, {
+      const res = await fetch(`${API_BASE_URL}/exam-attempts/submit/${examId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -235,15 +335,44 @@ const TakeQuiz = () => {
 
       if (!res.ok) throw new Error(result.message || "Submission failed");
 
-      navigate('/my-results', { 
-        state: { message: 'Exam submitted successfully!' }
-      });
+      console.log('📊 Submission result:', result);
+
+      // Show success message
+      alert('✅ Exam submitted successfully!');
+
+      // Check if instant results should be shown
+      if (examData?.showInstantResult && result.score !== undefined) {
+        // Navigate to results page with score
+        navigate('/my-results', { 
+          state: { 
+            message: 'Exam submitted successfully!',
+            examId: examId,
+            score: result.score,
+            showResult: true
+          }
+        });
+      } else {
+        // Navigate to exam history
+        navigate('/exam-history', { 
+          state: { 
+            message: 'Exam submitted successfully! Results will be published soon.'
+          }
+        });
+      }
 
     } catch (err) {
-      alert("Error: " + err.message);
+      alert("❌ Error: " + err.message);
       setSubmitting(false);
     }
-  }, [submitting, examId, token, navigate]);
+  }, [submitting, examId, token, navigate, examData]);
+
+  // Auto-submit when time runs out
+  useEffect(() => {
+    if (timeLeft === 0 && !submitting) {
+      console.log('Time is up! Auto-submitting exam...');
+      handleFinalSubmit(true);
+    }
+  }, [timeLeft, submitting, handleFinalSubmit]);
 
   const confirmSubmit = () => {
     setShowConfirmModal(false);
@@ -321,22 +450,22 @@ const TakeQuiz = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
       {/* Header */}
-      <div className="bg-white shadow-md sticky top-0 z-40">
+      <div className="bg-white shadow-lg sticky top-0 z-40 border-b-2 border-blue-100">
         <div className="max-w-7xl mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
                 onClick={() => setShowSidebar(!showSidebar)}
-                className="lg:hidden p-2 hover:bg-gray-100 rounded-lg transition"
+                className="lg:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors"
               >
-                {showSidebar ? <X size={20} /> : <Menu size={20} />}
+                {showSidebar ? <X size={22} /> : <Menu size={22} />}
               </button>
               <div>
-                <h1 className="text-xl font-bold text-gray-800">
+                <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
                   {examData?.title || 'Quiz Exam'}
                 </h1>
-                <p className="text-sm text-gray-500">
-                  {examData?.subject?.name || examData?.category?.name || 'Exam'}
+                <p className="text-sm text-gray-600 font-medium mt-1">
+                  📚 {examData?.subject?.name || examData?.category?.name || 'Exam'}
                 </p>
               </div>
             </div>
@@ -345,40 +474,48 @@ const TakeQuiz = () => {
               {/* Calculator Button */}
               <button
                 onClick={() => setShowCalculator(!showCalculator)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg font-medium transition-all ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all shadow-sm ${
                   showCalculator 
                     ? 'bg-blue-600 text-white shadow-lg' 
-                    : 'bg-white text-gray-700 border-2 border-gray-300 hover:border-blue-400'
+                    : 'bg-white text-gray-700 border-2 border-gray-300 hover:border-blue-400 hover:shadow-md'
                 }`}
                 title="Toggle Calculator"
               >
                 <CalcIcon className="w-5 h-5" />
-                <span className="hidden sm:inline text-sm">Calc</span>
+                <span className="hidden sm:inline text-sm font-semibold">Calculator</span>
               </button>
 
-              {/* Timer */}
-              <div className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-lg font-bold ${
+              {/* Timer - Enhanced */}
+              <div className={`flex items-center gap-3 px-5 py-3 rounded-xl font-mono text-xl font-bold shadow-lg border-2 transition-all ${
                 timeLeft <= 300 
-                  ? 'bg-red-100 text-red-700 animate-pulse' 
+                  ? 'bg-gradient-to-r from-red-500 to-red-600 text-white border-red-700 animate-pulse shadow-red-200' 
                   : timeLeft <= 600
-                  ? 'bg-yellow-100 text-yellow-700'
-                  : 'bg-blue-100 text-blue-700'
+                  ? 'bg-gradient-to-r from-yellow-400 to-orange-500 text-white border-orange-600 shadow-orange-200'
+                  : 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-blue-700 shadow-blue-200'
               }`}>
-                <Clock className="w-5 h-5" />
-                {formatTime(timeLeft)}
+                <Clock className={`w-6 h-6 ${timeLeft <= 300 ? 'animate-pulse' : ''}`} />
+                <div className="flex flex-col items-center">
+                  <span className="text-2xl tracking-wider">{formatTime(timeLeft)}</span>
+                  <span className="text-xs opacity-90 font-normal">
+                    {timeLeft <= 300 ? 'Hurry!' : timeLeft <= 600 ? 'Time Low' : 'Remaining'}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
           {/* Progress Bar */}
-          <div className="mt-3">
-            <div className="flex justify-between text-xs text-gray-600 mb-1">
-              <span>Progress: {answeredCount}/{questions.length}</span>
-              <span>{Math.round(progress)}%</span>
+          <div className="mt-4">
+            <div className="flex justify-between text-sm font-semibold text-gray-700 mb-2">
+              <span className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-green-600" />
+                Progress: {answeredCount}/{questions.length} questions
+              </span>
+              <span className="text-blue-600">{Math.round(progress)}% Complete</span>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2">
+            <div className="w-full bg-gray-200 rounded-full h-3 shadow-inner">
               <div
-                className="bg-gradient-to-r from-blue-500 to-indigo-600 h-2 rounded-full transition-all duration-500"
+                className="bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 h-3 rounded-full transition-all duration-500 shadow-md"
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -392,21 +529,21 @@ const TakeQuiz = () => {
           <div className={`${
             showSidebar ? 'w-64' : 'w-0 lg:w-64'
           } transition-all duration-300 overflow-hidden flex-shrink-0`}>
-            <div className="bg-white rounded-xl shadow-lg p-5 sticky top-24">
+            <div className="bg-white rounded-xl shadow-lg p-5 sticky top-24 border border-gray-200">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                  <FileText size={18} />
+                <h3 className="font-bold text-gray-800 flex items-center gap-2 text-lg">
+                  <FileText size={20} className="text-blue-600" />
                   Questions
                 </h3>
                 <button
                   onClick={() => setShowSidebar(false)}
-                  className="lg:hidden text-gray-500 hover:text-gray-700"
+                  className="lg:hidden text-gray-500 hover:text-gray-700 p-1 hover:bg-gray-100 rounded"
                 >
                   <X size={18} />
                 </button>
               </div>
               
-              <div className="grid grid-cols-5 gap-10 max-h-[60vh] overflow-y-auto mb-4 p-1">
+              <div className="grid grid-cols-5 gap-2 max-h-[60vh] overflow-y-auto mb-4 p-1">
                 {questions.map((q, idx) => {
                   const isAnswered = answers[q._id];
                   const isCurrent = idx === currentIndex;
@@ -414,14 +551,14 @@ const TakeQuiz = () => {
                     <button
                       key={q._id}
                       onClick={() => setCurrentIndex(idx)}
-                      className={`w-10 h-10 rounded-lg font-semibold text-sm transition-all transform hover:scale-110 ${
+                      className={`w-10 h-10 rounded-lg font-bold text-sm transition-all transform hover:scale-110 shadow-sm ${
                         isCurrent 
-                          ? 'ring-2 ring-blue-500 ring-offset-2' 
+                          ? 'ring-2 ring-blue-500 ring-offset-2 bg-blue-600 text-white' 
                           : ''
                       } ${
                         isAnswered 
-                          ? 'bg-gradient-to-br from-green-500 to-green-600 text-white shadow-md' 
-                          : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                          ? 'bg-gradient-to-br from-green-500 to-green-600 text-white shadow-md hover:shadow-lg' 
+                          : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300'
                       }`}
                     >
                       {idx + 1}
@@ -430,20 +567,20 @@ const TakeQuiz = () => {
                 })}
               </div>
 
-              <div className="pt-4 border-t space-y-3">
-                <div className="flex items-center justify-between text-sm">
+              <div className="pt-4 border-t border-gray-200 space-y-3">
+                <div className="flex items-center justify-between text-sm bg-green-50 p-3 rounded-lg border border-green-200">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-green-600" />
-                    <span className="text-gray-700">Answered</span>
+                    <CheckCircle2 className="w-5 h-5 text-green-600" />
+                    <span className="text-gray-700 font-medium">Answered</span>
                   </div>
-                  <span className="font-bold text-green-600">{answeredCount}</span>
+                  <span className="font-bold text-green-700 text-lg">{answeredCount}</span>
                 </div>
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between text-sm bg-orange-50 p-3 rounded-lg border border-orange-200">
                   <div className="flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-gray-400" />
-                    <span className="text-gray-700">Remaining</span>
+                    <AlertTriangle className="w-5 h-5 text-orange-600" />
+                    <span className="text-gray-700 font-medium">Remaining</span>
                   </div>
-                  <span className="font-bold text-gray-600">{unansweredCount}</span>
+                  <span className="font-bold text-orange-700 text-lg">{unansweredCount}</span>
                 </div>
               </div>
             </div>
@@ -454,13 +591,19 @@ const TakeQuiz = () => {
             {/* Question Number & Save Indicator */}
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3">
-                <span className="px-4 py-2 bg-white rounded-lg shadow-sm text-sm font-semibold text-gray-700">
+                <span className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg shadow-md text-sm font-bold">
                   Question {currentIndex + 1} of {questions.length}
                 </span>
                 {saving && (
-                  <span className="flex items-center gap-2 text-blue-600 text-sm animate-pulse">
+                  <span className="flex items-center gap-2 text-blue-600 text-sm animate-pulse font-semibold bg-blue-50 px-3 py-2 rounded-lg">
                     <Loader className="w-4 h-4 animate-spin" />
                     Saving...
+                  </span>
+                )}
+                {!saving && selectedAnswer && (
+                  <span className="flex items-center gap-2 text-green-600 text-sm font-semibold bg-green-50 px-3 py-2 rounded-lg">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Saved
                   </span>
                 )}
               </div>
@@ -468,60 +611,111 @@ const TakeQuiz = () => {
 
             {/* Question Card */}
             <div className="bg-white rounded-2xl shadow-xl p-8 mb-6">
+              {/* Question Type Badge */}
+              <div className="flex items-center justify-between mb-6">
+                <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
+                  currentQuestion?.type === 'short' 
+                    ? 'bg-purple-100 text-purple-700' 
+                    : 'bg-blue-100 text-blue-700'
+                }`}>
+                  {currentQuestion?.type === 'short' ? '📝 Short Answer' : '✓ Multiple Choice'}
+                </span>
+                <span className="text-sm text-gray-500 font-medium">
+                  {currentQuestion?.points || 1} {currentQuestion?.points === 1 ? 'point' : 'points'}
+                </span>
+              </div>
+
               <div className="mb-8">
                 <h2 className="text-2xl font-semibold text-gray-800 leading-relaxed">
                   {currentQuestion?.questionText || currentQuestion?.text || currentQuestion?.question}
                 </h2>
               </div>
 
-              <div className="space-y-3">
-                {currentQuestion?.options?.map((option, idx) => {
-                  const optionText = option.text || option;
-                  const optionId = option._id || optionText;
-                  const isSelected = selectedAnswer === optionText || selectedAnswer === optionId;
-                  
-                  return (
-                    <button
-                      key={idx}
-                      onClick={() => handleSelectAnswer(currentQuestion._id, optionText)}
-                      className={`w-full text-left p-5 rounded-xl border-2 transition-all transform hover:scale-[1.02] ${
-                        isSelected
-                          ? 'border-blue-500 bg-gradient-to-r from-blue-50 to-indigo-50 shadow-lg'
-                          : 'border-gray-200 hover:border-blue-200 hover:bg-gray-50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
-                          isSelected 
-                            ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md' 
-                            : 'bg-gray-100 text-gray-600 border-2 border-gray-300'
-                        }`}>
-                          {String.fromCharCode(65 + idx)}
+              {/* MCQ Options */}
+              {currentQuestion?.type !== 'short' && currentQuestion?.options && currentQuestion.options.length > 0 && (
+                <div className="space-y-3">
+                  {currentQuestion.options.map((option, idx) => {
+                    const optionText = option.text || option;
+                    const optionId = option._id || optionText;
+                    const isSelected = selectedAnswer === optionText || selectedAnswer === optionId;
+                    
+                    return (
+                      <button
+                        key={idx}
+                        onClick={() => handleSelectAnswer(currentQuestion._id, optionText)}
+                        className={`w-full text-left p-5 rounded-xl border-2 transition-all transform hover:scale-[1.02] ${
+                          isSelected
+                            ? 'border-blue-500 bg-gradient-to-r from-blue-50 to-indigo-50 shadow-lg'
+                            : 'border-gray-200 hover:border-blue-200 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
+                            isSelected 
+                              ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md' 
+                              : 'bg-gray-100 text-gray-600 border-2 border-gray-300'
+                          }`}>
+                            {String.fromCharCode(65 + idx)}
+                          </div>
+                          <span className={`flex-1 text-lg ${isSelected ? 'font-medium text-blue-900' : 'text-gray-700'}`}>
+                            {optionText}
+                          </span>
+                          {isSelected && (
+                            <CheckCircle2 className="w-6 h-6 text-blue-600" />
+                          )}
                         </div>
-                        <span className={`flex-1 text-lg ${isSelected ? 'font-medium text-blue-900' : 'text-gray-700'}`}>
-                          {optionText}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Short Answer Input */}
+              {currentQuestion?.type === 'short' && (
+                <div className="space-y-4">
+                  <div className="bg-gradient-to-r from-purple-50 to-indigo-50 border-2 border-purple-200 rounded-xl p-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Your Answer:
+                    </label>
+                    <textarea
+                      value={selectedAnswer || ''}
+                      onChange={(e) => handleSelectAnswer(currentQuestion._id, e.target.value)}
+                      placeholder="Type your answer here..."
+                      rows={6}
+                      className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 resize-none text-gray-800 placeholder-gray-400"
+                    />
+                    <div className="flex items-center justify-between mt-2 text-sm">
+                      <span className="text-gray-500">
+                        {selectedAnswer?.length || 0} characters
+                      </span>
+                      {selectedAnswer && (
+                        <span className="text-green-600 font-medium flex items-center gap-1">
+                          <CheckCircle2 className="w-4 h-4" />
+                          Answer saved
                         </span>
-                        {isSelected && (
-                          <CheckCircle2 className="w-6 h-6 text-blue-600" />
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                    <p className="text-sm text-blue-800">
+                      💡 <strong>Tip:</strong> Write a clear and concise answer. Your response will be reviewed by the instructor.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Navigation Buttons */}
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-gradient-to-r from-gray-50 to-blue-50 p-4 rounded-xl border border-gray-200">
               <button
                 onClick={() => {
-                  if (window.confirm('Are you sure you want to exit? Your progress will be saved.')) {
+                  if (window.confirm('⚠️ Are you sure you want to exit? Your progress will be saved.')) {
                     navigate('/browse-quizzes');
                   }
                 }}
-                className="flex items-center gap-2 px-6 py-3 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition"
+                className="flex items-center gap-2 px-6 py-3 bg-white border-2 border-red-300 text-red-700 rounded-lg hover:bg-red-50 hover:border-red-400 transition-all shadow-sm font-semibold"
               >
-                <ArrowLeft size={18} />
+                <ArrowLeft size={20} />
                 Exit Exam
               </button>
 
@@ -529,34 +723,34 @@ const TakeQuiz = () => {
                 <button
                   onClick={goToPrev}
                   disabled={currentIndex === 0}
-                  className="flex items-center gap-2 px-6 py-3 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                  className="flex items-center gap-2 px-6 py-3 bg-white border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 hover:border-gray-400 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm font-semibold"
                 >
-                  <ChevronLeft size={18} />
+                  <ChevronLeft size={20} />
                   Previous
                 </button>
 
                 {currentIndex < questions.length - 1 ? (
                   <button
                     onClick={goToNext}
-                    className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 shadow-lg transition"
+                    className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 shadow-lg transition-all font-bold"
                   >
-                    Next
-                    <ChevronRight size={18} />
+                    Next Question
+                    <ChevronRight size={20} />
                   </button>
                 ) : (
                   <button
                     onClick={() => handleFinalSubmit(false)}
                     disabled={submitting}
-                    className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 shadow-lg disabled:opacity-50 transition"
+                    className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 shadow-lg disabled:opacity-50 transition-all font-bold"
                   >
                     {submitting ? (
                       <>
-                        <Loader className="animate-spin" size={18} />
+                        <Loader className="animate-spin" size={20} />
                         Submitting...
                       </>
                     ) : (
                       <>
-                        <Send size={18} />
+                        <Send size={20} />
                         Submit Exam
                       </>
                     )}
@@ -633,6 +827,57 @@ const TakeQuiz = () => {
       {/* Calculator */}
       {showCalculator && (
         <Calculator onClose={() => setShowCalculator(false)} />
+      )}
+
+      {/* Camera & Microphone Monitor */}
+      {(examData?.cameraRequired || examData?.microphoneRequired) && mediaStream && (
+        <div className="fixed bottom-4 right-4 z-50">
+          <div className="bg-white rounded-xl shadow-2xl border-2 border-blue-500 overflow-hidden">
+            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-3 py-2 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {examData?.cameraRequired && (
+                  <span className="text-xs font-semibold flex items-center gap-1">
+                    📹 Camera
+                  </span>
+                )}
+                {examData?.microphoneRequired && (
+                  <span className="text-xs font-semibold flex items-center gap-1">
+                    🎤 Mic
+                  </span>
+                )}
+              </div>
+              <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+            </div>
+            {examData?.cameraRequired && (
+              <video
+                ref={(ref) => {
+                  if (ref && mediaStream) {
+                    ref.srcObject = mediaStream;
+                  }
+                }}
+                autoPlay
+                muted
+                playsInline
+                className="w-48 h-36 object-cover"
+              />
+            )}
+            {!examData?.cameraRequired && examData?.microphoneRequired && (
+              <div className="w-48 h-36 bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center">
+                <div className="text-center text-white">
+                  <div className="text-4xl mb-2">🎤</div>
+                  <div className="text-xs font-semibold">Audio Monitoring</div>
+                  <div className="flex items-center justify-center gap-1 mt-2">
+                    <div className="w-1 h-3 bg-white rounded animate-pulse"></div>
+                    <div className="w-1 h-5 bg-white rounded animate-pulse" style={{animationDelay: '0.1s'}}></div>
+                    <div className="w-1 h-4 bg-white rounded animate-pulse" style={{animationDelay: '0.2s'}}></div>
+                    <div className="w-1 h-6 bg-white rounded animate-pulse" style={{animationDelay: '0.3s'}}></div>
+                    <div className="w-1 h-4 bg-white rounded animate-pulse" style={{animationDelay: '0.4s'}}></div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

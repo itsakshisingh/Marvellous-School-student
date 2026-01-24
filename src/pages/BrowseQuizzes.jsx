@@ -7,12 +7,13 @@ import {
   Eye,
   Loader,
   Play,
+  RefreshCw,
   Search,
   Star,
   Users
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 const API_BASE_URL = 'https://a2.onetradebot.com/api'
@@ -20,12 +21,13 @@ const API_BASE_URL = 'https://a2.onetradebot.com/api'
 const BrowseQuizzes = () => {
   const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
-  
+  const location = useLocation()
+
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [difficultyFilter, setDifficultyFilter] = useState('all')
   const [sortBy, setSortBy] = useState('newest')
-  
+
   const [selectedQuiz, setSelectedQuiz] = useState(null)
   const [showModal, setShowModal] = useState(false)
   const [showStartModal, setShowStartModal] = useState(false)
@@ -33,15 +35,15 @@ const BrowseQuizzes = () => {
   const [cameraPermission, setCameraPermission] = useState(null)
   const [micPermission, setMicPermission] = useState(null)
   const [permissionStep, setPermissionStep] = useState('agreement') // 'agreement', 'permissions', 'starting'
-  
+
   const [quizzes, setQuizzes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  
+
   const [attemptingQuiz, setAttemptingQuiz] = useState(null)
   const [userAttempts, setUserAttempts] = useState({}) // examId → boolean (has attempted)
   const [examHistory, setExamHistory] = useState([]) // Store full exam history
-  
+
   // Questions state for modal
   const [filteredQuestions, setFilteredQuestions] = useState([])
   const [loadingQuestions, setLoadingQuestions] = useState(false)
@@ -57,58 +59,129 @@ const BrowseQuizzes = () => {
       try {
         setLoading(true)
         const token = localStorage.getItem('accessToken')
-        
+
         if (!token) {
           setError('Please login to view quizzes')
           setLoading(false)
           return
         }
 
-        // For now, using hardcoded IDs from the curl example to test API integration
-        // TODO: Replace with actual user preferences from localStorage or API
-        const testPreferences = [
-          {
-            category: "69734758cda9ddc6a639aba7",
-            subCategory: "69734776cda9ddc6a639abb8", 
-            subject: "6973479fcda9ddc6a639abd6"
+        // Fetch user's allowed subjects (which contain category, subcategory, and subject info)
+        // Add timestamp to prevent caching
+        const timestamp = new Date().getTime()
+        const preferencesResponse = await fetch(`${API_BASE_URL}/subjects/allowed-for-student?t=${timestamp}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
           }
-        ]
+        })
+
+        if (!preferencesResponse.ok) {
+          throw new Error('Failed to fetch user preferences')
+        }
+
+        const preferencesData = await preferencesResponse.json()
+        const allowedSubjects = Array.isArray(preferencesData) ? preferencesData : preferencesData.subjects || []
+
+        console.log('=== DEBUG: Fetched allowed subjects ===')
+        console.log('Raw API response:', preferencesData)
+        console.log('Allowed subjects:', allowedSubjects)
+
+        if (allowedSubjects.length === 0) {
+          setError('No preferences found. Please select your subjects first.')
+          setLoading(false)
+          return
+        }
+
+        // Build preferences array from allowed subjects
+        const userPreferences = allowedSubjects.map(subject => {
+          const pref = {
+            category: subject.category?._id || subject.category,
+            subCategory: subject.subCategory?._id || subject.subCategory,
+            subject: subject._id || subject.id,
+            subjectName: subject.name
+          }
+          console.log('Built preference:', pref)
+          return pref
+        }).filter(pref => pref.category && pref.subCategory && pref.subject)
+
+        console.log('=== Final user preferences to use ===')
+        console.log(userPreferences)
+
+        if (userPreferences.length === 0) {
+          setError('Invalid preferences data. Please update your subject selections.')
+          setLoading(false)
+          return
+        }
 
         const allQuizzes = []
 
         // Call filter API for each preference combination  
-        for (const pref of testPreferences) {
+        for (const pref of userPreferences) {
           try {
             const filterUrl = `${API_BASE_URL}/exams/filter?category=${pref.category}&subCategory=${pref.subCategory}&subject=${pref.subject}`
-            console.log('Calling filter API:', filterUrl)
-            
+            console.log('========================================')
+            console.log('🔍 Calling filter API for:', pref.subjectName)
+            console.log('📍 URL:', filterUrl)
+            console.log('📦 Preference details:', {
+              category: pref.category,
+              subCategory: pref.subCategory,
+              subject: pref.subject
+            })
+
             const response = await fetch(filterUrl, {
-              headers: { 
+              headers: {
                 'Authorization': `Bearer ${token}`,
                 'Content-Type': 'application/json'
               }
             })
-            
+
+            console.log('📡 Response status:', response.status, response.statusText)
+
             if (response.ok) {
               const quizData = await response.json()
-              console.log('Filter API response:', quizData)
-              
+              console.log('✅ Filter API SUCCESS for', pref.subjectName)
+              console.log('📊 Number of exams returned:', Array.isArray(quizData) ? quizData.length : 0)
+              console.log('📝 Exam data:', quizData)
+
               if (Array.isArray(quizData)) {
+                console.log('➕ Adding', quizData.length, 'exams to allQuizzes')
                 allQuizzes.push(...quizData)
+              } else {
+                console.log('⚠️ Response is not an array:', typeof quizData)
               }
             } else {
-              console.error('Filter API failed:', response.status, response.statusText)
+              const errorText = await response.text()
+              console.error('❌ Filter API FAILED for', pref.subjectName)
+              console.error('Status:', response.status, response.statusText)
+              console.error('Error response:', errorText)
             }
           } catch (err) {
-            console.error('Error calling filter API for preference:', pref, err)
+            console.error('💥 EXCEPTION calling filter API for:', pref.subjectName)
+            console.error('Error:', err)
           }
+          console.log('========================================')
         }
 
+        console.log('🎯 FINAL RESULTS:')
+        console.log('Total quizzes collected:', allQuizzes.length)
+        console.log('All quizzes:', allQuizzes)
+
+        console.log('🎯 FINAL RESULTS:')
+        console.log('Total quizzes collected:', allQuizzes.length)
+        console.log('All quizzes:', allQuizzes)
+
         if (allQuizzes.length > 0) {
+          console.log('🔄 Starting transformation...')
+
           // Transform API response to UI format
           const now = new Date()
           const transformed = allQuizzes
-            .filter(exam => exam.isPublished === true || exam.status === 'published')
+            .filter(exam => {
+              const isPublished = exam.isPublished === true || exam.status === 'published'
+              console.log(`Exam "${exam.title}": isPublished=${exam.isPublished}, status=${exam.status}, passes filter=${isPublished}`)
+              return isPublished
+            })
             .map(exam => {
               const startTime = exam.startTime ? new Date(exam.startTime) : null
               const endTime = exam.endTime ? new Date(exam.endTime) : null
@@ -117,6 +190,8 @@ const BrowseQuizzes = () => {
               if (startTime && startTime > now) status = 'upcoming'
               else if (endTime && endTime < now) status = 'completed'
               else if (startTime && endTime && startTime <= now && now <= endTime) status = 'ongoing'
+
+              console.log(`Transforming exam "${exam.title}": status=${status}`)
 
               return {
                 id: exam._id,
@@ -134,7 +209,7 @@ const BrowseQuizzes = () => {
                 createdById: exam.createdBy,
                 category: exam.category?.name || 'General',
                 categoryId: exam.category?._id,
-                subCategory: exam.subCategory?.name || 'General', 
+                subCategory: exam.subCategory?.name || 'General',
                 subCategoryId: exam.subCategory?._id,
                 tags: exam.subject?.name ? [exam.subject.name] : ['General'],
                 status,
@@ -159,9 +234,13 @@ const BrowseQuizzes = () => {
               }
             })
 
+          console.log('✅ Transformation complete!')
+          console.log('📊 Transformed quizzes count:', transformed.length)
+          console.log('📝 Transformed quizzes:', transformed)
           setQuizzes(transformed)
           setError(null)
         } else {
+          console.log('⚠️ No quizzes found - showing empty state')
           setQuizzes([])
           setError(null) // Don't show error, just empty state
         }
@@ -175,12 +254,12 @@ const BrowseQuizzes = () => {
     }
 
     loadQuizzesFromPreferences()
-  }, [])
+  }, [location.key, location.state]) // Reload when user navigates to this page or state changes
 
   // Function to fetch filtered exams
   const fetchFilteredExams = async (categoryId, subCategoryId, subjectId) => {
     console.log('fetchFilteredExams called with:', { categoryId, subCategoryId, subjectId })
-    
+
     if (!categoryId || !subCategoryId || !subjectId) {
       alert('Please select category, subcategory, and subject to filter exams')
       return
@@ -189,7 +268,7 @@ const BrowseQuizzes = () => {
     try {
       setLoading(true)
       const token = localStorage.getItem('accessToken')
-      
+
       if (!token) {
         alert('Please login to view filtered exams')
         return
@@ -210,7 +289,7 @@ const BrowseQuizzes = () => {
       }
 
       const data = await response.json()
-      
+
       // Transform filtered exams data (similar to fetchExamsAndAttempts)
       const now = new Date()
       const transformed = (Array.isArray(data) ? data : data.exams || [])
@@ -262,7 +341,7 @@ const BrowseQuizzes = () => {
             hasAttempted: false // Will be updated if needed
           }
         })
-        
+
       setQuizzes(transformed)
       console.log('Filtered exams loaded:', transformed)
     } catch (error) {
@@ -283,14 +362,14 @@ const BrowseQuizzes = () => {
     try {
       setLoadingQuestions(true)
       const token = localStorage.getItem('accessToken')
-      
+
       if (!token) {
         alert('Please login to view questions')
         return
       }
 
       const response = await fetch(
-        `https://a2.onetradebot.com/api/questions/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`, 
+        `https://a2.onetradebot.com/api/questions/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -306,7 +385,7 @@ const BrowseQuizzes = () => {
       const data = await response.json()
       setFilteredQuestions(Array.isArray(data) ? data : data.questions || [])
       setShowQuestionsModal(true)
-      
+
       console.log('Filtered questions:', data)
     } catch (error) {
       console.error('Error fetching filtered questions:', error)
@@ -320,35 +399,36 @@ const BrowseQuizzes = () => {
   const handleFilterExams = () => {
     console.log('Filter Exams button clicked!')
     console.log('Selected values:', { selectedCategory, selectedSubCategory, selectedSubject })
-    
+
     if (!selectedCategory || !selectedSubCategory || !selectedSubject) {
       alert('Please select category, subcategory, and subject')
       return
     }
     fetchFilteredExams(selectedCategory, selectedSubCategory, selectedSubject)
   }
-
   // Function to request camera and microphone permissions
+  // COMMENTED OUT - Direct quiz start without permission check
+  /*
   const requestPermissions = async () => {
     try {
       setPermissionStep('permissions')
-      
+
       // Request camera and microphone permissions
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: true, 
-        audio: true 
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: true
       })
-      
+
       setCameraPermission('granted')
       setMicPermission('granted')
-      
+
       // Stop the stream immediately as we only needed to check permissions
       stream.getTracks().forEach(track => track.stop())
-      
+
       return true
     } catch (error) {
       console.error('Permission error:', error)
-      
+
       if (error.name === 'NotAllowedError') {
         setCameraPermission('denied')
         setMicPermission('denied')
@@ -358,29 +438,37 @@ const BrowseQuizzes = () => {
       } else {
         alert('Failed to access camera and microphone. Please check your permissions.')
       }
-      
+
       return false
     }
   }
+  */
 
-  // Handle quiz start button click - show modal first
-  const handleQuizStartClick = (quiz) => {
+  // Handle quiz start button click - check payment first
+  const handleQuizStartClick = async (quiz) => {
+    // Check if quiz is paid
+    if (quiz.fee && quiz.fee > 0) {
+      console.log('💰 Paid quiz detected, initiating payment...');
+      await handlePayment(quiz);
+      return;
+    }
+
+    // Free quiz - show agreement modal
     setSelectedQuiz(quiz)
     setShowStartModal(true)
     setPermissionStep('agreement')
     setAgreedToTerms(false)
-    setCameraPermission(null)
-    setMicPermission(null)
   }
 
-  // Start quiz after all permissions are granted
+  // Start quiz after agreement (for free quizzes or after payment)
   const proceedToQuiz = async () => {
-    if (!selectedQuiz || !agreedToTerms || cameraPermission !== 'granted' || micPermission !== 'granted') {
-      return
+    // Only check agreement
+    if (!selectedQuiz || !agreedToTerms) {
+      return;
     }
 
     setPermissionStep('starting')
-    
+
     try {
       const success = await handleStartExam(selectedQuiz.id)
       if (success) {
@@ -388,14 +476,110 @@ const BrowseQuizzes = () => {
       }
     } catch (error) {
       console.error('Quiz start error:', error)
-      setPermissionStep('permissions')
+      setPermissionStep('agreement')
+    }
+  }
+
+  // Handle Razorpay Payment
+  const handlePayment = async (quiz) => {
+    try {
+      const token = localStorage.getItem('accessToken');
+
+      // Create order on backend
+      console.log('📤 Creating payment order for exam:', quiz.id);
+      const orderRes = await fetch(`${API_BASE_URL}/exam-purchase/create-order`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          examId: quiz.id
+        })
+      });
+
+      if (!orderRes.ok) {
+        const errorData = await orderRes.json();
+        throw new Error(errorData.message || 'Failed to create payment order');
+      }
+
+      const orderData = await orderRes.json();
+      console.log('✅ Order created:', orderData);
+
+      // Initialize Razorpay
+      const options = {
+        key: 'rzp_live_RSrilgOcH9i3IQ', // Replace with your Razorpay key
+        amount: orderData.amount, // Amount in paise (already from backend)
+        currency: orderData.currency || 'INR',
+        name: 'Marvellous',
+        description: quiz.title,
+        order_id: orderData.orderId,
+        handler: async function (response) {
+          console.log('✅ Payment successful:', response);
+
+          // Verify payment on backend
+          try {
+            const verifyRes = await fetch(`${API_BASE_URL}/exam-purchase/verify`, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                examId: quiz.id,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature
+              })
+            });
+
+            if (verifyRes.ok) {
+              const verifyData = await verifyRes.json();
+              console.log('✅ Payment verified:', verifyData);
+              alert('✅ Payment successful!');
+
+              // After payment success, show agreement modal
+              setSelectedQuiz(quiz);
+              setShowStartModal(true);
+              setPermissionStep('agreement');
+              setAgreedToTerms(false);
+            } else {
+              const errorData = await verifyRes.json();
+              alert('❌ Payment verification failed: ' + (errorData.message || 'Please contact support.'));
+            }
+          } catch (err) {
+            console.error('Payment verification error:', err);
+            alert('❌ Payment verification failed. Please contact support.');
+          }
+        },
+        prefill: {
+          name: user?.name || '',
+          email: user?.email || '',
+          contact: user?.phone || ''
+        },
+        theme: {
+          color: '#3B82F6'
+        },
+        modal: {
+          ondismiss: function () {
+            console.log('❌ Payment cancelled');
+          }
+        }
+      };
+
+      const razorpay = new window.Razorpay(options);
+      razorpay.open();
+
+    } catch (error) {
+      console.error('💥 Payment error:', error);
+      alert('❌ Payment failed: ' + error.message);
     }
   }
 
   const handleStartExam = async (examId) => {
     try {
       console.log('Starting exam with ID:', examId); // Debug log
-      
+
       if (!examId) {
         alert('❌ Invalid exam ID');
         return;
@@ -410,9 +594,9 @@ const BrowseQuizzes = () => {
         return
       }
 
-      console.log('Making API call to:', `${API_BASE_URL}/exam/start/${examId}`); // Debug log
+      console.log('Making API call to:', `${API_BASE_URL}/exam-attempts/start/${examId}`); // Debug log
 
-      const res = await fetch(`${API_BASE_URL}/exam/start/${examId}`, {
+      const res = await fetch(`${API_BASE_URL}/exam-attempts/start/${examId}`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -436,6 +620,8 @@ const BrowseQuizzes = () => {
           alert('⏰ This exam has not started yet.')
         } else if (data.alreadyAttempted) {
           alert('You have already attempted this exam.')
+        } else if (data.message === 'Maximum attempts reached') {
+          alert('❌ Maximum attempts reached. You have used all your attempts for this quiz.')
         } else {
           alert(data.message || 'Cannot start exam right now.')
         }
@@ -467,18 +653,18 @@ const BrowseQuizzes = () => {
     return colors[diff] || 'bg-gray-100 text-gray-800'
   }
 
-  const getRatingStars = (rating) => 
+  const getRatingStars = (rating) =>
     Array.from({ length: 5 }, (_, i) => (
-      <Star 
-        key={i} 
-        className={`w-4 h-4 ${i < Math.floor(rating) ? 'text-yellow-400 fill-current' : 'text-gray-300'}`} 
+      <Star
+        key={i}
+        className={`w-4 h-4 ${i < Math.floor(rating) ? 'text-yellow-400 fill-current' : 'text-gray-300'}`}
       />
     ))
 
   const filteredAndSortedQuizzes = quizzes
     .filter(quiz => {
       const search = searchTerm.toLowerCase()
-      const matchesSearch = 
+      const matchesSearch =
         quiz.title.toLowerCase().includes(search) ||
         quiz.subject.toLowerCase().includes(search) ||
         quiz.instructor.toLowerCase().includes(search)
@@ -490,9 +676,9 @@ const BrowseQuizzes = () => {
     })
     .sort((a, b) => {
       switch (sortBy) {
-        case 'newest':      return new Date(b.createdAt) - new Date(a.createdAt)
-        case 'popular':     return b.participants - a.participants
-        case 'rating':      return b.rating - a.rating
+        case 'newest': return new Date(b.createdAt) - new Date(a.createdAt)
+        case 'popular': return b.participants - a.participants
+        case 'rating': return b.rating - a.rating
         case 'difficulty':
           const order = { 'Easy': 1, 'Medium': 2, 'Hard': 3 }
           return (order[a.difficulty] || 2) - (order[b.difficulty] || 2)
@@ -504,7 +690,7 @@ const BrowseQuizzes = () => {
   //                 QUIZ CARD COMPONENT
   // ────────────────────────────────────────────────
   const QuizCard = ({ quiz }) => {
-    const canAttempt = 
+    const canAttempt =
       (quiz.status === 'ongoing' || quiz.status === 'available') &&
       !quiz.hasAttempted
 
@@ -627,16 +813,15 @@ const BrowseQuizzes = () => {
           </div>
           <div className="flex items-center space-x-2">
             <span className="px-2 py-1 bg-gray-100 rounded-full">{quiz.category}</span>
-            <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-              quiz.dbStatus === 'published' ? 'bg-green-100 text-green-800' :
+            <span className={`px-2 py-1 rounded-full text-xs font-medium ${quiz.dbStatus === 'published' ? 'bg-green-100 text-green-800' :
               quiz.dbStatus === 'scheduled' ? 'bg-blue-100 text-blue-800' :
-              quiz.dbStatus === 'draft' ? 'bg-gray-100 text-gray-800' :
-              'bg-yellow-100 text-yellow-800'
-            }`}>
+                quiz.dbStatus === 'draft' ? 'bg-gray-100 text-gray-800' :
+                  'bg-yellow-100 text-yellow-800'
+              }`}>
               {quiz.dbStatus === 'published' ? 'Live' :
-               quiz.dbStatus === 'scheduled' ? 'Scheduled' :
-               quiz.dbStatus === 'draft' ? 'Draft' :
-               quiz.dbStatus}
+                quiz.dbStatus === 'scheduled' ? 'Scheduled' :
+                  quiz.dbStatus === 'draft' ? 'Draft' :
+                    quiz.dbStatus}
             </span>
           </div>
         </div>
@@ -679,9 +864,17 @@ const BrowseQuizzes = () => {
           <h1 className="text-2xl font-bold text-gray-900">Browse Quizzes</h1>
           <p className="text-gray-600 mt-1">Discover and take quizzes from various subjects</p>
         </div>
+        <button
+          onClick={() => window.location.reload()}
+          className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+        >
+          <RefreshCw className="w-4 h-4" />
+          <span>Refresh</span>
+        </button>
       </div>
 
-      {/* Filters */}
+      {/* Filters - COMMENTED OUT */}
+      {/*
       <div className="bg-white rounded-xl p-6 shadow">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="relative">
@@ -733,6 +926,7 @@ const BrowseQuizzes = () => {
           Found {filteredAndSortedQuizzes.length} quiz{filteredAndSortedQuizzes.length !== 1 && 'es'}
         </div>
       </div>
+      */}
 
 
 
@@ -785,12 +979,103 @@ const BrowseQuizzes = () => {
         </>
       )}
 
-      {/* Modal */}
+      {/* Modal - Quiz Preview */}
       {showModal && selectedQuiz && (
-        <QuizModal 
-          quiz={selectedQuiz} 
-          onClose={() => { setShowModal(false); setSelectedQuiz(null) }} 
-        />
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-gray-900">{selectedQuiz.title}</h2>
+                <button
+                  onClick={() => { setShowModal(false); setSelectedQuiz(null) }}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">Description</h3>
+                  <p className="text-gray-600">{selectedQuiz.description}</p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <p className="text-sm text-gray-600">Subject</p>
+                    <p className="font-semibold text-gray-900">{selectedQuiz.subject}</p>
+                  </div>
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <p className="text-sm text-gray-600">Category</p>
+                    <p className="font-semibold text-gray-900">{selectedQuiz.category}</p>
+                  </div>
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <p className="text-sm text-gray-600">Questions</p>
+                    <p className="font-semibold text-gray-900">{selectedQuiz.questions}</p>
+                  </div>
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <p className="text-sm text-gray-600">Duration</p>
+                    <p className="font-semibold text-gray-900">{selectedQuiz.duration} minutes</p>
+                  </div>
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <p className="text-sm text-gray-600">Total Marks</p>
+                    <p className="font-semibold text-gray-900">{selectedQuiz.totalMarks}</p>
+                  </div>
+                  <div className="bg-gray-50 p-4 rounded-lg">
+                    <p className="text-sm text-gray-600">Fee</p>
+                    <p className="font-semibold text-gray-900">{selectedQuiz.fee > 0 ? `₹${selectedQuiz.fee}` : 'Free'}</p>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">Exam Settings</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedQuiz.fullscreenRequired && (
+                      <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">Fullscreen Required</span>
+                    )}
+                    {selectedQuiz.cameraRequired && (
+                      <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm">Camera Required</span>
+                    )}
+                    {selectedQuiz.microphoneRequired && (
+                      <span className="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm">Microphone Required</span>
+                    )}
+                    {selectedQuiz.tabSwitchLimit > 0 && (
+                      <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm">
+                        Tab Switch Limit: {selectedQuiz.tabSwitchLimit}
+                      </span>
+                    )}
+                    <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm">
+                      Max Attempts: {selectedQuiz.maxAttempts}
+                    </span>
+                    {selectedQuiz.negativeMarking > 0 && (
+                      <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm">
+                        Negative Marking: {selectedQuiz.negativeMarking}x
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex justify-end space-x-3 pt-4">
+                  <button
+                    onClick={() => { setShowModal(false); setSelectedQuiz(null) }}
+                    className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                  >
+                    Close
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowModal(false);
+                      handleQuizStartClick(selectedQuiz);
+                    }}
+                    className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  >
+                    Start Quiz
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Quiz Start Modal with Permission Flow */}
@@ -861,7 +1146,7 @@ const BrowseQuizzes = () => {
                       <p className="text-green-600">• Results will be shown immediately after submission</p>
                     )}
                   </div>
-                  
+
                   <label className="flex items-center space-x-3">
                     <input
                       type="checkbox"
@@ -880,17 +1165,18 @@ const BrowseQuizzes = () => {
                       Cancel
                     </button>
                     <button
-                      onClick={requestPermissions}
+                      onClick={proceedToQuiz}
                       disabled={!agreedToTerms}
                       className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      I Agree & Continue
+                      I Agree & Start Quiz
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Step 2: Camera/Mic Permissions */}
+              {/* Step 2: Camera/Mic Permissions - COMMENTED OUT */}
+              {/* 
               {permissionStep === 'permissions' && (
                 <div className="space-y-4">
                   <h3 className="font-semibold text-lg">Camera & Microphone Access</h3>
@@ -906,13 +1192,12 @@ const BrowseQuizzes = () => {
                         </div>
                         <span>Camera Access</span>
                       </div>
-                      <div className={`px-3 py-1 rounded-full text-sm ${
-                        cameraPermission === 'granted' ? 'bg-green-100 text-green-700' :
+                      <div className={`px-3 py-1 rounded-full text-sm ${cameraPermission === 'granted' ? 'bg-green-100 text-green-700' :
                         cameraPermission === 'denied' ? 'bg-red-100 text-red-700' :
-                        'bg-gray-100 text-gray-600'
-                      }`}>
+                          'bg-gray-100 text-gray-600'
+                        }`}>
                         {cameraPermission === 'granted' ? 'Allowed' :
-                         cameraPermission === 'denied' ? 'Denied' : 'Pending'}
+                          cameraPermission === 'denied' ? 'Denied' : 'Pending'}
                       </div>
                     </div>
 
@@ -923,13 +1208,12 @@ const BrowseQuizzes = () => {
                         </div>
                         <span>Microphone Access</span>
                       </div>
-                      <div className={`px-3 py-1 rounded-full text-sm ${
-                        micPermission === 'granted' ? 'bg-green-100 text-green-700' :
+                      <div className={`px-3 py-1 rounded-full text-sm ${micPermission === 'granted' ? 'bg-green-100 text-green-700' :
                         micPermission === 'denied' ? 'bg-red-100 text-red-700' :
-                        'bg-gray-100 text-gray-600'
-                      }`}>
+                          'bg-gray-100 text-gray-600'
+                        }`}>
                         {micPermission === 'granted' ? 'Allowed' :
-                         micPermission === 'denied' ? 'Denied' : 'Pending'}
+                          micPermission === 'denied' ? 'Denied' : 'Pending'}
                       </div>
                     </div>
                   </div>
@@ -960,6 +1244,7 @@ const BrowseQuizzes = () => {
                   </div>
                 </div>
               )}
+              */}
 
               {/* Step 3: Starting Quiz */}
               {permissionStep === 'starting' && (
@@ -1009,11 +1294,10 @@ const BrowseQuizzes = () => {
                       <div className="flex justify-between items-start mb-3">
                         <h3 className="font-medium text-gray-900">Question {index + 1}</h3>
                         <div className="flex items-center space-x-2">
-                          <span className={`px-2 py-1 text-xs rounded-full ${
-                            question.difficulty === 'easy' ? 'bg-green-100 text-green-700' :
+                          <span className={`px-2 py-1 text-xs rounded-full ${question.difficulty === 'easy' ? 'bg-green-100 text-green-700' :
                             question.difficulty === 'medium' ? 'bg-yellow-100 text-yellow-700' :
-                            'bg-red-100 text-red-700'
-                          }`}>
+                              'bg-red-100 text-red-700'
+                            }`}>
                             {question.difficulty || 'Medium'}
                           </span>
                           <span className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-full">
@@ -1021,20 +1305,19 @@ const BrowseQuizzes = () => {
                           </span>
                         </div>
                       </div>
-                      
+
                       <p className="text-gray-800 mb-3">{question.question || question.text}</p>
-                      
+
                       {question.options && question.options.length > 0 && (
                         <div className="space-y-2">
                           <p className="text-sm font-medium text-gray-700">Options:</p>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                             {question.options.map((option, optIndex) => (
-                              <div 
-                                key={optIndex} 
-                                className={`p-2 rounded border text-sm ${
-                                  option.isCorrect ? 'bg-green-50 border-green-200 text-green-800' :
+                              <div
+                                key={optIndex}
+                                className={`p-2 rounded border text-sm ${option.isCorrect ? 'bg-green-50 border-green-200 text-green-800' :
                                   'bg-white border-gray-200 text-gray-700'
-                                }`}
+                                  }`}
                               >
                                 <span className="font-medium">{String.fromCharCode(65 + optIndex)}.</span> {option.text}
                                 {option.isCorrect && <span className="ml-2 text-green-600">✓</span>}
@@ -1043,14 +1326,14 @@ const BrowseQuizzes = () => {
                           </div>
                         </div>
                       )}
-                      
+
                       {question.explanation && (
                         <div className="mt-3 p-3 bg-blue-50 rounded border border-blue-200">
                           <p className="text-sm font-medium text-blue-900 mb-1">Explanation:</p>
                           <p className="text-sm text-blue-800">{question.explanation}</p>
                         </div>
                       )}
-                      
+
                       <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
                         <span>Points: {question.points || 1}</span>
                         <span>Category: {question.category?.name || 'N/A'}</span>
