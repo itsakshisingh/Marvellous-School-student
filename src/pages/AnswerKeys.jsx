@@ -69,26 +69,26 @@ const AnswerKeys = () => {
   const fetchAnswerKeys = async () => {
     try {
       // Fetch answer keys for all teacher's exams
-      const promises = exams.map(exam => 
+      const promises = exams.map(exam =>
         fetch(`${API_BASE_URL}/answer-key/${exam._id}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
-        .then(res => {
-          if (res.ok) return res.json()
-          return null
-        })
-        .catch(() => null)
+          .then(res => {
+            if (res.ok) return res.json()
+            return null
+          })
+          .catch(() => null)
       )
-      
+
       const results = await Promise.all(promises)
       const keysMap = {}
-      
+
       results.forEach((answerKey, index) => {
         if (answerKey) {
           keysMap[exams[index]._id] = answerKey
         }
       })
-      
+
       console.log('Answer keys loaded:', keysMap)
       setAnswerKeys(keysMap)
     } catch (err) {
@@ -113,20 +113,29 @@ const AnswerKeys = () => {
       // Check file size (5MB limit)
       const maxSizeInMB = 5
       const maxSizeInBytes = maxSizeInMB * 1024 * 1024
-      
+
+      console.log('File selected:', selectedFile.name)
+      console.log('File size:', selectedFile.size, 'bytes')
+      console.log('File size in MB:', (selectedFile.size / (1024 * 1024)).toFixed(2), 'MB')
+      console.log('Max allowed:', maxSizeInBytes, 'bytes')
+
       if (selectedFile.size > maxSizeInBytes) {
-        alert(`File size should not exceed ${maxSizeInMB}MB. Your file is ${(selectedFile.size / (1024 * 1024)).toFixed(2)}MB`)
+        alert(`File is too large. Please upload a file smaller than ${maxSizeInMB}MB.`)
         e.target.value = '' // Clear the input
+        setFile(null)
         return
       }
-      
+
       // Validate file type
       const allowedTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'image/jpeg', 'image/png']
       if (!allowedTypes.includes(selectedFile.type)) {
         alert('Please upload PDF, Excel, or Image files only')
         e.target.value = '' // Clear the input
+        setFile(null)
         return
       }
+
+      console.log('✅ File validation passed')
       setFile(selectedFile)
     }
   }
@@ -144,7 +153,7 @@ const AnswerKeys = () => {
         const questions = exam.questions || []
         console.log('Questions:', questions)
         setExamQuestions(questions)
-        
+
         if (questions.length === 0) {
           alert('This exam has no questions. Please add questions first.')
         }
@@ -249,7 +258,7 @@ const AnswerKeys = () => {
           } else {
             alert('Answer key release date scheduled successfully!')
           }
-          
+
           setShowUploadModal(false)
           setSelectedExam('')
           setFile(null)
@@ -277,7 +286,7 @@ const AnswerKeys = () => {
   const sendNotificationToStudents = async (examId) => {
     try {
       setSendingNotification(true)
-      
+
       // Find selected exam details
       const exam = exams.find(e => e._id === examId)
       if (!exam) return
@@ -294,11 +303,11 @@ const AnswerKeys = () => {
 
       // Prepare message
       const subject = `Answer Key Released: ${exam.title}`
-      const message = notificationMessage || 
+      const message = notificationMessage ||
         `The answer key for "${exam.title}" has been ${publishAt ? `scheduled for release on ${new Date(publishAt).toLocaleString()}` : 'released'}. Check the exam section for details.`
 
       // Send message to each student
-      const notifications = studentIds.map(studentId => 
+      const notifications = studentIds.map(studentId =>
         fetch(`${API_BASE_URL}/messages/send`, {
           method: 'POST',
           headers: {
@@ -429,7 +438,7 @@ const AnswerKeys = () => {
               <tbody className="divide-y divide-gray-200">
                 {exams.map(exam => {
                   const hasAnswerKey = !!answerKeys[exam._id]
-                  
+
                   return (
                     <tr key={exam._id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4">
@@ -494,7 +503,7 @@ const AnswerKeys = () => {
             <div className="p-6 border-b border-gray-200">
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-semibold text-gray-900">Upload Answer Key</h3>
-                <button 
+                <button
                   onClick={() => setShowUploadModal(false)}
                   className="text-gray-400 hover:text-gray-600"
                 >
@@ -533,22 +542,20 @@ const AnswerKeys = () => {
                 <div className="flex space-x-1">
                   <button
                     onClick={() => setUploadMode('file')}
-                    className={`px-4 py-2 font-medium text-sm transition-colors ${
-                      uploadMode === 'file'
+                    className={`px-4 py-2 font-medium text-sm transition-colors ${uploadMode === 'file'
                         ? 'border-b-2 border-blue-600 text-blue-600'
                         : 'text-gray-500 hover:text-gray-700'
-                    }`}
+                      }`}
                   >
                     <Upload className="w-4 h-4 inline mr-2" />
                     File Upload
                   </button>
                   <button
                     onClick={() => setUploadMode('manual')}
-                    className={`px-4 py-2 font-medium text-sm transition-colors ${
-                      uploadMode === 'manual'
+                    className={`px-4 py-2 font-medium text-sm transition-colors ${uploadMode === 'manual'
                         ? 'border-b-2 border-blue-600 text-blue-600'
                         : 'text-gray-500 hover:text-gray-700'
-                    }`}
+                      }`}
                   >
                     <FileText className="w-4 h-4 inline mr-2" />
                     Manual Entry
@@ -572,7 +579,7 @@ const AnswerKeys = () => {
                         className="hidden"
                         id="file-upload"
                       />
-                      <label 
+                      <label
                         htmlFor="file-upload"
                         className="cursor-pointer"
                       >
@@ -618,41 +625,41 @@ const AnswerKeys = () => {
                       </div>
                     ) : (
                       manualAnswers.map((answer, index) => (
-                      <div key={index} className="flex items-start space-x-2 p-3 bg-gray-50 rounded-lg">
-                        <div className="flex-1 space-y-2">
-                          <select
-                            value={answer.question}
-                            onChange={(e) => updateAnswerRow(index, 'question', e.target.value)}
-                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                          >
-                            <option value="">Select Question</option>
-                            {examQuestions.map((q, qIndex) => {
-                              const questionText = q.question || q.questionText || q.text || `Question ${qIndex + 1}`;
-                              return (
-                                <option key={q._id} value={q._id}>
-                                  {questionText.length > 100 ? questionText.substring(0, 100) + '...' : questionText}
-                                </option>
-                              );
-                            })}
-                          </select>
-                          <input
-                            type="text"
-                            value={answer.correctAnswer}
-                            onChange={(e) => updateAnswerRow(index, 'correctAnswer', e.target.value)}
-                            placeholder="Correct Answer (e.g., A, 4, True)"
-                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                          />
+                        <div key={index} className="flex items-start space-x-2 p-3 bg-gray-50 rounded-lg">
+                          <div className="flex-1 space-y-2">
+                            <select
+                              value={answer.question}
+                              onChange={(e) => updateAnswerRow(index, 'question', e.target.value)}
+                              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                            >
+                              <option value="">Select Question</option>
+                              {examQuestions.map((q, qIndex) => {
+                                const questionText = q.question || q.questionText || q.text || `Question ${qIndex + 1}`;
+                                return (
+                                  <option key={q._id} value={q._id}>
+                                    {questionText.length > 100 ? questionText.substring(0, 100) + '...' : questionText}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                            <input
+                              type="text"
+                              value={answer.correctAnswer}
+                              onChange={(e) => updateAnswerRow(index, 'correctAnswer', e.target.value)}
+                              placeholder="Correct Answer (e.g., A, 4, True)"
+                              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                            />
+                          </div>
+                          {manualAnswers.length > 1 && (
+                            <button
+                              onClick={() => removeAnswerRow(index)}
+                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
-                        {manualAnswers.length > 1 && (
-                          <button
-                            onClick={() => removeAnswerRow(index)}
-                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    ))
+                      ))
                     )}
                   </div>
                 </div>
@@ -720,7 +727,7 @@ const AnswerKeys = () => {
                     <p className="text-sm text-gray-600 mt-1">Send notification to students who attempted this exam</p>
                   </div>
                 </div>
-                <button 
+                <button
                   onClick={() => {
                     setShowNotifyModal(false)
                     setNotifyExamId('')

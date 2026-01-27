@@ -1,14 +1,14 @@
 import {
-    AlertCircle,
-    ArrowLeft,
-    BookOpen,
-    CheckCircle,
-    Edit3,
-    Loader,
-    RefreshCw,
-    Save,
-    Trash2,
-    X
+  AlertCircle,
+  ArrowLeft,
+  BookOpen,
+  CheckCircle,
+  Edit3,
+  Loader,
+  RefreshCw,
+  Save,
+  Trash2,
+  X
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -17,7 +17,7 @@ import { useAuth } from '../contexts/AuthContext'
 const SubCategory = () => {
   const navigate = useNavigate()
   const { user } = useAuth()
-  
+
   const [formData, setFormData] = useState({
     category: '',
     name: '',
@@ -55,7 +55,7 @@ const SubCategory = () => {
     try {
       setCategoriesLoading(true)
       const token = getToken()
-      
+
       const response = await fetch(`${MANAGE_API_URL}/categories/list`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -83,12 +83,12 @@ const SubCategory = () => {
       setSubcategories([])
       return
     }
-    
+
     try {
       setSubcategoriesLoading(true)
       const token = getToken()
       console.log('🔍 Fetching subcategories for category:', categoryId)
-      
+
       const response = await fetch(`${MANAGE_API_URL}/sub-categories/by-category/${categoryId}`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -121,7 +121,7 @@ const SubCategory = () => {
       setSubcategoriesLoading(true)
       const token = getToken()
       console.log('🔍 Fetching all subcategories...')
-      
+
       const response = await fetch(`${MANAGE_API_URL}/sub-categories`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -151,17 +151,17 @@ const SubCategory = () => {
   // Create subcategory
   const handleSubmit = async (e) => {
     e.preventDefault()
-    
+
     if (!validateForm()) {
       return
     }
-    
+
     setLoading(true)
     setError('')
-    
+
     try {
       const token = getToken()
-      
+
       let payload = {
         category: formData.category,
         name: formData.name,
@@ -175,7 +175,7 @@ const SubCategory = () => {
         payload.startAge = parseInt(formData.startAge)
         payload.endAge = parseInt(formData.endAge)
       }
-      
+
       const response = await fetch(`${MANAGE_API_URL}/sub-categories/create`, {
         method: 'POST',
         headers: {
@@ -187,10 +187,10 @@ const SubCategory = () => {
 
       if (response.ok) {
         setSuccess(true)
-        
+
         // Store category before resetting form for refresh
         const categoryId = formData.category
-        
+
         // Reset form
         setFormData({
           category: '',
@@ -200,12 +200,12 @@ const SubCategory = () => {
           startAge: '',
           endAge: ''
         })
-        
+
         // Refresh subcategories list using stored category
         if (categoryId) {
           fetchSubcategories(categoryId)
         }
-        
+
         // Hide success message after 3 seconds
         setTimeout(() => {
           setSuccess(false)
@@ -226,9 +226,11 @@ const SubCategory = () => {
   const handleUpdateSubcategory = async (subcategoryId) => {
     try {
       const token = getToken()
-      
+
       let payload = {
-        name: editFormData.name
+        name: editFormData.name,
+        type: editingSubcategory.type,
+        isActive: true // Always set to active when updating
       }
 
       // Add type-specific fields based on editing subcategory type
@@ -238,7 +240,10 @@ const SubCategory = () => {
         payload.startAge = parseInt(editFormData.startAge)
         payload.endAge = parseInt(editFormData.endAge)
       }
-      
+
+      console.log('📤 Updating subcategory:', subcategoryId)
+      console.log('📦 Payload:', payload)
+
       const response = await fetch(`${MANAGE_API_URL}/sub-categories/update/${subcategoryId}`, {
         method: 'PUT',
         headers: {
@@ -248,18 +253,20 @@ const SubCategory = () => {
         body: JSON.stringify(payload)
       })
 
+      console.log('📊 Update response status:', response.status)
+
       if (response.ok) {
         setSuccess(true)
         setEditModal(false)
         setEditingSubcategory(null)
-        
+
         // Refresh the appropriate list
         if (formData.category) {
           fetchSubcategories(formData.category)
         } else {
           fetchAllSubcategories()
         }
-        
+
         setTimeout(() => setSuccess(false), 3000)
       } else {
         const errorData = await response.json()
@@ -275,7 +282,7 @@ const SubCategory = () => {
   const handleDeleteSubcategory = async (subcategoryId) => {
     try {
       const token = getToken()
-      
+
       const response = await fetch(`${MANAGE_API_URL}/sub-categories/delete/${subcategoryId}`, {
         method: 'DELETE',
         headers: {
@@ -286,14 +293,14 @@ const SubCategory = () => {
       if (response.ok) {
         setSuccess(true)
         setDeleteConfirm(null)
-        
+
         // Refresh the appropriate list
         if (formData.category) {
           fetchSubcategories(formData.category)
         } else {
           fetchAllSubcategories()
         }
-        
+
         setTimeout(() => setSuccess(false), 3000)
       } else {
         const errorData = await response.json()
@@ -323,12 +330,12 @@ const SubCategory = () => {
       ...prev,
       [name]: value
     }))
-    
+
     // Fetch subcategories when category is selected
     if (name === 'category' && value) {
       fetchSubcategories(value)
     }
-    
+
     // Clear any previous error when user starts typing
     if (error) setError('')
   }
@@ -338,29 +345,29 @@ const SubCategory = () => {
       setError('Please select a category')
       return false
     }
-    
+
     if (!formData.name.trim()) {
       setError('Subcategory name is required')
       return false
     }
-    
+
     if (formData.type === 'batch' && !formData.batchValue.trim()) {
       setError('Batch value is required for batch type')
       return false
     }
-    
+
     if (formData.type === 'age') {
       if (!formData.startAge || !formData.endAge) {
         setError('Start and end age are required for age type')
         return false
       }
-      
+
       if (parseInt(formData.startAge) >= parseInt(formData.endAge)) {
         setError('End age must be greater than start age')
         return false
       }
     }
-    
+
     return true
   }
 
@@ -419,7 +426,7 @@ const SubCategory = () => {
       {/* Create Form */}
       <div className="bg-white rounded-xl p-6 card-shadow">
         <h2 className="text-lg font-semibold text-gray-900 mb-6">Create New Sub Category</h2>
-        
+
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Category Selection */}
           <div>
@@ -632,15 +639,14 @@ const SubCategory = () => {
                       <div className="text-gray-600">{getCategoryName(subcategory.category)}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        subcategory.type === 'batch' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
-                      }`}>
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${subcategory.type === 'batch' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
+                        }`}>
                         {subcategory.type}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                      {subcategory.type === 'batch' ? 
-                        subcategory.batchValue : 
+                      {subcategory.type === 'batch' ?
+                        subcategory.batchValue :
                         `${subcategory.startAge}-${subcategory.endAge} years`
                       }
                     </td>
@@ -676,15 +682,15 @@ const SubCategory = () => {
             <div className="p-6 border-b border-gray-200">
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-semibold text-gray-900">Edit Sub Category</h3>
-                <button 
-                  onClick={() => {setEditModal(false); setEditingSubcategory(null)}} 
+                <button
+                  onClick={() => { setEditModal(false); setEditingSubcategory(null) }}
                   className="text-gray-400 hover:text-gray-600"
                 >
                   <X className="w-6 h-6" />
                 </button>
               </div>
             </div>
-            
+
             <div className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -693,7 +699,7 @@ const SubCategory = () => {
                 <input
                   type="text"
                   value={editFormData.name}
-                  onChange={(e) => setEditFormData({...editFormData, name: e.target.value})}
+                  onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   required
                 />
@@ -707,7 +713,7 @@ const SubCategory = () => {
                   <input
                     type="text"
                     value={editFormData.batchValue}
-                    onChange={(e) => setEditFormData({...editFormData, batchValue: e.target.value})}
+                    onChange={(e) => setEditFormData({ ...editFormData, batchValue: e.target.value })}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                     required
                   />
@@ -723,7 +729,7 @@ const SubCategory = () => {
                     <input
                       type="number"
                       value={editFormData.startAge}
-                      onChange={(e) => setEditFormData({...editFormData, startAge: e.target.value})}
+                      onChange={(e) => setEditFormData({ ...editFormData, startAge: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       required
                     />
@@ -735,7 +741,7 @@ const SubCategory = () => {
                     <input
                       type="number"
                       value={editFormData.endAge}
-                      onChange={(e) => setEditFormData({...editFormData, endAge: e.target.value})}
+                      onChange={(e) => setEditFormData({ ...editFormData, endAge: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       required
                     />
@@ -746,7 +752,7 @@ const SubCategory = () => {
               <div className="flex space-x-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => {setEditModal(false); setEditingSubcategory(null)}}
+                  onClick={() => { setEditModal(false); setEditingSubcategory(null) }}
                   className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   Cancel
@@ -773,9 +779,9 @@ const SubCategory = () => {
                 <AlertCircle className="w-6 h-6 text-red-600 mr-3" />
                 <h3 className="text-lg font-semibold text-gray-900">Delete Sub Category</h3>
               </div>
-              
+
               <p className="text-gray-600 mb-6">
-                Are you sure you want to delete the subcategory "<strong>{deleteConfirm.name}</strong>"? 
+                Are you sure you want to delete the subcategory "<strong>{deleteConfirm.name}</strong>"?
                 This action cannot be undone.
               </p>
 

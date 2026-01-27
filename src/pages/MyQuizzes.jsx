@@ -505,6 +505,9 @@ const MyQuizzes = () => {
     console.log('Category ID:', categoryId)
     console.log('Subcategory ID:', subcategoryId)
     console.log('Full quiz object:', quiz)
+    console.log('Quiz status:', quiz.status)
+    console.log('Quiz startTime:', quiz.startTime)
+    console.log('Quiz scheduledDate:', quiz.scheduledDate)
 
     // Extract date and time from startTime or scheduledDate if exists
     let schedDate = ''
@@ -521,7 +524,24 @@ const MyQuizzes = () => {
 
       schedDate = `${year}-${month}-${day}`
       schedTime = `${hours}:${minutes}`
+
+      console.log('Parsed schedule date:', schedDate)
+      console.log('Parsed schedule time:', schedTime)
     }
+
+    // Determine status - if startTime/scheduledDate exists and status is not explicitly set, use 'scheduled'
+    let examStatus = quiz.status
+    if (!examStatus) {
+      if (dateField) {
+        examStatus = 'scheduled'
+      } else if (quiz.isPublished) {
+        examStatus = 'published'
+      } else {
+        examStatus = 'draft'
+      }
+    }
+
+    console.log('Final status to set:', examStatus)
 
     setEditFormData({
       title: quiz.title || '',
@@ -531,7 +551,7 @@ const MyQuizzes = () => {
       subject: quiz.subject?._id || quiz.subject || '',
       category: categoryId,
       subcategory: subcategoryId,
-      status: quiz.status || (quiz.isPublished ? 'published' : 'draft'),
+      status: examStatus,
       scheduledDate: schedDate,
       scheduledTime: schedTime,
       levelsEnabled: quiz.levelsEnabled || false,

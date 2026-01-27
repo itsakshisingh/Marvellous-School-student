@@ -43,11 +43,50 @@ const BrowseQuizzes = () => {
   const [attemptingQuiz, setAttemptingQuiz] = useState(null)
   const [userAttempts, setUserAttempts] = useState({}) // examId → boolean (has attempted)
   const [examHistory, setExamHistory] = useState([]) // Store full exam history
+  const [purchasedExams, setPurchasedExams] = useState([]) // Store purchased exam IDs
+  const [showPurchasedOnly, setShowPurchasedOnly] = useState(false) // Filter toggle
 
   // Questions state for modal
   const [filteredQuestions, setFilteredQuestions] = useState([])
   const [loadingQuestions, setLoadingQuestions] = useState(false)
   const [showQuestionsModal, setShowQuestionsModal] = useState(false)
+
+  // Fetch purchased exams
+  const fetchPurchasedExams = async () => {
+    try {
+      const token = localStorage.getItem('accessToken')
+      if (!token) return
+
+      const response = await fetch(`${API_BASE_URL}/exam-purchase/my`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        console.log('📦 Purchased exams:', data)
+
+        // Extract exam IDs from purchases/transactions
+        const examIds = (data.transactions || data.purchases || []).map(purchase => purchase.exam?._id || purchase.exam)
+        setPurchasedExams(examIds)
+        console.log('✅ Purchased exam IDs:', examIds)
+      }
+    } catch (err) {
+      console.error('Error fetching purchased exams:', err)
+    }
+  }
+
+  // Check if exam is already purchased
+  const isExamPurchased = (examId) => {
+    return purchasedExams.includes(examId)
+  }
+
+  // Fetch purchased exams on mount
+  useEffect(() => {
+    fetchPurchasedExams()
+  }, [])
 
 
 
@@ -498,45 +537,80 @@ const BrowseQuizzes = () => {
         })
       });
 
+      const orderData = await orderRes.json();
+
+      // Handle already purchased case
       if (!orderRes.ok) {
-        const errorData = await orderRes.json();
-        throw new Error(errorData.message || 'Failed to create payment order');
+        if (orderData.message === 'Exam already purchased') {
+          console.log('✅ Exam already purchased, skipping payment');
+          // Refresh purchased list and show agreement modal
+          await fetchPurchasedExams();
+          setSelectedQuiz(quiz);
+          setShowStartModal(true);
+          setPermissionStep('agreement');
+          setAgreedToTerms(false);
+          return;
+        }
+        throw new Error(orderData.message || 'Failed to create payment order');
       }
 
-      const orderData = await orderRes.json();
       console.log('✅ Order created:', orderData);
+      console.log('📋 Order details:', {
+        orderId: orderData.order?.id,
+        amount: orderData.order?.amount,
+        currency: orderData.order?.currency,
+        key: orderData.key
+      });
+
+      // Validate order data
+      if (!orderData.order || !orderData.order.id) {
+        throw new Error('Order ID not received from backend');
+      }
 
       // Initialize Razorpay
       const options = {
-        key: 'rzp_live_RSrilgOcH9i3IQ', // Replace with your Razorpay key
-        amount: orderData.amount, // Amount in paise (already from backend)
-        currency: orderData.currency || 'INR',
+        key: orderData.key || 'rzp_live_RSrilgOcH9i3IQ', // Use key from backend
+        amount: orderData.order.amount, // Amount in paise from backend
+        currency: orderData.order.currency || 'INR',
         name: 'Marvellous',
         description: quiz.title,
-        order_id: orderData.orderId,
+        order_id: orderData.order.id, // ✅ Fixed: Use order.id from backend
         handler: async function (response) {
           console.log('✅ Payment successful:', response);
+          console.log('📦 Razorpay response keys:', Object.keys(response));
+          console.log('🔑 Order ID:', response.razorpay_order_id);
+          console.log('💳 Payment ID:', response.razorpay_payment_id);
+          console.log('🔐 Signature:', response.razorpay_signature);
 
           // Verify payment on backend
           try {
+            const verifyPayload = {
+              examId: quiz.id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            };
+
+            console.log('📤 Sending verification payload:', verifyPayload);
+
             const verifyRes = await fetch(`${API_BASE_URL}/exam-purchase/verify`, {
               method: 'POST',
               headers: {
                 'Authorization': `Bearer ${token}`,
                 'Content-Type': 'application/json'
               },
-              body: JSON.stringify({
-                examId: quiz.id,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
-              })
+              body: JSON.stringify(verifyPayload)
             });
 
+            const verifyData = await verifyRes.json();
+            console.log('📥 Verification response:', verifyData);
+
             if (verifyRes.ok) {
-              const verifyData = await verifyRes.json();
               console.log('✅ Payment verified:', verifyData);
               alert('✅ Payment successful!');
+
+              // Refresh purchased exams list
+              await fetchPurchasedExams();
 
               // After payment success, show agreement modal
               setSelectedQuiz(quiz);
@@ -544,8 +618,8 @@ const BrowseQuizzes = () => {
               setPermissionStep('agreement');
               setAgreedToTerms(false);
             } else {
-              const errorData = await verifyRes.json();
-              alert('❌ Payment verification failed: ' + (errorData.message || 'Please contact support.'));
+              console.error('❌ Verification failed:', verifyData);
+              alert('❌ Payment verification failed: ' + (verifyData.message || 'Please contact support.'));
             }
           } catch (err) {
             console.error('Payment verification error:', err);
@@ -672,7 +746,10 @@ const BrowseQuizzes = () => {
       const matchesCategory = categoryFilter === 'all' || quiz.category.toLowerCase() === categoryFilter.toLowerCase()
       const matchesDifficulty = difficultyFilter === 'all' || quiz.difficulty.toLowerCase() === difficultyFilter.toLowerCase()
 
-      return matchesSearch && matchesCategory && matchesDifficulty
+      // Filter by purchased status if showPurchasedOnly is true
+      const matchesPurchased = !showPurchasedOnly || isExamPurchased(quiz.id)
+
+      return matchesSearch && matchesCategory && matchesDifficulty && matchesPurchased
     })
     .sort((a, b) => {
       switch (sortBy) {
@@ -859,18 +936,38 @@ const BrowseQuizzes = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Browse Quizzes</h1>
           <p className="text-gray-600 mt-1">Discover and take quizzes from various subjects</p>
         </div>
-        <button
-          onClick={() => window.location.reload()}
-          className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          <RefreshCw className="w-4 h-4" />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowPurchasedOnly(!showPurchasedOnly)}
+            className={`group relative flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 ${showPurchasedOnly
+                ? 'bg-gradient-to-r from-green-600 to-emerald-600 text-white hover:from-green-700 hover:to-emerald-700'
+                : 'bg-white text-gray-700 hover:bg-gray-50 border-2 border-gray-200 hover:border-green-500'
+              }`}
+          >
+            <CheckCircle className={`w-5 h-5 transition-transform duration-300 ${showPurchasedOnly ? 'rotate-0' : 'group-hover:scale-110'}`} />
+            <span className="text-sm font-semibold whitespace-nowrap">
+              {showPurchasedOnly ? 'Show All Courses' : 'My Purchased Courses'}
+            </span>
+            {showPurchasedOnly && (
+              <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => window.location.reload()}
+            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-medium shadow-md hover:shadow-lg hover:from-blue-700 hover:to-indigo-700 transition-all duration-300 transform hover:-translate-y-0.5"
+          >
+            <RefreshCw className="w-5 h-5" />
+            <span className="text-sm font-semibold">Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters - COMMENTED OUT */}
@@ -956,23 +1053,39 @@ const BrowseQuizzes = () => {
           {filteredAndSortedQuizzes.length === 0 && (
             <div className="text-center py-12">
               <BookOpen className="w-16 h-16 text-blue-400 mx-auto mb-4" />
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">No Quiz Available for You</h3>
+              <h3 className="text-xl font-semibold text-gray-800 mb-2">
+                {showPurchasedOnly ? 'No Purchased Courses' : 'No Quiz Available for You'}
+              </h3>
               <p className="text-gray-600 mb-6">
-                We couldn't find any quizzes matching your preferences at the moment.
+                {showPurchasedOnly
+                  ? "You haven't purchased any courses yet. Browse available quizzes and purchase to get started."
+                  : "We couldn't find any quizzes matching your preferences at the moment."
+                }
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                <button
-                  onClick={() => navigate('/categories')}
-                  className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium"
-                >
-                  Update Preferences
-                </button>
-                <button
-                  onClick={() => window.location.reload()}
-                  className="bg-gray-100 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-200 transition-colors font-medium"
-                >
-                  Refresh Page
-                </button>
+                {showPurchasedOnly ? (
+                  <button
+                    onClick={() => setShowPurchasedOnly(false)}
+                    className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                  >
+                    Browse All Quizzes
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => navigate('/categories')}
+                      className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                    >
+                      Update Preferences
+                    </button>
+                    <button
+                      onClick={() => window.location.reload()}
+                      className="bg-gray-100 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-200 transition-colors font-medium"
+                    >
+                      Refresh Page
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           )}
