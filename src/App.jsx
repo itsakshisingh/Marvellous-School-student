@@ -33,6 +33,7 @@ import Subjects from './pages/Subjects'
 import SuperAdminDashboard from './pages/SuperAdminDashboard'
 import TeacherDashboard from './pages/TeacherDashboard'
 import Teachers from './pages/Teachers'
+import AddTeacher from './pages/AddTeacher'
 import UserActivity from './pages/UserActivity'
 import UserDashboard from './pages/UserDashboard'
 // User Panel Pages
@@ -80,6 +81,8 @@ function DashboardRoute() {
   } else if (user?.role === 'admin') {
     return <AdminDashboard />
   } else if (user?.role === 'teacher') {
+    return <TeacherDashboard />
+  } else if (user?.role === 'manager') {
     return <TeacherDashboard />
   } else if (user?.role === 'student' || user?.role === 'user') {
     return <UserDashboard />
@@ -149,6 +152,9 @@ function App() {
               <Route path="exam-results" element={<ExamResults />} />
               <Route path="exam-submissions/:examId" element={<ExamSubmissions />} />
               <Route path="answer-keys" element={<AnswerKeys />} />
+              
+              {/* Manager Routes */}
+              <Route path="add-teacher" element={<AddTeacher />} />
               
               {/* User Panel Routes */}
               <Route path="student-categories" element={<StudentCategories />} />

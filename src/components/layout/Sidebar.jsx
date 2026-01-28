@@ -78,14 +78,19 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         // { icon: Clock, label: 'Schedule Exams', path: '/schedule-exams' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
       ]
+    } else if (user?.role === 'manager') {
+      return [
+        { icon: UserPlus, label: 'Add Teacher', path: '/add-teacher' },
+        { icon: Users, label: 'Teachers', path: '/teachers' },
+      ]
     } else if (user?.role === 'student' || user?.role === 'user') {
       return [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
         { icon: Layers, label: 'Categories', path: '/student-categories' },
         { icon: BookOpen, label: 'Browse Quizzes', path: '/browse-quizzes' },
-        { icon: History, label: 'Exam History', path: '/exam-history' },
+        // { icon: History, label: 'Exam History', path: '/exam-history' },
         { icon: Award, label: 'My Results', path: '/my-results' },
-        { icon: BarChart3, label: 'Leaderboard', path: '/leaderboard' },
+        // { icon: BarChart3, label: 'Leaderboard', path: '/leaderboard' },
         { icon: CreditCard, label: 'Transaction History', path: '/reward-wallet' },
         { icon: Bell, label: 'Notifications', path: '/notifications' },
         { icon: User, label: 'Profile', path: '/profile' },

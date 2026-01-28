@@ -33,10 +33,10 @@ const RewardWallet = () => {
           const data = await response.json();
           console.log('Purchases data:', data);
 
-          // Handle both 'purchases' and 'transactions' array from API
-          const transactionsData = data.transactions || data.purchases || [];
-          setPurchases(transactionsData);
-          setTotalPurchases(data.count || data.totalPurchases || transactionsData.length);
+          // Handle the API response structure
+          const purchasesData = data.purchases || [];
+          setPurchases(purchasesData);
+          setTotalPurchases(data.totalPurchases || purchasesData.length);
         }
       } catch (err) {
         console.error('Error fetching purchases:', err);
@@ -52,6 +52,14 @@ const RewardWallet = () => {
 
   // Calculate total amount spent
   const totalSpent = purchases.reduce((sum, purchase) => sum + (purchase.amount || 0), 0);
+
+  // Calculate this month's purchases
+  const thisMonthPurchases = purchases.filter(p => {
+    const purchaseDate = new Date(p.purchasedAt || p.createdAt);
+    const now = new Date();
+    return purchaseDate.getMonth() === now.getMonth() &&
+      purchaseDate.getFullYear() === now.getFullYear();
+  }).length;
 
   const walletStats = [
     {
@@ -70,12 +78,7 @@ const RewardWallet = () => {
     },
     {
       title: 'This Month',
-      value: purchases.filter(p => {
-        const purchaseDate = new Date(p.createdAt);
-        const now = new Date();
-        return purchaseDate.getMonth() === now.getMonth() &&
-          purchaseDate.getFullYear() === now.getFullYear();
-      }).length.toString(),
+      value: thisMonthPurchases.toString(),
       change: 'Purchases this month',
       color: 'bg-green-500',
       icon: Calendar
@@ -141,8 +144,8 @@ const RewardWallet = () => {
                 key={tab.id}
                 onClick={() => setSelectedTab(tab.id)}
                 className={`flex-1 flex items-center justify-center space-x-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${selectedTab === tab.id
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
                   }`}
               >
                 <Icon className="w-4 h-4" />
@@ -174,14 +177,7 @@ const RewardWallet = () => {
                 </div>
                 <div>
                   <p className="text-blue-100 text-xs sm:text-sm">This Month</p>
-                  <p className="text-base sm:text-lg font-semibold">
-                    {purchases.filter(p => {
-                      const purchaseDate = new Date(p.createdAt);
-                      const now = new Date();
-                      return purchaseDate.getMonth() === now.getMonth() &&
-                        purchaseDate.getFullYear() === now.getFullYear();
-                    }).length}
-                  </p>
+                  <p className="text-base sm:text-lg font-semibold">{thisMonthPurchases}</p>
                 </div>
               </div>
             </div>
@@ -205,7 +201,7 @@ const RewardWallet = () => {
                         {purchase.exam?.title || 'Exam Purchase'}
                       </div>
                       <div className="text-xs text-gray-500">
-                        {new Date(purchase.createdAt).toLocaleDateString()}
+                        {new Date(purchase.purchasedAt || purchase.createdAt).toLocaleDateString()}
                       </div>
                     </div>
                     <div className="font-semibold text-blue-600 text-sm">
@@ -240,17 +236,19 @@ const RewardWallet = () => {
                       <h4 className="font-medium text-gray-900 text-sm sm:text-base">
                         {purchase.exam?.title || 'Exam Purchase'}
                       </h4>
-                      <p className="text-xs sm:text-sm text-gray-600">
-                        {purchase.exam?.subject?.name || 'Subject'} • {purchase.exam?.category?.name || 'Category'}
-                      </p>
+                      {purchase.exam && (
+                        <p className="text-xs sm:text-sm text-gray-600">
+                          Duration: {purchase.exam.duration} mins • Fee: ₹{purchase.exam.fee}
+                        </p>
+                      )}
                       <p className="text-xs text-gray-500">
-                        {new Date(purchase.createdAt).toLocaleDateString()} at {new Date(purchase.createdAt).toLocaleTimeString()}
+                        {new Date(purchase.purchasedAt || purchase.createdAt).toLocaleDateString()} at {new Date(purchase.purchasedAt || purchase.createdAt).toLocaleTimeString()}
                       </p>
                       <div className="flex items-center gap-2 mt-1">
                         <span className={`inline-block px-2 py-0.5 rounded text-xs ${purchase.paymentStatus === 'success' ? 'bg-green-100 text-green-700' :
-                            purchase.paymentStatus === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                              purchase.paymentStatus === 'failed' ? 'bg-red-100 text-red-700' :
-                                'bg-gray-100 text-gray-700'
+                          purchase.paymentStatus === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                            purchase.paymentStatus === 'failed' ? 'bg-red-100 text-red-700' :
+                              'bg-gray-100 text-gray-700'
                           }`}>
                           {purchase.paymentStatus === 'success' ? '✓ Paid' :
                             purchase.paymentStatus === 'pending' ? '⏳ Pending' :
@@ -263,14 +261,17 @@ const RewardWallet = () => {
                           </span>
                         )}
                       </div>
+                      <div className="text-xs text-gray-500 mt-1">
+                        Attempts: {purchase.attemptsUsed}/{purchase.maxAttempts}
+                      </div>
                     </div>
                   </div>
                   <div className="flex flex-col items-end">
                     <div className="font-semibold text-sm sm:text-base text-blue-600">
                       ₹{purchase.amount}
                     </div>
-                    {purchase.exam?.fee !== undefined && purchase.exam.fee === 0 && (
-                      <span className="text-xs text-green-600 mt-1">Free</span>
+                    {purchase.isPaid && (
+                      <span className="text-xs text-green-600 mt-1">Paid</span>
                     )}
                   </div>
                 </div>

@@ -945,8 +945,8 @@ const BrowseQuizzes = () => {
           <button
             onClick={() => setShowPurchasedOnly(!showPurchasedOnly)}
             className={`group relative flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 ${showPurchasedOnly
-                ? 'bg-gradient-to-r from-green-600 to-emerald-600 text-white hover:from-green-700 hover:to-emerald-700'
-                : 'bg-white text-gray-700 hover:bg-gray-50 border-2 border-gray-200 hover:border-green-500'
+              ? 'bg-gradient-to-r from-green-600 to-emerald-600 text-white hover:from-green-700 hover:to-emerald-700'
+              : 'bg-white text-gray-700 hover:bg-gray-50 border-2 border-gray-200 hover:border-green-500'
               }`}
           >
             <CheckCircle className={`w-5 h-5 transition-transform duration-300 ${showPurchasedOnly ? 'rotate-0' : 'group-hover:scale-110'}`} />

@@ -68,8 +68,15 @@ const Login = () => {
 
         console.log('User Data being passed to login:', userData) // Debug log
         login(userData)
-        console.log('User logged in, navigating to dashboard')
-        navigate('/dashboard')
+        
+        // Redirect based on role
+        if (userData.role === 'manager') {
+          console.log('Manager logged in, navigating to add-teacher')
+          navigate('/add-teacher')
+        } else {
+          console.log('User logged in, navigating to dashboard')
+          navigate('/dashboard')
+        }
       } else {
         setError(data.message || 'Login failed')
       }
@@ -125,6 +132,7 @@ const Login = () => {
                   <option value="teacher">Teacher</option>
                   <option value="student">Student</option>
                   <option value="parent">Parent</option>
+                  <option value="manager">School Management</option>
                 </select>
               </div>
             </div>

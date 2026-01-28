@@ -82,7 +82,7 @@ const TakeQuiz = () => {
               } else {
                 // All attempts are submitted
                 alert('❌ You have already submitted this exam. Maximum attempts reached.');
-                navigate('/exam-history');
+                navigate('/my-results');
                 return;
               }
             } else {
@@ -352,8 +352,8 @@ const TakeQuiz = () => {
           }
         });
       } else {
-        // Navigate to exam history
-        navigate('/exam-history', { 
+        // Navigate to my results page
+        navigate('/my-results', { 
           state: { 
             message: 'Exam submitted successfully! Results will be published soon.'
           }

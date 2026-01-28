@@ -1,8 +1,8 @@
 import {
   AlertCircle,
   ArrowLeft,
-  Bell,
   CheckCircle,
+  Eye,
   FileText,
   Plus,
   RefreshCw,
@@ -25,17 +25,8 @@ const AnswerKeys = () => {
   const [showUploadModal, setShowUploadModal] = useState(false)
   const [selectedExam, setSelectedExam] = useState('')
   const [file, setFile] = useState(null)
-  const [publishAt, setPublishAt] = useState('')
   const [uploading, setUploading] = useState(false)
-  const [answerKeys, setAnswerKeys] = useState({}) // Changed from [] to {}
-  const [notificationMessage, setNotificationMessage] = useState('')
-  const [sendingNotification, setSendingNotification] = useState(false)
-  const [showNotifyModal, setShowNotifyModal] = useState(false)
-  const [notifyExamId, setNotifyExamId] = useState('')
-  const [uploadMode, setUploadMode] = useState('file') // 'file' or 'manual'
-  const [manualAnswers, setManualAnswers] = useState([{ question: '', correctAnswer: '' }])
-  const [examQuestions, setExamQuestions] = useState([])
-  const [loadingQuestions, setLoadingQuestions] = useState(false)
+  const [answerKeys, setAnswerKeys] = useState({})
 
   useEffect(() => {
     fetchExams()
@@ -68,29 +59,29 @@ const AnswerKeys = () => {
 
   const fetchAnswerKeys = async () => {
     try {
-      // Fetch answer keys for all teacher's exams
-      const promises = exams.map(exam =>
-        fetch(`${API_BASE_URL}/answer-key/${exam._id}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-          .then(res => {
-            if (res.ok) return res.json()
-            return null
-          })
-          .catch(() => null)
-      )
-
-      const results = await Promise.all(promises)
-      const keysMap = {}
-
-      results.forEach((answerKey, index) => {
-        if (answerKey) {
-          keysMap[exams[index]._id] = answerKey
-        }
+      // Use the new API to fetch all answer keys
+      const res = await fetch(`${API_BASE_URL}/answer-keys/all`, {
+        headers: { 'Authorization': `Bearer ${token}` }
       })
 
-      console.log('Answer keys loaded:', keysMap)
-      setAnswerKeys(keysMap)
+      if (res.ok) {
+        const allAnswerKeys = await res.json()
+        console.log('All answer keys fetched:', allAnswerKeys)
+
+        // Create a map of exam ID to answer key
+        const keysMap = {}
+        allAnswerKeys.forEach(answerKey => {
+          if (answerKey.exam) {
+            const examId = answerKey.exam._id || answerKey.exam
+            keysMap[examId] = answerKey
+          }
+        })
+
+        console.log('Answer keys mapped:', keysMap)
+        setAnswerKeys(keysMap)
+      } else {
+        console.error('Failed to fetch answer keys:', res.status)
+      }
     } catch (err) {
       console.error('Error fetching answer keys:', err)
     }
@@ -104,6 +95,49 @@ const AnswerKeys = () => {
       return payload.userId || payload.id
     } catch (err) {
       return null
+    }
+  }
+
+  const handleDeleteAnswerKey = async (examId, examTitle, fileType) => {
+    if (!window.confirm(`Are you sure you want to delete the answer key for "${examTitle}"?`)) {
+      return
+    }
+
+    try {
+      // Use exam ID with /pdf endpoint
+      const res = await fetch(`${API_BASE_URL}/answer-keys/${examId}/pdf`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      if (res.ok) {
+        alert('Answer key deleted successfully!')
+        // Refresh both lists
+        await fetchExams()
+        await fetchAnswerKeys()
+      } else {
+        const error = await res.json()
+        alert(`Failed to delete: ${error.message || 'Unknown error'}`)
+      }
+    } catch (err) {
+      console.error('Error deleting answer key:', err)
+      alert('Failed to delete answer key')
+    }
+  }
+
+  const handleViewAnswerKey = (answerKey) => {
+    if (answerKey.file) {
+      // Open file in new tab
+      const fileUrl = `${API_BASE_URL.replace('/api', '')}/${answerKey.file}`
+      window.open(fileUrl, '_blank')
+    } else if (answerKey.answers && answerKey.answers.length > 0) {
+      // Show answers in alert or modal
+      const answersText = answerKey.answers.map((ans, idx) =>
+        `Q${idx + 1}: ${ans.correctAnswer}`
+      ).join('\n')
+      alert(`Answer Key:\n\n${answersText}`)
+    } else {
+      alert('No answer key data available')
     }
   }
 
@@ -140,139 +174,47 @@ const AnswerKeys = () => {
     }
   }
 
-  const fetchExamQuestions = async (examId) => {
-    try {
-      setLoadingQuestions(true)
-      const res = await fetch(`${API_BASE_URL}/exams/details/${examId}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      if (res.ok) {
-        const exam = await res.json()
-        console.log('Fetched exam details:', exam)
-        // questions should be populated array of question objects
-        const questions = exam.questions || []
-        console.log('Questions:', questions)
-        setExamQuestions(questions)
-
-        if (questions.length === 0) {
-          alert('This exam has no questions. Please add questions first.')
-        }
-      } else {
-        console.error('Failed to fetch exam details:', res.status)
-        alert('Failed to fetch exam questions')
-      }
-    } catch (err) {
-      console.error('Error fetching questions:', err)
-      alert('Error loading questions. Please try again.')
-    } finally {
-      setLoadingQuestions(false)
-    }
-  }
-
-  const addAnswerRow = () => {
-    setManualAnswers([...manualAnswers, { question: '', correctAnswer: '' }])
-  }
-
-  const removeAnswerRow = (index) => {
-    const updated = manualAnswers.filter((_, i) => i !== index)
-    setManualAnswers(updated)
-  }
-
-  const updateAnswerRow = (index, field, value) => {
-    const updated = [...manualAnswers]
-    updated[index][field] = value
-    setManualAnswers(updated)
-  }
-
   const handleUpload = async () => {
     if (!selectedExam) {
       alert('Please select an exam')
       return
     }
 
-    if (uploadMode === 'file' && !file && !publishAt) {
-      alert('Please either upload a file or set a release date')
-      return
-    }
-
-    if (uploadMode === 'manual' && manualAnswers.some(a => !a.question || !a.correctAnswer)) {
-      alert('Please fill all question and answer fields')
+    if (!file) {
+      alert('Please upload a file')
       return
     }
 
     try {
       setUploading(true)
 
-      if (uploadMode === 'manual') {
-        // Send as JSON
-        const res = await fetch(`${API_BASE_URL}/answer-key/upload`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            exam: selectedExam,
-            answers: manualAnswers.map(answer => ({
-              question: answer.question,
-              answer: answer.correctAnswer  // Map correctAnswer to answer for API consistency
-            })),
-            publishAt: publishAt || undefined
-          })
-        })
+      // Send as FormData (file upload)
+      const formData = new FormData()
+      formData.append('exam', selectedExam)
+      formData.append('file', file)
 
-        if (res.ok) {
-          alert('Answer key uploaded successfully!')
-          setShowUploadModal(false)
-          setSelectedExam('')
-          setManualAnswers([{ question: '', correctAnswer: '' }])
-          setPublishAt('')
-          fetchAnswerKeys()
+      const res = await fetch(`${API_BASE_URL}/answer-keys/upload`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        },
+        body: formData
+      })
+
+      if (res.ok) {
+        alert('Answer key uploaded successfully!')
+        setShowUploadModal(false)
+        setSelectedExam('')
+        setFile(null)
+        fetchAnswerKeys()
+      } else {
+        // Handle different types of errors
+        if (res.status === 413 || res.headers.get('content-type')?.includes('text/html')) {
+          // File too large or server error page
+          alert('File is too large. Please upload a file smaller than 5MB.')
         } else {
           const error = await res.json()
           alert(`Upload failed: ${error.message}`)
-        }
-      } else {
-        // Send as FormData (file upload)
-        const formData = new FormData()
-        formData.append('exam', selectedExam)
-        if (file) {
-          formData.append('file', file)
-        }
-        if (publishAt) {
-          formData.append('publishAt', publishAt)
-        }
-
-        const res = await fetch(`${API_BASE_URL}/answer-key/upload`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`
-          },
-          body: formData
-        })
-
-        if (res.ok) {
-          const data = await res.json()
-          if (file) {
-            alert('Answer key uploaded successfully!')
-          } else {
-            alert('Answer key release date scheduled successfully!')
-          }
-
-          setShowUploadModal(false)
-          setSelectedExam('')
-          setFile(null)
-          setPublishAt('')
-          fetchAnswerKeys()
-        } else {
-          // Handle different types of errors
-          if (res.status === 413 || res.headers.get('content-type')?.includes('text/html')) {
-            // File too large or server error page
-            alert('File is too large. Please upload a file smaller than 5MB.')
-          } else {
-            const error = await res.json()
-            alert(`Upload failed: ${error.message}`)
-          }
         }
       }
     } catch (err) {
@@ -280,54 +222,6 @@ const AnswerKeys = () => {
       alert('Failed to upload answer key')
     } finally {
       setUploading(false)
-    }
-  }
-
-  const sendNotificationToStudents = async (examId) => {
-    try {
-      setSendingNotification(true)
-
-      // Find selected exam details
-      const exam = exams.find(e => e._id === examId)
-      if (!exam) return
-
-      // Get students who attempted this exam
-      const studentsRes = await fetch(`${API_BASE_URL}/exam/by-exam/${examId}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-
-      if (!studentsRes.ok) return
-
-      const attempts = await studentsRes.json()
-      const studentIds = [...new Set(attempts.map(a => a.user?._id).filter(Boolean))]
-
-      // Prepare message
-      const subject = `Answer Key Released: ${exam.title}`
-      const message = notificationMessage ||
-        `The answer key for "${exam.title}" has been ${publishAt ? `scheduled for release on ${new Date(publishAt).toLocaleString()}` : 'released'}. Check the exam section for details.`
-
-      // Send message to each student
-      const notifications = studentIds.map(studentId =>
-        fetch(`${API_BASE_URL}/messages/send`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            receiver: studentId,
-            subject: subject,
-            message: message
-          })
-        })
-      )
-
-      await Promise.all(notifications)
-      alert(`Notifications sent to ${studentIds.length} student(s)!`)
-    } catch (err) {
-      console.error('Error sending notifications:', err)
-    } finally {
-      setSendingNotification(false)
     }
   }
 
@@ -356,7 +250,8 @@ const AnswerKeys = () => {
         </button>
       </div>
 
-      {/* Stats Cards */}
+      {/* Stats Cards - COMMENTED OUT */}
+      {/*
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-white rounded-xl p-6 card-shadow">
           <div className="flex items-center justify-between">
@@ -394,6 +289,7 @@ const AnswerKeys = () => {
           </div>
         </div>
       </div>
+      */}
 
       {/* Exams List */}
       <div className="bg-white rounded-xl card-shadow">
@@ -462,10 +358,22 @@ const AnswerKeys = () => {
                       </td>
                       <td className="px-6 py-4 text-center">
                         {hasAnswerKey ? (
-                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
-                            <CheckCircle className="w-3 h-3 mr-1" />
-                            Uploaded
-                          </span>
+                          <div className="flex flex-col items-center">
+                            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                              <CheckCircle className="w-3 h-3 mr-1" />
+                              Uploaded
+                            </span>
+                            {answerKeys[exam._id]?.fileType && (
+                              <span className="text-xs text-gray-500 mt-1">
+                                {answerKeys[exam._id].fileType.toUpperCase()}
+                              </span>
+                            )}
+                            {answerKeys[exam._id]?.answers?.length > 0 && (
+                              <span className="text-xs text-blue-600 mt-1">
+                                {answerKeys[exam._id].answers.length} answers
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
                             <AlertCircle className="w-3 h-3 mr-1" />
@@ -475,16 +383,29 @@ const AnswerKeys = () => {
                       </td>
                       <td className="px-6 py-4 text-center">
                         <div className="flex items-center justify-center space-x-2">
-                          <button
-                            onClick={() => {
-                              setNotifyExamId(exam._id)
-                              setShowNotifyModal(true)
-                            }}
-                            className="text-green-600 hover:text-green-800 transition-colors font-medium text-sm flex items-center space-x-1"
-                          >
-                            <Bell className="w-4 h-4" />
-                            <span>Notify</span>
-                          </button>
+                          {hasAnswerKey && answerKeys[exam._id] && (
+                            <>
+                              <button
+                                onClick={() => handleViewAnswerKey(answerKeys[exam._id])}
+                                className="text-blue-600 hover:text-blue-800 transition-colors font-medium text-sm flex items-center space-x-1"
+                              >
+                                <Eye className="w-4 h-4" />
+                                <span>View</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleDeleteAnswerKey(exam._id, exam.title, answerKeys[exam._id]?.fileType)}
+                                className="text-red-600 hover:text-red-800 transition-colors font-medium text-sm flex items-center space-x-1"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                                <span>Delete</span>
+                              </button>
+                            </>
+                          )}
+
+                          {!hasAnswerKey && (
+                            <span className="text-gray-400 text-sm">No actions</span>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -520,12 +441,7 @@ const AnswerKeys = () => {
                 </label>
                 <select
                   value={selectedExam}
-                  onChange={(e) => {
-                    setSelectedExam(e.target.value)
-                    if (uploadMode === 'manual' && e.target.value) {
-                      fetchExamQuestions(e.target.value)
-                    }
-                  }}
+                  onChange={(e) => setSelectedExam(e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 >
                   <option value="">-- Select Exam --</option>
@@ -537,148 +453,32 @@ const AnswerKeys = () => {
                 </select>
               </div>
 
-              {/* Upload Mode Tabs */}
-              <div className="border-b border-gray-200">
-                <div className="flex space-x-1">
-                  <button
-                    onClick={() => setUploadMode('file')}
-                    className={`px-4 py-2 font-medium text-sm transition-colors ${uploadMode === 'file'
-                        ? 'border-b-2 border-blue-600 text-blue-600'
-                        : 'text-gray-500 hover:text-gray-700'
-                      }`}
-                  >
-                    <Upload className="w-4 h-4 inline mr-2" />
-                    File Upload
-                  </button>
-                  <button
-                    onClick={() => setUploadMode('manual')}
-                    className={`px-4 py-2 font-medium text-sm transition-colors ${uploadMode === 'manual'
-                        ? 'border-b-2 border-blue-600 text-blue-600'
-                        : 'text-gray-500 hover:text-gray-700'
-                      }`}
-                  >
-                    <FileText className="w-4 h-4 inline mr-2" />
-                    Manual Entry
-                  </button>
-                </div>
-              </div>
-
-              {/* File Upload Mode */}
-              {uploadMode === 'file' && (
-                <>
-                  {/* File Upload */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Upload File (PDF, Excel, Image) - Optional
-                    </label>
-                    <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-400 transition-colors">
-                      <input
-                        type="file"
-                        onChange={handleFileChange}
-                        accept=".pdf,.xlsx,.xls,.jpg,.jpeg,.png"
-                        className="hidden"
-                        id="file-upload"
-                      />
-                      <label
-                        htmlFor="file-upload"
-                        className="cursor-pointer"
-                      >
-                        <Upload className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                        <p className="text-sm text-gray-600 mb-1">
-                          {file ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)}MB)` : 'Click to upload or drag and drop'}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          PDF, Excel or Image (Max 5MB) - You can set release date first
-                        </p>
-                      </label>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* Manual Entry Mode */}
-              {uploadMode === 'manual' && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-sm font-medium text-gray-700">
-                      Answer Key Entries
-                    </label>
-                    <button
-                      onClick={addAnswerRow}
-                      className="flex items-center space-x-1 px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Add Row</span>
-                    </button>
-                  </div>
-
-                  <div className="max-h-96 overflow-y-auto space-y-3">
-                    {loadingQuestions ? (
-                      <div className="text-center py-8">
-                        <RefreshCw className="w-8 h-8 animate-spin text-blue-600 mx-auto mb-2" />
-                        <p className="text-sm text-gray-600">Loading questions...</p>
-                      </div>
-                    ) : examQuestions.length === 0 ? (
-                      <div className="text-center py-8">
-                        <AlertCircle className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                        <p className="text-sm text-gray-600">No questions found. Please select an exam.</p>
-                      </div>
-                    ) : (
-                      manualAnswers.map((answer, index) => (
-                        <div key={index} className="flex items-start space-x-2 p-3 bg-gray-50 rounded-lg">
-                          <div className="flex-1 space-y-2">
-                            <select
-                              value={answer.question}
-                              onChange={(e) => updateAnswerRow(index, 'question', e.target.value)}
-                              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                            >
-                              <option value="">Select Question</option>
-                              {examQuestions.map((q, qIndex) => {
-                                const questionText = q.question || q.questionText || q.text || `Question ${qIndex + 1}`;
-                                return (
-                                  <option key={q._id} value={q._id}>
-                                    {questionText.length > 100 ? questionText.substring(0, 100) + '...' : questionText}
-                                  </option>
-                                );
-                              })}
-                            </select>
-                            <input
-                              type="text"
-                              value={answer.correctAnswer}
-                              onChange={(e) => updateAnswerRow(index, 'correctAnswer', e.target.value)}
-                              placeholder="Correct Answer (e.g., A, 4, True)"
-                              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                            />
-                          </div>
-                          {manualAnswers.length > 1 && (
-                            <button
-                              onClick={() => removeAnswerRow(index)}
-                              className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Publish Date (Optional) */}
+              {/* File Upload */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Release Date (Optional)
+                  Upload File (PDF, Excel, Image) *
                 </label>
-                <input
-                  type="datetime-local"
-                  value={publishAt}
-                  onChange={(e) => setPublishAt(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  You can schedule release date first, then upload file later
-                </p>
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-blue-400 transition-colors">
+                  <input
+                    type="file"
+                    onChange={handleFileChange}
+                    accept=".pdf,.xlsx,.xls,.jpg,.jpeg,.png"
+                    className="hidden"
+                    id="file-upload"
+                  />
+                  <label
+                    htmlFor="file-upload"
+                    className="cursor-pointer"
+                  >
+                    <Upload className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                    <p className="text-sm text-gray-600 mb-1">
+                      {file ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)}MB)` : 'Click to upload or drag and drop'}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      PDF, Excel or Image (Max 5MB)
+                    </p>
+                  </label>
+                </div>
               </div>
 
               {/* Action Buttons */}
@@ -692,7 +492,7 @@ const AnswerKeys = () => {
                 </button>
                 <button
                   onClick={handleUpload}
-                  disabled={uploading || !selectedExam || (uploadMode === 'file' && !file && !publishAt) || (uploadMode === 'manual' && manualAnswers.some(a => !a.question || !a.correctAnswer))}
+                  disabled={uploading || !selectedExam || !file}
                   className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
                 >
                   {uploading ? (
@@ -701,107 +501,7 @@ const AnswerKeys = () => {
                       Processing...
                     </span>
                   ) : (
-                    <span>
-                      {uploadMode === 'manual' ? 'Submit Answer Key' : file ? 'Upload Answer Key' : 'Schedule Release Date'}
-                    </span>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Notify Students Modal */}
-      {showNotifyModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-2xl w-full">
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-green-100 rounded-lg">
-                    <Bell className="w-6 h-6 text-green-600" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-semibold text-gray-900">Notify Students</h3>
-                    <p className="text-sm text-gray-600 mt-1">Send notification to students who attempted this exam</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => {
-                    setShowNotifyModal(false)
-                    setNotifyExamId('')
-                    setNotificationMessage('')
-                  }}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
-            </div>
-
-            <div className="p-6 space-y-4">
-              {/* Exam Info */}
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <p className="text-sm text-blue-800">
-                  <strong>Exam:</strong> {exams.find(e => e._id === notifyExamId)?.title || 'Selected Exam'}
-                </p>
-              </div>
-
-              {/* Custom Message */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Notification Message *
-                </label>
-                <textarea
-                  value={notificationMessage}
-                  onChange={(e) => setNotificationMessage(e.target.value)}
-                  placeholder="Enter notification message for students..."
-                  rows={5}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  This message will be sent to all students who have attempted this exam
-                </p>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex space-x-3 pt-4 border-t border-gray-200">
-                <button
-                  onClick={() => {
-                    setShowNotifyModal(false)
-                    setNotifyExamId('')
-                    setNotificationMessage('')
-                  }}
-                  className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                  disabled={sendingNotification}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={async () => {
-                    if (!notificationMessage.trim()) {
-                      alert('Please enter a notification message')
-                      return
-                    }
-                    await sendNotificationToStudents(notifyExamId)
-                    setShowNotifyModal(false)
-                    setNotifyExamId('')
-                    setNotificationMessage('')
-                  }}
-                  disabled={sendingNotification || !notificationMessage.trim()}
-                  className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-                >
-                  {sendingNotification ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Sending...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4" />
-                      <span>Send Notification</span>
-                    </>
+                    <span>Upload Answer Key</span>
                   )}
                 </button>
               </div>

@@ -22,7 +22,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
       setError(null);
 
       const token = localStorage.getItem('accessToken');
-      const response = await fetch(`${API_BASE_URL}/answer-key/${examId}`, {
+      const response = await fetch(`${API_BASE_URL}/answer-keys/${examId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
 

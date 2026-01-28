@@ -717,14 +717,14 @@ const Questions = () => {
           <p className="text-sm sm:text-base text-gray-600 mt-1">Manage your question collection for quizzes</p>
         </div>
         <div className="flex flex-col space-y-2 sm:flex-row sm:space-y-0 sm:space-x-3">
-          <button className="flex items-center justify-center space-x-2 px-3 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm">
+          {/* <button className="flex items-center justify-center space-x-2 px-3 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm">
             <Upload className="w-4 h-4" />
             <span>Import</span>
-          </button>
-          <button className="flex items-center justify-center space-x-2 px-3 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm">
+          </button> */}
+          {/* <button className="flex items-center justify-center space-x-2 px-3 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm">
             <Download className="w-4 h-4" />
             <span>Export</span>
-          </button>
+          </button> */}
           <button 
             onClick={() => setShowAddModal(true)}
             className="flex items-center justify-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"

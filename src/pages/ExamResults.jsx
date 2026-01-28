@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
-import { 
-  Search, 
+import {
+  Search,
   RefreshCw,
   Eye,
   BarChart3,
@@ -13,26 +13,27 @@ import {
   Loader,
   Trophy,
   Download,
-  Calculator
+  Calculator,
+  FileText
 } from 'lucide-react'
 
 const API_BASE_URL = 'https://a2.onetradebot.com/api'
 
 const ExamResults = () => {
   const token = localStorage.getItem('accessToken')
-  
+
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedResult, setSelectedResult] = useState(null)
   const [showModal, setShowModal] = useState(false)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
-  
+
   // Data states
   const [myExams, setMyExams] = useState([])
   const [selectedExam, setSelectedExam] = useState(null)
   const [examResults, setExamResults] = useState([])
   const [leaderboard, setLeaderboard] = useState([])
   const [analytics, setAnalytics] = useState(null)
-  
+
   // Loading states
   const [loading, setLoading] = useState(false)
   const [publishing, setPublishing] = useState(false)
@@ -55,12 +56,14 @@ const ExamResults = () => {
   const fetchMyExams = async () => {
     try {
       setLoading(true)
-      const res = await fetch(`${API_BASE_URL}/exams/list`, {
+      // Use the new API endpoint for teacher's exams
+      const res = await fetch(`${API_BASE_URL}/exams/my-exams`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (res.ok) {
         const data = await res.json()
+        console.log('📚 My exams from API:', data)
         setMyExams(data)
         if (data.length > 0 && !selectedExam) {
           setSelectedExam(data[0])
@@ -77,16 +80,44 @@ const ExamResults = () => {
   const fetchExamResults = async (examId) => {
     try {
       setLoading(true)
-      const res = await fetch(`${API_BASE_URL}/results/details/${examId}`, {
+      // Use the correct attempts-summary API endpoint
+      const res = await fetch(`${API_BASE_URL}/exam-attempts/${examId}/attempts-summary`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (res.ok) {
         const data = await res.json()
-        setExamResults(Array.isArray(data) ? data : [])
+        console.log('📊 Exam attempts summary from API:', data)
+
+        // API returns: { exam: {...}, summary: {...}, students: [...] }
+        const studentsArray = data.students || []
+
+        // Transform to match the table format - use rank from API
+        const transformedResults = studentsArray.map((student, index) => ({
+          _id: `${student.studentId}_${index}`,
+          student: {
+            name: student.name,
+            email: student.email,
+            _id: student.studentId
+          },
+          score: student.score || 0,
+          totalMarks: student.totalMarks || 0,
+          accuracy: student.accuracy || 0,
+          status: student.status || 'pending',
+          rank: student.rank || (index + 1), // Use rank from API
+          createdAt: student.submittedAt || student.startedAt,
+          submittedAt: student.submittedAt,
+          startedAt: student.startedAt
+        }))
+
+        console.log('📋 Transformed results:', transformedResults)
+        setExamResults(transformedResults)
+      } else {
+        console.error('❌ API error:', res.status, res.statusText)
+        setExamResults([])
       }
     } catch (err) {
-      console.error('Error fetching results:', err)
+      console.error('💥 Error fetching results:', err)
       setExamResults([])
     } finally {
       setLoading(false)
@@ -99,7 +130,7 @@ const ExamResults = () => {
       const res = await fetch(`${API_BASE_URL}/results/leaderboard/${examId}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (res.ok) {
         const data = await res.json()
         setLeaderboard(Array.isArray(data) ? data : [])
@@ -117,7 +148,7 @@ const ExamResults = () => {
       const res = await fetch(`${API_BASE_URL}/results/analytics`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (res.ok) {
         const data = await res.json()
         setAnalytics(data)
@@ -139,7 +170,7 @@ const ExamResults = () => {
         method: 'PUT',
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (res.ok) {
         alert('Results published successfully! Students can now view their results.')
         fetchExamResults(examId)
@@ -169,7 +200,7 @@ const ExamResults = () => {
         },
         body: JSON.stringify({ examId: selectedExam._id })
       })
-      
+
       if (res.ok) {
         alert('Results evaluated successfully!')
         fetchExamResults(selectedExam._id)
@@ -203,7 +234,7 @@ const ExamResults = () => {
         },
         body: JSON.stringify({ examId: selectedExam._id })
       })
-      
+
       if (res.ok) {
         alert('Results recalculated successfully!')
         fetchExamResults(selectedExam._id)
@@ -280,7 +311,7 @@ const ExamResults = () => {
         </div>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => {fetchMyExams(); if(selectedExam) fetchExamResults(selectedExam._id)}}
+            onClick={() => { fetchMyExams(); if (selectedExam) fetchExamResults(selectedExam._id) }}
             disabled={loading}
             className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
           >
@@ -308,7 +339,7 @@ const ExamResults = () => {
               <option value="">Select an exam</option>
               {myExams.map(exam => (
                 <option key={exam._id} value={exam._id}>
-                  {exam.title} - {exam.category?.name || 'No Category'}
+                  {exam.title} - {exam.category?.name || 'No Category'} - {exam.subject?.name || ''}
                 </option>
               ))}
             </select>
@@ -316,43 +347,160 @@ const ExamResults = () => {
 
           {selectedExam && (
             <div className="flex gap-2 flex-wrap">
-              <button
-                onClick={handleEvaluateResults}
-                disabled={evaluating}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
-              >
-                {evaluating ? <Loader className="w-4 h-4 animate-spin" /> : <Calculator className="w-4 h-4" />}
-                Evaluate
-              </button>
-              <button
-                onClick={() => handlePublishResults(selectedExam._id)}
-                disabled={publishing}
-                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50"
-              >
-                {publishing ? <Loader className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Publish
-              </button>
-              <button
-                onClick={() => fetchLeaderboard(selectedExam._id)}
-                className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
-              >
-                <Trophy className="w-4 h-4" />
-                Leaderboard
-              </button>
-              <button
-                onClick={handleRecalculateResults}
-                disabled={evaluating}
-                className="flex items-center gap-2 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
-              >
-                {evaluating ? <Loader className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                Recalculate
-              </button>
             </div>
           )}
         </div>
       </div>
 
-      {/* Analytics Cards */}
+      {/* Exam Info Card - Commented out
+      {selectedExam && (
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Exam Details</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 bg-blue-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Category</p>
+              <p className="font-semibold text-gray-900">{selectedExam.category?.name || 'N/A'}</p>
+            </div>
+            <div className="p-4 bg-green-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Subject</p>
+              <p className="font-semibold text-gray-900">{selectedExam.subject?.name || 'N/A'}</p>
+            </div>
+            <div className="p-4 bg-purple-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Duration</p>
+              <p className="font-semibold text-gray-900">{selectedExam.duration} minutes</p>
+            </div>
+            <div className="p-4 bg-yellow-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Total Questions</p>
+              <p className="font-semibold text-gray-900">{selectedExam.questions?.length || 0}</p>
+            </div>
+            <div className="p-4 bg-orange-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Total Marks</p>
+              <p className="font-semibold text-gray-900">{selectedExam.totalMarks || 0}</p>
+            </div>
+            <div className="p-4 bg-red-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Negative Marking</p>
+              <p className="font-semibold text-gray-900">{selectedExam.negativeMarking || 0}</p>
+            </div>
+            <div className="p-4 bg-indigo-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Fee</p>
+              <p className="font-semibold text-gray-900">₹{selectedExam.fee || 0}</p>
+            </div>
+            <div className="p-4 bg-pink-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Max Attempts</p>
+              <p className="font-semibold text-gray-900">{selectedExam.maxAttempts || 'Unlimited'}</p>
+            </div>
+            <div className="p-4 bg-teal-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Status</p>
+              <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${selectedExam.status === 'published' ? 'bg-green-100 text-green-700' :
+                selectedExam.status === 'scheduled' ? 'bg-blue-100 text-blue-700' :
+                  'bg-gray-100 text-gray-700'
+                }`}>
+                {selectedExam.status || 'N/A'}
+              </span>
+            </div>
+            <div className="p-4 bg-cyan-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Start Time</p>
+              <p className="font-semibold text-gray-900 text-sm">
+                {selectedExam.startTime ? new Date(selectedExam.startTime).toLocaleString() : 'N/A'}
+              </p>
+            </div>
+            <div className="p-4 bg-lime-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Levels</p>
+              <p className="font-semibold text-gray-900">
+                {selectedExam.levelsEnabled ? `${selectedExam.totalLevels} Level(s)` : 'Disabled'}
+              </p>
+            </div>
+            <div className="p-4 bg-amber-50 rounded-lg">
+              <p className="text-sm text-gray-600 mb-1">Type</p>
+              <p className="font-semibold text-gray-900">{selectedExam.isMock ? 'Mock Test' : 'Regular Exam'}</p>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-gray-200">
+            <h4 className="text-sm font-semibold text-gray-700 mb-3">Exam Settings</h4>
+            <div className="flex flex-wrap gap-2">
+              {selectedExam.fullscreenRequired && (
+                <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
+                  Fullscreen Required
+                </span>
+              )}
+              {selectedExam.showInstantResult && (
+                <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                  Instant Results
+                </span>
+              )}
+              {selectedExam.cameraRequired && (
+                <span className="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-medium">
+                  Camera Required
+                </span>
+              )}
+              {selectedExam.microphoneRequired && (
+                <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-xs font-medium">
+                  Microphone Required
+                </span>
+              )}
+              {selectedExam.tabSwitchLimit > 0 && (
+                <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">
+                  Tab Switch Limit: {selectedExam.tabSwitchLimit}
+                </span>
+              )}
+              {selectedExam.isPublished && (
+                <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                  Published
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      */}
+
+      {/* Attempts Summary Cards */}
+      {examResults.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Total Attempts</p>
+                <p className="text-3xl font-bold text-gray-900 mt-1">{examResults.length}</p>
+              </div>
+              <div className="p-3 bg-blue-100 rounded-lg">
+                <FileText className="w-8 h-8 text-blue-600" />
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Submitted</p>
+                <p className="text-3xl font-bold text-gray-900 mt-1">
+                  {examResults.filter(r => r.status === 'submitted').length}
+                </p>
+              </div>
+              <div className="p-3 bg-green-100 rounded-lg">
+                <CheckCircle className="w-8 h-8 text-green-600" />
+              </div>
+            </div>
+          </div>
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Average Score</p>
+                <p className="text-3xl font-bold text-gray-900 mt-1">
+                  {examResults.length > 0
+                    ? ((examResults.reduce((sum, r) => sum + (r.score || 0), 0) / examResults.length).toFixed(1))
+                    : '0'}
+                </p>
+              </div>
+              <div className="p-3 bg-purple-100 rounded-lg">
+                <Award className="w-8 h-8 text-purple-600" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Analytics Cards - Commented out
       {analytics && (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border border-blue-200">
@@ -390,6 +538,7 @@ const ExamResults = () => {
           </div>
         </div>
       )}
+      */}
 
       {/* Results Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200">
@@ -403,7 +552,7 @@ const ExamResults = () => {
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                 <input
                   type="text"
-                  placeholder="Search students..."
+                  placeholder="Search"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none w-full md:w-64"
@@ -481,7 +630,7 @@ const ExamResults = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <button
-                        onClick={() => {setSelectedResult(result); setShowModal(true)}}
+                        onClick={() => { setSelectedResult(result); setShowModal(true) }}
                         className="text-blue-600 hover:text-blue-800"
                       >
                         <Eye className="w-5 h-5" />
@@ -519,12 +668,11 @@ const ExamResults = () => {
                   {leaderboard.map((entry, index) => (
                     <div
                       key={entry._id}
-                      className={`flex items-center justify-between p-4 rounded-lg ${
-                        index === 0 ? 'bg-yellow-50 border-2 border-yellow-300' :
+                      className={`flex items-center justify-between p-4 rounded-lg ${index === 0 ? 'bg-yellow-50 border-2 border-yellow-300' :
                         index === 1 ? 'bg-gray-50 border-2 border-gray-300' :
-                        index === 2 ? 'bg-orange-50 border-2 border-orange-300' :
-                        'bg-gray-50'
-                      }`}
+                          index === 2 ? 'bg-orange-50 border-2 border-orange-300' :
+                            'bg-gray-50'
+                        }`}
                     >
                       <div className="flex items-center gap-4">
                         <span className="text-2xl font-bold text-gray-700">#{entry.rank || index + 1}</span>
@@ -552,7 +700,7 @@ const ExamResults = () => {
             <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
               <h3 className="text-xl font-bold text-gray-800">Result Details</h3>
               <button
-                onClick={() => {setShowModal(false); setSelectedResult(null)}}
+                onClick={() => { setShowModal(false); setSelectedResult(null) }}
                 className="text-gray-500 hover:text-gray-700"
               >
                 ✕

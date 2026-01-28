@@ -229,8 +229,8 @@ const UserDashboard = () => {
           console.error('Failed to fetch exams:', examsRes.status)
         }
 
-        // Fetch exam history
-        const historyRes = await fetch(`${API_BASE_URL}/exam/history`, {
+        // Fetch exam history using the correct API endpoint
+        const historyRes = await fetch(`${API_BASE_URL}/exam-attempts/history`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
         if (historyRes.ok) {
@@ -280,52 +280,19 @@ const UserDashboard = () => {
           setWalletBalance(walletData.balance || 0)
         }
 
-        // Fetch analytics data
-        const analyticsRes = await fetch(`${API_BASE_URL}/analytics/student-dashboard`, {
+        // Fetch dashboard data from new API
+        const dashboardRes = await fetch(`${API_BASE_URL}/students/dashboard`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
-        if (analyticsRes.ok) {
-          const analytics = await analyticsRes.json()
-          console.log('Fetched analytics:', analytics)
-          setAnalyticsData(analytics)
+        if (dashboardRes.ok) {
+          const response = await dashboardRes.json()
+          console.log('Fetched dashboard data:', response)
+          // API returns { success: true, dashboard: {...} }
+          if (response.success && response.dashboard) {
+            setDashboardSummary(response.dashboard)
+          }
         } else {
-          console.error('Failed to fetch analytics:', analyticsRes.status)
-        }
-
-        // Fetch user rank data
-        const userRankRes = await fetch(`${API_BASE_URL}/leaderboard/user-rank`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-        if (userRankRes.ok) {
-          const userRank = await userRankRes.json()
-          console.log('Fetched user rank:', userRank)
-          setUserRankData(userRank)
-        } else {
-          console.error('Failed to fetch user rank:', userRankRes.status)
-        }
-
-        // Fetch top 10 users
-        const topUsersRes = await fetch(`${API_BASE_URL}/leaderboard/top-10`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-        if (topUsersRes.ok) {
-          const topUsers = await topUsersRes.json()
-          console.log('Fetched top users:', topUsers)
-          setTopUsersData(topUsers)
-        } else {
-          console.error('Failed to fetch top users:', topUsersRes.status)
-        }
-
-        // Fetch dashboard summary
-        const summaryRes = await fetch(`${API_BASE_URL}/analytics/dashboard-summary`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-        if (summaryRes.ok) {
-          const summary = await summaryRes.json()
-          console.log('Fetched dashboard summary:', summary)
-          setDashboardSummary(summary)
-        } else {
-          console.error('Failed to fetch dashboard summary:', summaryRes.status)
+          console.error('Failed to fetch dashboard:', dashboardRes.status)
         }
 
       } catch (err) {
@@ -338,52 +305,122 @@ const UserDashboard = () => {
     fetchDashboardData()
   }, [token, navigate])
 
-  // Calculate stats from dashboard summary API only
+  // Calculate stats - prioritize dashboard API, fallback to exam history
   useEffect(() => {
-    // Use only API data - no frontend calculations
-    const summaryData = dashboardSummary || analyticsData
-
-    if (summaryData) {
+    // If dashboard API data is available, use it
+    if (dashboardSummary) {
+      // API Response: { totalAttempted, totalSubmitted, totalPurchased, totalScore, accuracy, rank }
       setUserStats([
         {
           title: 'Quizzes Completed',
-          value: (summaryData.completedExams || 0).toString(),
-          change: `${summaryData.totalAttempts || 0} total attempts`,
+          value: (dashboardSummary.totalSubmitted || 0).toString(),
+          change: `${dashboardSummary.totalAttempted || 0} total attempts`,
           color: 'bg-blue-500',
           icon: BookOpen
         },
         {
           title: 'Average Score',
-          value: `${summaryData.averageScore || 0}%`,
-          change: summaryData.completedExams > 0 ? 'From completed exams' : 'No exams completed',
+          value: `${dashboardSummary.accuracy || 0}%`,
+          change: dashboardSummary.totalSubmitted > 0 ? 'Accuracy rate' : 'No exams completed',
           color: 'bg-green-500',
           icon: Target
         },
         {
           title: 'Current Rank',
-          value: (userRankData?.rank || summaryData.currentRank) ? `#${userRankData?.rank || summaryData.currentRank}` : '-',
-          change: (userRankData?.totalUsers || summaryData.totalUsers) ? `of ${userRankData.totalUsers || summaryData.totalUsers} students` : 'Rank not available',
+          value: dashboardSummary.rank ? `#${dashboardSummary.rank}` : 'Not ranked',
+          change: dashboardSummary.rank ? 'Your current rank' : 'Complete more quizzes',
           color: 'bg-purple-500',
           icon: Trophy
         },
         {
           title: 'Reward Points',
-          value: (summaryData.rewardPoints || 0).toString(),
+          value: (walletBalance || 0).toString(),
+          change: 'Available balance',
+          color: 'bg-orange-500',
+          icon: Wallet
+        }
+      ])
+    } else if (examHistory.length > 0) {
+      // Fallback: Calculate from exam history
+      const submittedExams = examHistory.filter(attempt => attempt.status === 'submitted')
+      const completedCount = submittedExams.length
+
+      // Calculate average score from submitted exams
+      let avgScore = 0
+      if (completedCount > 0) {
+        const totalPercentage = submittedExams.reduce((sum, attempt) => {
+          const percentage = attempt.totalMarks > 0
+            ? (attempt.score / attempt.totalMarks) * 100
+            : 0
+          return sum + percentage
+        }, 0)
+        avgScore = (totalPercentage / completedCount).toFixed(1)
+      }
+
+      setUserStats([
+        {
+          title: 'Quizzes Completed',
+          value: completedCount.toString(),
+          change: `${examHistory.length} total attempts`,
+          color: 'bg-blue-500',
+          icon: BookOpen
+        },
+        {
+          title: 'Average Score',
+          value: `${avgScore}%`,
+          change: completedCount > 0 ? 'From completed exams' : 'No exams completed',
+          color: 'bg-green-500',
+          icon: Target
+        },
+        {
+          title: 'Current Rank',
+          value: 'Not ranked',
+          change: 'Complete more quizzes',
+          color: 'bg-purple-500',
+          icon: Trophy
+        },
+        {
+          title: 'Reward Points',
+          value: (walletBalance || 0).toString(),
           change: 'Available balance',
           color: 'bg-orange-500',
           icon: Wallet
         }
       ])
     } else {
-      // Show loading state if API data not available
+      // No data available - show defaults
       setUserStats([
-        { title: 'Quizzes Completed', value: '0', change: 'Loading...', color: 'bg-blue-500', icon: BookOpen },
-        { title: 'Average Score', value: '0%', change: 'Loading...', color: 'bg-green-500', icon: Target },
-        { title: 'Current Rank', value: '-', change: 'Loading...', color: 'bg-purple-500', icon: Trophy },
-        { title: 'Reward Points', value: '0', change: 'Loading...', color: 'bg-orange-500', icon: Wallet }
+        {
+          title: 'Quizzes Completed',
+          value: '0',
+          change: '0 total attempts',
+          color: 'bg-blue-500',
+          icon: BookOpen
+        },
+        {
+          title: 'Average Score',
+          value: '0%',
+          change: 'No exams completed',
+          color: 'bg-green-500',
+          icon: Target
+        },
+        {
+          title: 'Current Rank',
+          value: 'Not ranked',
+          change: 'Complete quizzes to get ranked',
+          color: 'bg-purple-500',
+          icon: Trophy
+        },
+        {
+          title: 'Reward Points',
+          value: (walletBalance || 0).toString(),
+          change: 'Available balance',
+          color: 'bg-orange-500',
+          icon: Wallet
+        }
       ])
     }
-  }, [analyticsData, dashboardSummary, userRankData])
+  }, [examHistory, dashboardSummary, walletBalance])
 
   const handleStartExam = async (exam) => {
     try {
@@ -589,30 +626,12 @@ const UserDashboard = () => {
           </button>
 
           <button
-            onClick={() => navigate('/exam-history')}
-            className="p-4 bg-green-50 rounded-lg hover:bg-green-100 transition-colors text-left"
-          >
-            <History className="w-8 h-8 text-green-600 mb-2" />
-            <h3 className="font-semibold text-gray-900">Exam History</h3>
-            <p className="text-sm text-gray-600">View past attempts</p>
-          </button>
-
-          <button
             onClick={() => navigate('/reward-wallet')}
             className="p-4 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors text-left"
           >
             <Wallet className="w-8 h-8 text-purple-600 mb-2" />
-            <h3 className="font-semibold text-gray-900">Reward Wallet</h3>
+            <h3 className="font-semibold text-gray-900">Transaction</h3>
             <p className="text-sm text-gray-600">Manage your earnings</p>
-          </button>
-
-          <button
-            onClick={() => navigate('/leaderboard')}
-            className="p-4 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors text-left"
-          >
-            <Trophy className="w-8 h-8 text-orange-600 mb-2" />
-            <h3 className="font-semibold text-gray-900">Leaderboard</h3>
-            <p className="text-sm text-gray-600">See your ranking</p>
           </button>
 
           <button
@@ -970,55 +989,7 @@ const UserDashboard = () => {
             </div>
           </div>
         </div>
-
-        <div className="bg-white rounded-xl p-6 card-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Top Performers</h3>
-            <button
-              onClick={() => navigate('/leaderboard')}
-              className="text-blue-600 hover:text-blue-700"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
-          {topUsersData.length > 0 ? (
-            <div className="space-y-3">
-              {topUsersData.slice(0, 5).map((user, index) => (
-                <div key={user.id || user._id || index} className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50">
-                  <div className="flex items-center space-x-3">
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                      index === 0 ? 'bg-yellow-100 text-yellow-800' :
-                      index === 1 ? 'bg-gray-100 text-gray-800' :
-                      index === 2 ? 'bg-orange-100 text-orange-800' :
-                      'bg-blue-100 text-blue-800'
-                    }`}>
-                      {index + 1}
-                    </div>
-                    <div>
-                      <div className="font-medium text-gray-900 text-sm">{user.name || user.username || 'Anonymous'}</div>
-                      <div className="text-xs text-gray-500">{user.score || 0} points</div>
-                    </div>
-                  </div>
-                  {index < 3 && (
-                    <Trophy className={`w-4 h-4 ${
-                      index === 0 ? 'text-yellow-500' :
-                      index === 1 ? 'text-gray-500' :
-                      'text-orange-500'
-                    }`} />
-
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center text-gray-500 text-sm">
-              <Trophy className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-              <p>No leaderboard data available</p>
-            </div>
-          )}
-        </div>
       </div>
-      */}
 
       {/* Quiz Modal */}
       {selectedQuiz && (
@@ -1030,10 +1001,9 @@ const UserDashboard = () => {
             handleStartExam(exam)
           }}
         />
-      )
-      }
+      )}
 
-      {/* Answer Key Modal */}
+      {/* Answer Key Modal */}      {/* Answer Key Modal */}
       {
         showAnswerKeyModal && selectedExam && (
           <AnswerKeyViewer

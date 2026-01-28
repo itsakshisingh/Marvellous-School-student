@@ -57,15 +57,15 @@ const Register = () => {
     }
 
     // Teacher specific validation
-    if (formData.role === 'teacher') {
+    if (formData.role === 'teacher' || formData.role === 'manager') {
       if (!formData.phone.trim()) {
-        setError('Phone number is required for teachers')
+        setError(`Phone number is required for ${formData.role}s`)
         setLoading(false)
         return
       }
 
       if (!formData.dob) {
-        setError('Date of Birth is required for teachers')
+        setError(`Date of Birth is required for ${formData.role}s`)
         setLoading(false)
         return
       }
@@ -185,6 +185,21 @@ const Register = () => {
             dob: formData.dob
           })
         })
+      } else if (formData.role === 'manager') {
+        // Manager registration with phone and dob
+        response = await fetch('https://a2.onetradebot.com/api/auth/register-manager', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            name: formData.name,
+            email: formData.email,
+            password: formData.password,
+            phone: formData.phone,
+            dob: formData.dob
+          })
+        })
       } else {
         // Parent registration (no phone/dob required)
         response = await fetch('https://a2.onetradebot.com/api/auth/register', {
@@ -282,9 +297,10 @@ const Register = () => {
                   onChange={handleChange}
                   className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 >
-                  <option value="teacher">Teacher</option>
+                  {/* <option value="teacher">Teacher</option> */}
                   <option value="student">Student</option>
                   <option value="parent">Parent</option>
+                  {/* <option value="manager">Institute Manager</option> */}
                 </select>
               </div>
             </div>
@@ -330,8 +346,8 @@ const Register = () => {
               </div>
             </div>
 
-            {/* Teacher-specific fields */}
-            {formData.role === 'teacher' && (
+            {/* Teacher and Manager specific fields */}
+            {(formData.role === 'teacher' || formData.role === 'manager') && (
               <>
                 {/* Phone Field */}
                 <div>

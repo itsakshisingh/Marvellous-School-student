@@ -1,24 +1,17 @@
 import { useState, useEffect } from 'react'
-import { 
-  Plus, 
-  Search, 
-  Filter, 
-  Edit, 
-  Trash2, 
-  Eye,
+import {
+  Search,
+  Filter,
+  Edit,
+  Trash2,
   Users,
   Mail,
   Phone,
-  Calendar,
-  BookOpen,
   Award,
   CheckCircle,
   XCircle,
-  Clock,
+  X,
   MoreVertical,
-  Download,
-  Upload,
-  Star,
   UserPlus,
   RefreshCw
 } from 'lucide-react'
@@ -38,10 +31,7 @@ const Teachers = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [stats, setStats] = useState({
-    totalTeachers: 0,
-    activeTeachers: 0,
-    pendingApproval: 0,
-    avgRating: 0.0
+    totalTeachers: 0
   })
   const [pagination, setPagination] = useState({
     currentPage: 1,
@@ -57,6 +47,12 @@ const Teachers = () => {
       return storedToken
     }
     return 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5NjM2MzVjNzM1YWM1NGExMWVlNjQ2MyIsInJvbGUiOiJzdXBlcl9hZG1pbiIsImlhdCI6MTc2ODIwMDc2MywiZXhwIjoxNzY4MjAxNjYzfQ.uukY74f-aVfJGA3PPqKepPrDb7p4cAYIZyB6rclRlco'
+  }
+
+  // Function to get user role
+  const getUserRole = () => {
+    const user = JSON.parse(localStorage.getItem('user') || '{}')
+    return user?.role || 'super_admin'
   }
 
   // Fetch teacher statistics
@@ -90,7 +86,65 @@ const Teachers = () => {
     try {
       setLoading(true)
       const token = getAuthToken()
-      
+      const userRole = getUserRole()
+
+      // Check if user is Manager - use different API endpoint
+      if (userRole === 'manager') {
+        const response = await fetch('https://a2.onetradebot.com/api/auth/my-teachers', {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          console.log('Manager teachers data received:', data)
+
+          // Transform data to match UI format
+          const transformedTeachers = data.teachers.map(teacher => ({
+            id: teacher._id,
+            name: teacher.name,
+            email: teacher.email,
+            phone: teacher.phone || '+1 (555) 000-0000',
+            avatar: teacher.avatar || teacher.name.split(' ').map(n => n[0]).join('').toUpperCase(),
+            department: teacher.department || 'General',
+            subjects: teacher.subjects || ['General Studies'],
+            status: teacher.isActive ? 'active' : 'pending',
+            joinedDate: new Date(teacher.createdAt).toLocaleDateString(),
+            experience: teacher.experience || '1 year',
+            rating: teacher.rating || 4.0,
+            studentsCount: teacher.studentsCount || 0,
+            quizzesCreated: teacher.quizzesCreated || 0,
+            approvalRate: teacher.approvalRate || 0,
+            lastActive: teacher.lastActive || 'Unknown',
+            bio: teacher.bio || 'No bio available',
+            qualifications: teacher.qualifications || ['Bachelor\'s Degree'],
+            location: teacher.location || 'Not specified'
+          }))
+
+          setTeachers(transformedTeachers)
+
+          // Set stats for manager
+          setStats({
+            totalTeachers: data.teachers.length
+          })
+
+          setError('')
+          setLoading(false)
+          return
+        } else {
+          const errorData = await response.json().catch(() => ({ message: 'Unknown error' }))
+          console.error('Failed to fetch manager teachers:', response.status, errorData)
+          setError(`Failed to fetch teachers: ${errorData.message || response.statusText}`)
+          setTeachers([])
+          setLoading(false)
+          return
+        }
+      }
+
+      // For other roles (super_admin, admin) - use existing API
       // Build query parameters
       const queryParams = new URLSearchParams({
         limit: pagination.limit.toString(),
@@ -119,7 +173,7 @@ const Teachers = () => {
       if (response.ok) {
         const data = await response.json()
         console.log('Teachers data received:', data)
-        
+
         // Transform data to match UI format
         const transformedTeachers = data.teachers.map(teacher => ({
           id: teacher._id,
@@ -149,7 +203,7 @@ const Teachers = () => {
         const errorData = await response.json().catch(() => ({ message: 'Unknown error' }))
         console.error('Failed to fetch teachers:', response.status, errorData)
         setError(`Failed to fetch teachers: ${errorData.message || response.statusText}`)
-        
+
         // Fallback to mock data on error
         setTeachers(mockTeachers)
       }
@@ -276,10 +330,10 @@ const Teachers = () => {
   // Fetch data when filters change
   useEffect(() => {
     if (filterStatus !== 'all' || filterDepartment !== 'all' || searchTerm.trim()) {
-      fetchTeachers(1, { 
-        status: filterStatus, 
-        department: filterDepartment, 
-        search: searchTerm.trim() 
+      fetchTeachers(1, {
+        status: filterStatus,
+        department: filterDepartment,
+        search: searchTerm.trim()
       })
     } else {
       fetchTeachers(1)
@@ -325,7 +379,14 @@ const Teachers = () => {
   const handleUpdateTeacher = async (teacherId, updateData) => {
     try {
       const token = getAuthToken()
-      const response = await fetch(`https://a2.onetradebot.com/api/users/teacher-update/${teacherId}`, {
+      const userRole = getUserRole()
+
+      // Use Manager-specific API if user is Manager
+      const apiUrl = userRole === 'manager'
+        ? `https://a2.onetradebot.com/api/auth/my-teachers/${teacherId}`
+        : `https://a2.onetradebot.com/api/users/teacher-update/${teacherId}`
+
+      const response = await fetch(apiUrl, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -337,29 +398,34 @@ const Teachers = () => {
       if (response.ok) {
         const data = await response.json()
         console.log('Teacher updated successfully:', data)
-        
+
         // Update the teacher in the list
-        setTeachers(prevTeachers => 
-          prevTeachers.map(teacher => 
-            teacher.id === teacherId 
+        setTeachers(prevTeachers =>
+          prevTeachers.map(teacher =>
+            teacher.id === teacherId
               ? {
-                  ...teacher,
-                  name: data.teacher.name,
-                  email: data.teacher.email,
-                  department: data.teacher.department || teacher.department,
-                  subjects: data.teacher.subjects || teacher.subjects,
-                  phone: data.teacher.phone || teacher.phone,
-                  status: data.teacher.isActive ? 'active' : 'inactive',
-                  bio: data.teacher.bio || teacher.bio,
-                  avatar: data.teacher.name.split(' ').map(n => n[0]).join('').toUpperCase()
-                }
+                ...teacher,
+                name: data.teacher?.name || updateData.name,
+                email: data.teacher?.email || updateData.email,
+                department: data.teacher?.department || teacher.department,
+                subjects: data.teacher?.subjects || teacher.subjects,
+                phone: data.teacher?.phone || updateData.phone,
+                status: (data.teacher?.isActive || updateData.isActive) ? 'active' : 'inactive',
+                bio: data.teacher?.bio || teacher.bio,
+                avatar: (data.teacher?.name || updateData.name).split(' ').map(n => n[0]).join('').toUpperCase()
+              }
               : teacher
           )
         )
 
-        // Refresh stats to reflect changes
-        fetchTeacherStats()
-        return { success: true, message: data.message }
+        // Refresh data
+        if (userRole === 'manager') {
+          fetchTeachers()
+        } else {
+          fetchTeacherStats()
+        }
+
+        return { success: true, message: data.message || 'Teacher updated successfully' }
       } else {
         const errorData = await response.json().catch(() => ({ message: 'Update failed' }))
         console.error('Failed to update teacher:', errorData)
@@ -375,10 +441,18 @@ const Teachers = () => {
   const handleDeleteTeacher = async (teacherId, teacherName, forceDelete = false) => {
     try {
       const token = getAuthToken()
-      const url = forceDelete 
-        ? `https://a2.onetradebot.com/api/users/teacher-delete/${teacherId}?forceDelete=true`
-        : `https://a2.onetradebot.com/api/users/teacher-delete/${teacherId}`
-        
+      const userRole = getUserRole()
+
+      // Use Manager-specific API if user is Manager
+      let url
+      if (userRole === 'manager') {
+        url = `https://a2.onetradebot.com/api/auth/my-teachers/${teacherId}`
+      } else {
+        url = forceDelete
+          ? `https://a2.onetradebot.com/api/users/teacher-delete/${teacherId}?forceDelete=true`
+          : `https://a2.onetradebot.com/api/users/teacher-delete/${teacherId}`
+      }
+
       const response = await fetch(url, {
         method: 'DELETE',
         headers: {
@@ -390,32 +464,37 @@ const Teachers = () => {
       if (response.ok) {
         const data = await response.json()
         console.log('Teacher deleted successfully:', data)
-        
+
         // Remove teacher from the list
         setTeachers(prevTeachers => prevTeachers.filter(teacher => teacher.id !== teacherId))
-        
-        // Refresh stats to reflect changes
-        fetchTeacherStats()
-        return { success: true, message: data.message }
+
+        // Refresh data
+        if (userRole === 'manager') {
+          fetchTeachers()
+        } else {
+          fetchTeacherStats()
+        }
+
+        return { success: true, message: data.message || 'Teacher deleted successfully' }
       } else {
         const errorData = await response.json().catch(() => ({ message: 'Delete failed' }))
-        
-        // If teacher has dependencies, show confirmation dialog
-        if (errorData.dependencies) {
+
+        // If teacher has dependencies, show confirmation dialog (only for non-manager roles)
+        if (errorData.dependencies && userRole !== 'manager') {
           const confirmDelete = window.confirm(
             `${teacherName} has associated data:\n` +
             `- ${errorData.dependencies.quizzes || 0} quizzes\n` +
             `- ${errorData.dependencies.students || 0} students\n\n` +
             `Are you sure you want to permanently delete this teacher?`
           )
-          
+
           if (confirmDelete) {
             return handleDeleteTeacher(teacherId, teacherName, true)
           } else {
             return { success: false, message: 'Delete cancelled by user' }
           }
         }
-        
+
         console.error('Failed to delete teacher:', errorData)
         return { success: false, message: errorData.message || 'Failed to delete teacher' }
       }
@@ -427,29 +506,11 @@ const Teachers = () => {
 
   // Stats configuration with real data
   const statsConfig = [
-    { 
-      title: 'Total Teachers', 
-      value: loading ? 'Loading...' : stats.totalTeachers.toString(), 
-      color: 'bg-blue-500', 
-      icon: Users 
-    },
-    { 
-      title: 'Active Teachers', 
-      value: loading ? 'Loading...' : stats.activeTeachers.toString(), 
-      color: 'bg-green-500', 
-      icon: CheckCircle 
-    },
-    { 
-      title: 'Pending Approval', 
-      value: loading ? 'Loading...' : stats.pendingApproval.toString(), 
-      color: 'bg-yellow-500', 
-      icon: Clock 
-    },
-    { 
-      title: 'Avg Rating', 
-      value: loading ? 'Loading...' : stats.avgRating.toString(), 
-      color: 'bg-purple-500', 
-      icon: Star 
+    {
+      title: 'Total Teachers',
+      value: loading ? 'Loading...' : stats.totalTeachers.toString(),
+      color: 'bg-blue-500',
+      icon: Users
     }
   ]
 
@@ -473,8 +534,8 @@ const Teachers = () => {
 
   const filteredTeachers = teachers.filter(teacher => {
     const matchesSearch = teacher.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         teacher.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         teacher.department.toLowerCase().includes(searchTerm.toLowerCase())
+      teacher.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      teacher.department.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesStatus = filterStatus === 'all' || teacher.status === filterStatus
     const matchesDepartment = filterDepartment === 'all' || teacher.department === filterDepartment
     return matchesSearch && matchesStatus && matchesDepartment
@@ -486,10 +547,10 @@ const Teachers = () => {
       // Try to fetch fresh details from API
       const teacherId = teacher.id || teacher._id
       console.log('Using teacher ID:', teacherId)
-      
+
       const result = await handleGetTeacherDetails(teacherId)
       console.log('API result:', result)
-      
+
       if (result.success) {
         console.log('Setting selectedTeacher from API:', result.data)
         setSelectedTeacher(result.data)
@@ -498,7 +559,7 @@ const Teachers = () => {
         console.log('Setting selectedTeacher from fallback:', teacher)
         setSelectedTeacher(teacher)
       }
-      
+
       console.log('Opening modal...')
       setShowDetailsModal(true)
     } catch (error) {
@@ -546,15 +607,7 @@ const Teachers = () => {
           )}
         </div>
         <div className="flex items-center space-x-3 mt-4 sm:mt-0">
-          <button className="flex items-center space-x-2 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-            <Upload className="w-4 h-4" />
-            <span>Import</span>
-          </button>
-          <button className="flex items-center space-x-2 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
-            <Download className="w-4 h-4" />
-            <span>Export</span>
-          </button>
-          <button 
+          <button
             onClick={refreshAllData}
             disabled={loading}
             className="flex items-center space-x-2 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
@@ -573,7 +626,7 @@ const Teachers = () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {statsConfig.map((stat, index) => {
           const Icon = stat.icon
           return (
@@ -650,23 +703,11 @@ const Teachers = () => {
                 <div className="flex-1">
                   <h3 className="font-semibold text-gray-900">{teacher.name}</h3>
                   <p className="text-sm text-gray-600">{teacher.department}</p>
-                  <div className="flex items-center space-x-1 mt-1">
-                    <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                    <span className="text-sm font-medium text-gray-700">{teacher.rating}</span>
-                  </div>
                 </div>
               </div>
-              <div className="flex items-center space-x-2">
-                <div className="flex items-center space-x-1">
-                  {getStatusIcon(teacher.status)}
-                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(teacher.status)}`}>
-                    {teacher.status}
-                  </span>
-                </div>
-                <button className="p-1 hover:bg-gray-100 rounded transition-colors">
-                  <MoreVertical className="w-4 h-4 text-gray-400" />
-                </button>
-              </div>
+              <button className="p-1 hover:bg-gray-100 rounded transition-colors">
+                <MoreVertical className="w-4 h-4 text-gray-400" />
+              </button>
             </div>
 
             {/* Contact Info */}
@@ -693,50 +734,22 @@ const Teachers = () => {
               </div>
             </div>
 
-            {/* Stats */}
-            <div className="grid grid-cols-3 gap-3 mb-4">
-              <div className="text-center">
-                <p className="text-lg font-bold text-gray-900">{teacher.studentsCount}</p>
-                <p className="text-xs text-gray-600">Students</p>
-              </div>
-              <div className="text-center">
-                <p className="text-lg font-bold text-gray-900">{teacher.quizzesCreated}</p>
-                <p className="text-xs text-gray-600">Quizzes</p>
-              </div>
-              <div className="text-center">
-                <p className="text-lg font-bold text-gray-900">{teacher.approvalRate}%</p>
-                <p className="text-xs text-gray-600">Approval</p>
-              </div>
-            </div>
-
             {/* Actions */}
-            <div className="flex items-center space-x-2 pt-4 border-t border-gray-200">
-              <button 
-                onClick={() => handleViewDetails(teacher)}
-                className="flex-1 flex items-center justify-center space-x-1 py-2 px-3 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 transition-colors"
-              >
-                <Eye className="w-4 h-4" />
-                <span className="text-sm">View Details</span>
-              </button>
-              <button 
+            <div className="flex items-center justify-end space-x-2 pt-4 border-t border-gray-200">
+              <button
                 onClick={() => handleEditTeacher(teacher)}
                 className="flex items-center justify-center p-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
                 title="Edit Teacher"
               >
                 <Edit className="w-4 h-4" />
               </button>
-              <button 
+              <button
                 onClick={() => handleDeleteTeacherClick(teacher)}
                 className="flex items-center justify-center p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                 title="Delete Teacher"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
-            </div>
-
-            {/* Last Activity */}
-            <div className="mt-3 text-xs text-gray-500 text-center">
-              Last active: {teacher.lastActive}
             </div>
           </div>
         ))}
@@ -753,7 +766,7 @@ const Teachers = () => {
               : 'Start by adding your first teacher to the platform.'
             }
           </p>
-          <button 
+          <button
             onClick={() => setShowAddModal(true)}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
           >
@@ -775,7 +788,7 @@ const Teachers = () => {
                 <XCircle className="w-5 h-5 text-gray-400" />
               </button>
             </div>
-            
+
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -863,7 +876,7 @@ const Teachers = () => {
                 <XCircle className="w-5 h-5 text-gray-400" />
               </button>
             </div>
-            
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Profile Section */}
               <div className="lg:col-span-1">
@@ -873,12 +886,8 @@ const Teachers = () => {
                   </div>
                   <h3 className="text-xl font-semibold text-gray-900">{selectedTeacher.name || 'Unknown Teacher'}</h3>
                   <p className="text-gray-600">{selectedTeacher.department || 'General'}</p>
-                  <div className="flex items-center justify-center space-x-1 mt-2">
-                    <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                    <span className="font-medium text-gray-700">{selectedTeacher.rating || 4.0}</span>
-                  </div>
                 </div>
-                
+
                 <div className="space-y-4">
                   <div>
                     <h4 className="font-medium text-gray-900 mb-2">Contact Information</h4>
@@ -901,7 +910,7 @@ const Teachers = () => {
                 <div>
                   <h4 className="font-medium text-gray-900 mb-3">Overview</h4>
                   <p className="text-gray-600 mb-4">{selectedTeacher.bio || 'No bio available'}</p>
-                  
+
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
                       <span className="font-medium text-gray-700">Experience:</span>
@@ -949,7 +958,7 @@ const Teachers = () => {
 
                 <div>
                   <h4 className="font-medium text-gray-900 mb-3">Performance Statistics</h4>
-                  <div className="grid grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 gap-4">
                     <div className="text-center p-3 bg-blue-50 rounded-lg">
                       <p className="text-2xl font-bold text-blue-600">{selectedTeacher.studentsCount || 0}</p>
                       <p className="text-sm text-gray-600">Students</p>
@@ -957,14 +966,6 @@ const Teachers = () => {
                     <div className="text-center p-3 bg-green-50 rounded-lg">
                       <p className="text-2xl font-bold text-green-600">{selectedTeacher.quizzesCreated || 0}</p>
                       <p className="text-sm text-gray-600">Quizzes</p>
-                    </div>
-                    <div className="text-center p-3 bg-purple-50 rounded-lg">
-                      <p className="text-2xl font-bold text-purple-600">{selectedTeacher.approvalRate || 0}%</p>
-                      <p className="text-sm text-gray-600">Approval Rate</p>
-                    </div>
-                    <div className="text-center p-3 bg-yellow-50 rounded-lg">
-                      <p className="text-2xl font-bold text-yellow-600">{selectedTeacher.rating || 4.0}</p>
-                      <p className="text-sm text-gray-600">Rating</p>
                     </div>
                   </div>
                 </div>
@@ -978,7 +979,7 @@ const Teachers = () => {
               >
                 Close
               </button>
-              <button 
+              <button
                 onClick={() => {
                   setShowDetailsModal(false)
                   handleEditTeacher(selectedTeacher)
@@ -999,17 +1000,17 @@ const Teachers = () => {
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-semibold text-gray-900">Edit Teacher</h2>
               <button
-                onClick={() => {setShowEditModal(false); setEditingTeacher(null)}}
+                onClick={() => { setShowEditModal(false); setEditingTeacher(null) }}
                 className="p-1 hover:bg-gray-100 rounded transition-colors"
               >
                 <XCircle className="w-5 h-5 text-gray-400" />
               </button>
             </div>
-            
-            <EditTeacherForm 
+
+            <EditTeacherForm
               teacher={editingTeacher}
               onSave={handleUpdateTeacher}
-              onCancel={() => {setShowEditModal(false); setEditingTeacher(null)}}
+              onCancel={() => { setShowEditModal(false); setEditingTeacher(null) }}
             />
           </div>
         </div>
@@ -1022,12 +1023,9 @@ const Teachers = () => {
 const EditTeacherForm = ({ teacher, onSave, onCancel }) => {
   const [formData, setFormData] = useState({
     name: teacher?.name || '',
-    email: teacher?.email || '',
     phone: teacher?.phone || '',
-    department: teacher?.department || 'Mathematics',
-    subjects: Array.isArray(teacher?.subjects) ? teacher.subjects.join(', ') : '',
-    bio: teacher?.bio || '',
-    isActive: teacher?.status === 'active'
+    dob: teacher?.dob || '',
+    password: ''
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -1046,20 +1044,30 @@ const EditTeacherForm = ({ teacher, onSave, onCancel }) => {
       return
     }
 
-    if (!formData.email.trim()) {
-      setError('Email is required')
+    if (!formData.phone.trim()) {
+      setError('Phone is required')
       setLoading(false)
       return
     }
 
     try {
       const updateData = {
-        ...formData,
-        subjects: formData.subjects.split(',').map(s => s.trim()).filter(s => s)
+        name: formData.name,
+        phone: formData.phone
+      }
+
+      // Add DOB if provided
+      if (formData.dob) {
+        updateData.dob = formData.dob
+      }
+
+      // Add password if provided
+      if (formData.password) {
+        updateData.password = formData.password
       }
 
       const result = await onSave(teacher.id, updateData)
-      
+
       if (result.success) {
         setSuccess('Teacher updated successfully!')
         setTimeout(() => {
@@ -1103,7 +1111,7 @@ const EditTeacherForm = ({ teacher, onSave, onCancel }) => {
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
           <input
             type="text"
             name="name"
@@ -1111,88 +1119,45 @@ const EditTeacherForm = ({ teacher, onSave, onCancel }) => {
             onChange={handleChange}
             required
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-            placeholder="Dr. John Doe"
+            placeholder="Rahul Verma"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Phone *</label>
           <input
-            type="email"
-            name="email"
-            value={formData.email}
+            type="tel"
+            name="phone"
+            value={formData.phone}
             onChange={handleChange}
             required
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-            placeholder="john.doe@school.edu"
+            placeholder="9876543210"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Phone</label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Date of Birth</label>
           <input
-            type="tel"
-            name="phone"
-            value={formData.phone}
+            type="date"
+            name="dob"
+            value={formData.dob}
             onChange={handleChange}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-            placeholder="+1 (555) 123-4567"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Department</label>
-          <select 
-            name="department"
-            value={formData.department}
+          <label className="block text-sm font-medium text-gray-700 mb-2">New Password</label>
+          <input
+            type="password"
+            name="password"
+            value={formData.password}
             onChange={handleChange}
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-          >
-            <option value="Mathematics">Mathematics</option>
-            <option value="Science">Science</option>
-            <option value="Literature">Literature</option>
-            <option value="History">History</option>
-            <option value="Arts">Arts</option>
-            <option value="Physical Education">Physical Education</option>
-          </select>
+            placeholder="Leave blank to keep current"
+          />
         </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">Subjects (comma-separated)</label>
-        <input
-          type="text"
-          name="subjects"
-          value={formData.subjects}
-          onChange={handleChange}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-          placeholder="Calculus, Algebra, Statistics"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">Bio</label>
-        <textarea
-          name="bio"
-          value={formData.bio}
-          onChange={handleChange}
-          placeholder="Brief description of teaching experience and expertise..."
-          rows="3"
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-        />
-      </div>
-
-      <div className="flex items-center">
-        <input
-          type="checkbox"
-          name="isActive"
-          checked={formData.isActive}
-          onChange={handleChange}
-          className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-        />
-        <label className="ml-2 block text-sm text-gray-700">
-          Active (Teacher can login and create content)
-        </label>
       </div>
 
       <div className="flex items-center space-x-3 pt-4">
@@ -1217,22 +1182,6 @@ const EditTeacherForm = ({ teacher, onSave, onCancel }) => {
             'Update Teacher'
           )}
         </button>
-      </div>
-
-      {/* API Integration Info */}
-      <div className="mt-4 bg-green-50 border border-green-200 rounded-lg p-3">
-        <div className="flex items-start space-x-2">
-          <div className="w-2 h-2 rounded-full bg-green-500 mt-2 flex-shrink-0"></div>
-          <div>
-            <h4 className="text-sm font-medium text-green-900 mb-1">Update API Integration</h4>
-            <p className="text-xs text-green-700">
-              Connected to: <code className="bg-green-100 px-1 rounded">PUT /api/users/teacher-update/:id</code>
-            </p>
-            <p className="text-xs text-green-600 mt-1">
-              Teacher ID: {teacher?.id}
-            </p>
-          </div>
-        </div>
       </div>
     </form>
   )
