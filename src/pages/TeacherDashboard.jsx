@@ -38,44 +38,134 @@ const TeacherDashboard = () => {
   const fetchDashboardData = async () => {
     try {
       setError(null)
+      const token = localStorage.getItem('accessToken')
 
-      // Set all stats to 0
+      if (!token) {
+        setError('No authentication token found')
+        return
+      }
+
+      // Get current user ID from token
+      let currentUserId = null
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]))
+        currentUserId = payload.id
+      } catch (e) {
+        console.error('Failed to decode token:', e)
+      }
+
+      // Fetch my quizzes
+      let myQuizzesCount = 0
+      let recentQuizzesList = []
+      let upcomingExamsList = []
+      try {
+        const quizzesRes = await fetch(`${API_BASE_URL}/exams/list`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (quizzesRes.ok) {
+          const quizzes = await quizzesRes.json()
+          // Filter exams created by current user
+          const myQuizzes = quizzes.filter(exam =>
+            exam.createdBy === currentUserId || exam.createdBy?._id === currentUserId
+          )
+          myQuizzesCount = myQuizzes.length
+
+          // Get recent quizzes (last 5)
+          recentQuizzesList = myQuizzes
+            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+            .slice(0, 5)
+
+          // Get upcoming scheduled exams
+          const now = new Date()
+          upcomingExamsList = myQuizzes
+            .filter(exam => exam.startTime && new Date(exam.startTime) > now)
+            .sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
+            .slice(0, 5)
+        }
+      } catch (err) {
+        console.error('Error fetching quizzes:', err)
+      }
+
+      // Fetch questions count
+      let questionsCount = 0
+      try {
+        const questionsRes = await fetch(`${API_BASE_URL}/questions/filter`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (questionsRes.ok) {
+          const questions = await questionsRes.json()
+          // Filter questions created by current user
+          const myQuestions = questions.filter(q =>
+            q.createdBy === currentUserId || q.createdBy?._id === currentUserId
+          )
+          questionsCount = myQuestions.length
+        }
+      } catch (err) {
+        console.error('Error fetching questions:', err)
+      }
+
+      // Fetch exam attempts history for stats
+      let totalStudents = 0
+      let averageScore = 0
+      let pendingReview = 0
+      try {
+        // Fetch exam results for teacher's exams
+        const attemptsRes = await fetch(`${API_BASE_URL}/exam-attempts/teacher-stats`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (attemptsRes.ok) {
+          const statsData = await attemptsRes.json()
+          totalStudents = statsData.totalStudents || 0
+          averageScore = statsData.averageScore || 0
+          pendingReview = statsData.pendingReview || 0
+        }
+      } catch (err) {
+        console.error('Error fetching teacher stats:', err)
+        // Fallback: try to calculate from exam list
+      }
+
+      // Calculate this week's new quizzes
+      const oneWeekAgo = new Date()
+      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7)
+      const thisWeekQuizzes = recentQuizzesList.filter(q =>
+        new Date(q.createdAt) > oneWeekAgo
+      ).length
+
+      // Set stats with real data
       setStats([
         {
           title: 'My Quizzes',
-          value: '0',
-          change: '+0 this week',
+          value: myQuizzesCount.toString(),
+          change: `+${thisWeekQuizzes} this week`,
           icon: FileText,
           color: 'bg-blue-500'
         },
         {
-          title: 'Total Students',
-          value: '0',
-          change: '+0 this month',
+          title: 'Total Questions',
+          value: questionsCount.toString(),
+          change: 'Created by you',
           icon: Users,
           color: 'bg-green-500'
         },
         {
           title: 'Pending Review',
-          value: '0',
-          change: '0 approved today',
+          value: pendingReview.toString(),
+          change: `${pendingReview > 0 ? pendingReview + ' need attention' : 'All reviewed'}`,
           icon: Clock,
           color: 'bg-yellow-500'
         },
         {
           title: 'Average Score',
-          value: '0%',
-          change: '+0% improvement',
+          value: averageScore > 0 ? `${averageScore.toFixed(1)}%` : '0%',
+          change: averageScore > 70 ? 'Good performance' : 'Needs improvement',
           icon: Award,
           color: 'bg-purple-500'
         }
       ])
 
-      // Set empty data for all sections
-      setPerformanceData([])
-      setQuizTypeData([])
-      setRecentQuizzes([])
-      setUpcomingExams([])
+      // Set recent quizzes and upcoming exams
+      setRecentQuizzes(recentQuizzesList)
+      setUpcomingExams(upcomingExamsList)
 
     } catch (err) {
       console.error('Error:', err)
@@ -216,8 +306,9 @@ const TeacherDashboard = () => {
         })}
       </div>
 
+      {/* Recent Quizzes and Upcoming Exams - COMMENTED OUT */}
+      {/*
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent Quizzes */}
         <div className="bg-white rounded-xl p-6 card-shadow">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-semibold text-gray-900">Recent Quizzes</h3>
@@ -280,7 +371,6 @@ const TeacherDashboard = () => {
           </div>
         </div>
 
-        {/* Upcoming Exams */}
         <div className="bg-white rounded-xl p-6 card-shadow">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-semibold text-gray-900">Upcoming Exams</h3>
@@ -328,6 +418,7 @@ const TeacherDashboard = () => {
           </div>
         </div>
       </div>
+      */}
 
       {/* Quick Actions */}
       <div className="bg-white rounded-xl p-6 card-shadow">
@@ -359,7 +450,7 @@ const TeacherDashboard = () => {
             className="flex flex-col items-center p-4 border border-gray-200 rounded-lg hover:border-yellow-300 hover:bg-yellow-50 transition-colors"
           >
             <TrendingUp className="w-8 h-8 text-yellow-600 mb-2" />
-            <span className="text-sm font-medium text-gray-900">View Analytics</span>
+            <span className="text-sm font-medium text-gray-900">Exams Results</span>
           </button>
         </div>
       </div>

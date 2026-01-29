@@ -18,7 +18,7 @@ import { useAuth } from '../contexts/AuthContext'
 const CreateSubject = () => {
   const navigate = useNavigate()
   const { user } = useAuth()
-  
+
   const [formData, setFormData] = useState({
     name: '',
     category: '',
@@ -32,8 +32,12 @@ const CreateSubject = () => {
   const [editingSubject, setEditingSubject] = useState(null)
   const [editFormData, setEditFormData] = useState({
     name: '',
+    category: '',
+    subCategory: '',
     description: ''
   })
+  const [editSubcategories, setEditSubcategories] = useState([])
+  const [editSubcategoriesLoading, setEditSubcategoriesLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [subjectsLoading, setSubjectsLoading] = useState(false)
   const [allSubjectsLoading, setAllSubjectsLoading] = useState(false)
@@ -56,7 +60,7 @@ const CreateSubject = () => {
     try {
       setCategoriesLoading(true)
       const token = getToken()
-      
+
       const response = await fetch(`${API_BASE_URL}/categories/list`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -83,11 +87,11 @@ const CreateSubject = () => {
       setSubcategories([])
       return
     }
-    
+
     try {
       setSubcategoriesLoading(true)
       const token = getToken()
-      
+
       console.log('🔍 Fetching subcategories for category:', categoryId)
       const response = await fetch(`${API_BASE_URL}/sub-categories/by-category/${categoryId}`, {
         headers: {
@@ -120,7 +124,7 @@ const CreateSubject = () => {
     try {
       setAllSubjectsLoading(true)
       const token = getToken()
-      
+
       const response = await fetch(`${API_BASE_URL}/subjects/all`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -145,11 +149,11 @@ const CreateSubject = () => {
   // Fetch subjects by category and subcategory
   const fetchSubjects = async (categoryId, subCategoryId) => {
     if (!categoryId || !subCategoryId) return
-    
+
     try {
       setSubjectsLoading(true)
       const token = getToken()
-      
+
       const response = await fetch(`${API_BASE_URL}/subjects/by-category-sub/${categoryId}/${subCategoryId}`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -174,24 +178,24 @@ const CreateSubject = () => {
   // Create subject
   const handleSubmit = async (e) => {
     e.preventDefault()
-    
+
     if (!validateForm()) {
       return
     }
-    
+
     setLoading(true)
     setError('')
-    
+
     try {
       const token = getToken()
-      
+
       const payload = {
         name: formData.name,
         category: formData.category,
         subCategory: formData.subCategory,
         description: formData.description
       }
-      
+
       const response = await fetch(`${API_BASE_URL}/subjects/create`, {
         method: 'POST',
         headers: {
@@ -200,7 +204,7 @@ const CreateSubject = () => {
         },
         body: JSON.stringify(payload)
       })
-      
+
       if (response.ok) {
         setSuccess(true)
         setFormData({
@@ -210,17 +214,17 @@ const CreateSubject = () => {
           description: ''
         })
         setSubcategories([])
-        
+
         // Refresh subjects list if category and subcategory are still selected
         if (formData.category && formData.subCategory) {
           fetchSubjects(formData.category, formData.subCategory)
         }
-        
+
         // Refresh all subjects if viewing all subjects
         if (viewAllSubjects) {
           fetchAllSubjects()
         }
-        
+
         setTimeout(() => setSuccess(false), 3000)
       } else {
         const errorData = await response.json()
@@ -234,22 +238,63 @@ const CreateSubject = () => {
     }
   }
 
+  // Fetch subcategories for edit modal
+  const fetchEditSubcategories = async (categoryId) => {
+    if (!categoryId) {
+      setEditSubcategories([])
+      return
+    }
+
+    try {
+      setEditSubcategoriesLoading(true)
+      const token = getToken()
+
+      const response = await fetch(`${API_BASE_URL}/sub-categories/by-category/${categoryId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setEditSubcategories(data)
+      } else {
+        setEditSubcategories([])
+      }
+    } catch (err) {
+      console.error('Error fetching edit subcategories:', err)
+      setEditSubcategories([])
+    } finally {
+      setEditSubcategoriesLoading(false)
+    }
+  }
+
   // Update subject
   const handleUpdateSubject = async (subjectId) => {
     if (!editFormData.name.trim()) {
       setError('Subject name is required')
       return
     }
-    
+    if (!editFormData.category) {
+      setError('Please select a category')
+      return
+    }
+    if (!editFormData.subCategory) {
+      setError('Please select a subcategory')
+      return
+    }
+
     try {
       setLoading(true)
       const token = getToken()
-      
+
       const payload = {
         name: editFormData.name,
+        category: editFormData.category,
+        subCategory: editFormData.subCategory,
         description: editFormData.description
       }
-      
+
       const response = await fetch(`${API_BASE_URL}/subjects/update/${subjectId}`, {
         method: 'PUT',
         headers: {
@@ -258,16 +303,16 @@ const CreateSubject = () => {
         },
         body: JSON.stringify(payload)
       })
-      
+
       if (response.ok) {
         setEditModal(false)
         setEditingSubject(null)
-        
+
         // Refresh subjects list
         if (formData.category && formData.subCategory) {
           fetchSubjects(formData.category, formData.subCategory)
         }
-        
+
         // Refresh all subjects if viewing all subjects
         if (viewAllSubjects) {
           fetchAllSubjects()
@@ -289,22 +334,22 @@ const CreateSubject = () => {
     try {
       setLoading(true)
       const token = getToken()
-      
+
       const response = await fetch(`${API_BASE_URL}/subjects/delete/${subjectId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`
         }
       })
-      
+
       if (response.ok) {
         setDeleteConfirm(null)
-        
+
         // Refresh subjects list
         if (formData.category && formData.subCategory) {
           fetchSubjects(formData.category, formData.subCategory)
         }
-        
+
         // Refresh all subjects if viewing all subjects
         if (viewAllSubjects) {
           fetchAllSubjects()
@@ -345,7 +390,7 @@ const CreateSubject = () => {
       ...prev,
       [name]: value
     }))
-    
+
     // Clear subcategories when category changes
     if (name === 'category') {
       setFormData(prev => ({
@@ -359,7 +404,7 @@ const CreateSubject = () => {
         setSubcategories([])
       }
     }
-    
+
     // Fetch subjects when both category and subcategory are selected
     if (name === 'subCategory' && value && formData.category) {
       fetchSubjects(formData.category, value)
@@ -376,12 +421,23 @@ const CreateSubject = () => {
   }
 
   // Open edit modal
-  const openEditModal = (subject) => {
+  const openEditModal = async (subject) => {
     setEditingSubject(subject)
+    const categoryId = subject.category?._id || subject.category || ''
+    const subCategoryId = subject.subCategory?._id || subject.subCategory || ''
+
     setEditFormData({
       name: subject.name,
+      category: categoryId,
+      subCategory: subCategoryId,
       description: subject.description || ''
     })
+
+    // Fetch subcategories for the selected category
+    if (categoryId) {
+      await fetchEditSubcategories(categoryId)
+    }
+
     setEditModal(true)
   }
 
@@ -430,7 +486,7 @@ const CreateSubject = () => {
       {/* Create Subject Form */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-6">Create New Subject</h2>
-        
+
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Category Selection */}
           <div>
@@ -691,11 +747,77 @@ const CreateSubject = () => {
       {/* Edit Modal */}
       {editModal && editingSubject && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Edit Subject</h3>
-              
+
               <div className="space-y-4">
+                {/* Category Selection */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Category *
+                  </label>
+                  <select
+                    name="category"
+                    value={editFormData.category}
+                    onChange={(e) => {
+                      const value = e.target.value
+                      setEditFormData(prev => ({
+                        ...prev,
+                        category: value,
+                        subCategory: ''
+                      }))
+                      if (value) {
+                        fetchEditSubcategories(value)
+                      } else {
+                        setEditSubcategories([])
+                      }
+                    }}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    required
+                  >
+                    <option value="">Select a category</option>
+                    {categories.map(category => (
+                      <option key={category._id} value={category._id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Sub Category Selection */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Sub Category *
+                  </label>
+                  {editSubcategoriesLoading ? (
+                    <div className="flex items-center px-4 py-2 border border-gray-300 rounded-lg">
+                      <Loader className="w-4 h-4 animate-spin mr-2" />
+                      <span className="text-gray-500">Loading subcategories...</span>
+                    </div>
+                  ) : (
+                    <select
+                      name="subCategory"
+                      value={editFormData.subCategory}
+                      onChange={(e) => setEditFormData(prev => ({ ...prev, subCategory: e.target.value }))}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      required
+                      disabled={!editFormData.category}
+                    >
+                      <option value="">Select a subcategory</option>
+                      {editSubcategories.map(subcategory => (
+                        <option key={subcategory._id} value={subcategory._id}>
+                          {subcategory.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {!editFormData.category && (
+                    <p className="text-sm text-gray-500 mt-1">Please select a category first</p>
+                  )}
+                </div>
+
+                {/* Subject Name */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Subject Name *
@@ -709,7 +831,8 @@ const CreateSubject = () => {
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   />
                 </div>
-                
+
+                {/* Description */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Description
@@ -730,6 +853,7 @@ const CreateSubject = () => {
                   onClick={() => {
                     setEditModal(false)
                     setEditingSubject(null)
+                    setEditSubcategories([])
                   }}
                   className="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                 >

@@ -570,6 +570,8 @@ const CreateQuiz = () => {
         duration: quizData.duration,
         fee: quizData.fee,
         negativeMarking: quizData.negativeMarking,
+        maxAttempts: quizData.maxAttempts,
+        totalMarks: quizData.totalMarks,
         levelsEnabled: quizData.levelsEnabled,
         totalLevels: quizData.totalLevels
       })
@@ -588,6 +590,8 @@ const CreateQuiz = () => {
           duration: quizData.duration,
           fee: quizData.fee,
           negativeMarking: quizData.negativeMarking,
+          maxAttempts: quizData.maxAttempts,
+          totalMarks: quizData.totalMarks,
           levelsEnabled: quizData.levelsEnabled,
           totalLevels: quizData.totalLevels
         })
@@ -1019,6 +1023,35 @@ const CreateQuiz = () => {
                 min="0"
                 step="0.25"
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Maximum Attempts
+              </label>
+              <input
+                type="number"
+                value={quizData.maxAttempts}
+                onChange={(e) => setQuizData({ ...quizData, maxAttempts: parseInt(e.target.value) || 1 })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                min="1"
+                max="10"
+              />
+              <p className="text-xs text-gray-500 mt-1">Number of times a student can attempt this exam</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Total Marks
+              </label>
+              <input
+                type="number"
+                value={quizData.totalMarks}
+                onChange={(e) => setQuizData({ ...quizData, totalMarks: parseInt(e.target.value) || 0 })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                min="0"
+              />
+              <p className="text-xs text-gray-500 mt-1">Total marks for this exam</p>
             </div>
 
             <div>

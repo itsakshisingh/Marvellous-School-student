@@ -100,11 +100,11 @@ const ExamResults = () => {
             email: student.email,
             _id: student.studentId
           },
-          score: student.score || 0,
-          totalMarks: student.totalMarks || 0,
-          accuracy: student.accuracy || 0,
-          status: student.status || 'pending',
-          rank: student.rank || (index + 1), // Use rank from API
+          score: student.score,
+          totalMarks: student.totalMarks,
+          accuracy: student.accuracy,
+          status: student.status,
+          rank: student.rank,
           createdAt: student.submittedAt || student.startedAt,
           submittedAt: student.submittedAt,
           startedAt: student.startedAt
@@ -488,8 +488,8 @@ const ExamResults = () => {
                 <p className="text-sm text-gray-600">Average Score</p>
                 <p className="text-3xl font-bold text-gray-900 mt-1">
                   {examResults.length > 0
-                    ? ((examResults.reduce((sum, r) => sum + (r.score || 0), 0) / examResults.length).toFixed(1))
-                    : '0'}
+                    ? ((examResults.reduce((sum, r) => sum + ((r.score / r.totalMarks) * 100), 0) / examResults.length).toFixed(1))
+                    : '0'}%
                 </p>
               </div>
               <div className="p-3 bg-purple-100 rounded-lg">
@@ -607,26 +607,29 @@ const ExamResults = () => {
                 {filteredResults.map((result, index) => (
                   <tr key={result._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="text-lg font-bold text-gray-900">#{result.rank || index + 1}</span>
+                      <span className="text-lg font-bold text-gray-900">#{result.rank}</span>
                     </td>
                     <td className="px-6 py-4">
                       <div>
-                        <p className="font-medium text-gray-900">{result.student?.name || 'N/A'}</p>
-                        <p className="text-sm text-gray-500">{result.student?.email || 'N/A'}</p>
+                        <p className="font-medium text-gray-900">{result.student?.name}</p>
+                        <p className="text-sm text-gray-500">{result.student?.email}</p>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`text-lg font-bold ${getScoreColor(result.score || 0)}`}>
-                        {result.score?.toFixed(2) || 0}%
+                      <span className={`text-lg font-bold ${getScoreColor((result.score / result.totalMarks) * 100)}`}>
+                        {result.score}/{result.totalMarks}
+                      </span>
+                      <span className="text-sm text-gray-500 ml-2">
+                        ({result.accuracy}%)
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadge(result.status)}`}>
-                        {result.status || 'Pending'}
+                        {result.status}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {result.createdAt ? new Date(result.createdAt).toLocaleString() : 'N/A'}
+                      {new Date(result.createdAt).toLocaleString()}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <button
@@ -675,14 +678,14 @@ const ExamResults = () => {
                         }`}
                     >
                       <div className="flex items-center gap-4">
-                        <span className="text-2xl font-bold text-gray-700">#{entry.rank || index + 1}</span>
+                        <span className="text-2xl font-bold text-gray-700">#{entry.rank}</span>
                         <div>
-                          <p className="font-semibold text-gray-900">{entry.student?.name || 'N/A'}</p>
-                          <p className="text-sm text-gray-500">{entry.student?.email || 'N/A'}</p>
+                          <p className="font-semibold text-gray-900">{entry.student?.name}</p>
+                          <p className="text-sm text-gray-500">{entry.student?.email}</p>
                         </div>
                       </div>
-                      <span className={`text-xl font-bold ${getScoreColor(entry.score || 0)}`}>
-                        {entry.score?.toFixed(2) || 0}%
+                      <span className={`text-xl font-bold ${getScoreColor((entry.score / entry.totalMarks) * 100)}`}>
+                        {entry.score}/{entry.totalMarks} ({entry.accuracy}%)
                       </span>
                     </div>
                   ))}
@@ -709,32 +712,35 @@ const ExamResults = () => {
             <div className="p-6 space-y-4">
               <div>
                 <p className="text-sm text-gray-600">Student Name</p>
-                <p className="font-semibold text-gray-900">{selectedResult.student?.name || 'N/A'}</p>
+                <p className="font-semibold text-gray-900">{selectedResult.student?.name}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Email</p>
-                <p className="font-semibold text-gray-900">{selectedResult.student?.email || 'N/A'}</p>
+                <p className="font-semibold text-gray-900">{selectedResult.student?.email}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Score</p>
-                <p className={`text-2xl font-bold ${getScoreColor(selectedResult.score || 0)}`}>
-                  {selectedResult.score?.toFixed(2) || 0}%
+                <p className={`text-2xl font-bold ${getScoreColor((selectedResult.score / selectedResult.totalMarks) * 100)}`}>
+                  {selectedResult.score}/{selectedResult.totalMarks}
+                </p>
+                <p className="text-sm text-gray-500 mt-1">
+                  Accuracy: {selectedResult.accuracy}%
                 </p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Rank</p>
-                <p className="text-xl font-bold text-gray-900">#{selectedResult.rank || 'N/A'}</p>
+                <p className="text-xl font-bold text-gray-900">#{selectedResult.rank}</p>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Status</p>
                 <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${getStatusBadge(selectedResult.status)}`}>
-                  {selectedResult.status || 'Pending'}
+                  {selectedResult.status}
                 </span>
               </div>
               <div>
                 <p className="text-sm text-gray-600">Submitted At</p>
                 <p className="font-semibold text-gray-900">
-                  {selectedResult.createdAt ? new Date(selectedResult.createdAt).toLocaleString() : 'N/A'}
+                  {new Date(selectedResult.createdAt).toLocaleString()}
                 </p>
               </div>
             </div>

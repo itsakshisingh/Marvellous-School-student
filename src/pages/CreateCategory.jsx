@@ -1,14 +1,14 @@
 import {
-    AlertCircle,
-    ArrowLeft,
-    BookOpen,
-    CheckCircle,
-    Edit3,
-    Loader,
-    RefreshCw,
-    Save,
-    Trash2,
-    X
+  AlertCircle,
+  ArrowLeft,
+  BookOpen,
+  CheckCircle,
+  Edit3,
+  Loader,
+  RefreshCw,
+  Save,
+  Trash2,
+  X
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -17,7 +17,7 @@ import { useAuth } from '../contexts/AuthContext'
 const CreateCategory = () => {
   const navigate = useNavigate()
   const { user } = useAuth()
-  
+
   const [formData, setFormData] = useState({
     name: '',
     minAge: '',
@@ -29,7 +29,11 @@ const CreateCategory = () => {
   const [editingCategory, setEditingCategory] = useState(null)
   const [editFormData, setEditFormData] = useState({
     name: '',
-    description: ''
+    description: '',
+    minAge: '',
+    maxAge: '',
+    minClass: '',
+    maxClass: ''
   })
   const [loading, setLoading] = useState(false)
   const [categoriesLoading, setCategoriesLoading] = useState(true)
@@ -50,7 +54,7 @@ const CreateCategory = () => {
     try {
       setCategoriesLoading(true)
       const token = getToken()
-      
+
       const response = await fetch(`${MANAGE_API_URL}/categories/list`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -59,6 +63,7 @@ const CreateCategory = () => {
 
       if (response.ok) {
         const data = await response.json()
+        console.log('📚 Categories from API:', data)
         setCategories(data)
       } else {
         console.error('Failed to fetch categories')
@@ -74,7 +79,7 @@ const CreateCategory = () => {
   const handleUpdateCategory = async (categoryId) => {
     try {
       const token = getToken()
-      
+
       const response = await fetch(`${MANAGE_API_URL}/categories/update/${categoryId}`, {
         method: 'PUT',
         headers: {
@@ -83,7 +88,11 @@ const CreateCategory = () => {
         },
         body: JSON.stringify({
           name: editFormData.name,
-          description: editFormData.description
+          description: editFormData.description,
+          minAge: editFormData.minAge,
+          maxAge: editFormData.maxAge,
+          minClass: editFormData.minClass,
+          maxClass: editFormData.maxClass
         })
       })
 
@@ -92,7 +101,7 @@ const CreateCategory = () => {
         setEditModal(false)
         setEditingCategory(null)
         fetchCategories() // Refresh the list
-        
+
         setTimeout(() => setSuccess(false), 3000)
       } else {
         const errorData = await response.json()
@@ -108,7 +117,7 @@ const CreateCategory = () => {
   const handleDeleteCategory = async (categoryId) => {
     try {
       const token = getToken()
-      
+
       const response = await fetch(`${MANAGE_API_URL}/categories/delete/${categoryId}`, {
         method: 'DELETE',
         headers: {
@@ -120,7 +129,7 @@ const CreateCategory = () => {
         setSuccess(true)
         setDeleteConfirm(null)
         fetchCategories() // Refresh the list
-        
+
         setTimeout(() => setSuccess(false), 3000)
       } else {
         const errorData = await response.json()
@@ -134,10 +143,27 @@ const CreateCategory = () => {
 
   // Open edit modal
   const openEditModal = (category) => {
+    console.log('📝 Opening edit modal with category:', category)
+
+    // Extract min and max class from allowedClasses array
+    let minClass = ''
+    let maxClass = ''
+
+    if (category.allowedClasses && category.allowedClasses.length > 0) {
+      // Convert class strings to numbers (e.g., '1st' -> 1, '10th' -> 10)
+      const classNumbers = category.allowedClasses.map(cls => parseInt(cls))
+      minClass = Math.min(...classNumbers)
+      maxClass = Math.max(...classNumbers)
+    }
+
     setEditingCategory(category)
     setEditFormData({
       name: category.name || '',
-      description: category.description || ''
+      description: category.description || '',
+      minAge: category.minAge || '',
+      maxAge: category.maxAge || '',
+      minClass: minClass,
+      maxClass: maxClass
     })
     setEditModal(true)
   }
@@ -152,7 +178,7 @@ const CreateCategory = () => {
       ...prev,
       [name]: name.includes('Age') || name.includes('Class') ? parseInt(value) || '' : value
     }))
-    
+
     // Clear any previous error when user starts typing
     if (error) setError('')
   }
@@ -162,43 +188,43 @@ const CreateCategory = () => {
       setError('Category name is required')
       return false
     }
-    
+
     if (!formData.minAge || !formData.maxAge) {
       setError('Both minimum and maximum age are required')
       return false
     }
-    
+
     if (!formData.minClass || !formData.maxClass) {
       setError('Both minimum and maximum class are required')
       return false
     }
-    
+
     if (parseInt(formData.minAge) >= parseInt(formData.maxAge)) {
       setError('Maximum age must be greater than minimum age')
       return false
     }
-    
+
     if (parseInt(formData.minClass) >= parseInt(formData.maxClass)) {
       setError('Maximum class must be greater than minimum class')
       return false
     }
-    
+
     return true
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    
+
     if (!validateForm()) {
       return
     }
-    
+
     setLoading(true)
     setError('')
-    
+
     try {
       const token = getToken()
-      
+
       const response = await fetch(`${CREATE_API_URL}/categories/create`, {
         method: 'POST',
         headers: {
@@ -217,7 +243,7 @@ const CreateCategory = () => {
 
       if (response.ok) {
         setSuccess(true)
-        
+
         // Reset form
         setFormData({
           name: '',
@@ -227,10 +253,10 @@ const CreateCategory = () => {
           minClass: '',
           maxClass: ''
         })
-        
+
         // Refresh categories list
         fetchCategories()
-        
+
         // Hide success message after 3 seconds
         setTimeout(() => {
           setSuccess(false)
@@ -533,19 +559,19 @@ const CreateCategory = () => {
       {/* Edit Modal */}
       {editModal && editingCategory && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full">
-            <div className="p-6 border-b border-gray-200">
+          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-gray-200 sticky top-0 bg-white">
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-semibold text-gray-900">Edit Category</h3>
-                <button 
-                  onClick={() => {setEditModal(false); setEditingCategory(null)}} 
+                <button
+                  onClick={() => { setEditModal(false); setEditingCategory(null) }}
                   className="text-gray-400 hover:text-gray-600"
                 >
                   <X className="w-6 h-6" />
                 </button>
               </div>
             </div>
-            
+
             <div className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -554,7 +580,7 @@ const CreateCategory = () => {
                 <input
                   type="text"
                   value={editFormData.name}
-                  onChange={(e) => setEditFormData({...editFormData, name: e.target.value})}
+                  onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   required
                 />
@@ -566,17 +592,81 @@ const CreateCategory = () => {
                 </label>
                 <textarea
                   value={editFormData.description}
-                  onChange={(e) => setEditFormData({...editFormData, description: e.target.value})}
+                  onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
                   rows={3}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter category description (optional)"
                 />
               </div>
 
+              {/* Age Range */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Minimum Age *
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.minAge}
+                    onChange={(e) => setEditFormData({ ...editFormData, minAge: parseInt(e.target.value) || '' })}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="3"
+                    max="30"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Maximum Age *
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.maxAge}
+                    onChange={(e) => setEditFormData({ ...editFormData, maxAge: parseInt(e.target.value) || '' })}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="3"
+                    max="30"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Class Range */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Minimum Class *
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.minClass}
+                    onChange={(e) => setEditFormData({ ...editFormData, minClass: parseInt(e.target.value) || '' })}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="1"
+                    max="12"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Maximum Class *
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.maxClass}
+                    onChange={(e) => setEditFormData({ ...editFormData, maxClass: parseInt(e.target.value) || '' })}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="1"
+                    max="12"
+                    required
+                  />
+                </div>
+              </div>
+
               <div className="flex space-x-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => {setEditModal(false); setEditingCategory(null)}}
+                  onClick={() => { setEditModal(false); setEditingCategory(null) }}
                   className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   Cancel
@@ -603,9 +693,9 @@ const CreateCategory = () => {
                 <AlertCircle className="w-6 h-6 text-red-600 mr-3" />
                 <h3 className="text-lg font-semibold text-gray-900">Delete Category</h3>
               </div>
-              
+
               <p className="text-gray-600 mb-6">
-                Are you sure you want to delete the category "<strong>{deleteConfirm.name}</strong>"? 
+                Are you sure you want to delete the category "<strong>{deleteConfirm.name}</strong>"?
                 This action cannot be undone.
               </p>
 

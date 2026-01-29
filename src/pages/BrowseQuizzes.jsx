@@ -4,13 +4,16 @@ import {
   BookOpen,
   CheckCircle,
   Clock,
+  CreditCard,
   Eye,
   Loader,
   Play,
   RefreshCw,
   Search,
   Star,
-  Users
+  Users,
+  Wallet,
+  X
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
@@ -42,6 +45,7 @@ const BrowseQuizzes = () => {
 
   const [attemptingQuiz, setAttemptingQuiz] = useState(null)
   const [userAttempts, setUserAttempts] = useState({}) // examId → boolean (has attempted)
+  const [examAttemptCounts, setExamAttemptCounts] = useState({}) // examId → number of attempts
   const [examHistory, setExamHistory] = useState([]) // Store full exam history
   const [purchasedExams, setPurchasedExams] = useState([]) // Store purchased exam IDs
   const [showPurchasedOnly, setShowPurchasedOnly] = useState(false) // Filter toggle
@@ -50,6 +54,14 @@ const BrowseQuizzes = () => {
   const [filteredQuestions, setFilteredQuestions] = useState([])
   const [loadingQuestions, setLoadingQuestions] = useState(false)
   const [showQuestionsModal, setShowQuestionsModal] = useState(false)
+
+  // Wallet & Payment states
+  const [walletBalance, setWalletBalance] = useState(0)
+  const [useWallet, setUseWallet] = useState(false)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [paymentQuiz, setPaymentQuiz] = useState(null)
+  const [paymentLoading, setPaymentLoading] = useState(false)
+
 
   // Fetch purchased exams
   const fetchPurchasedExams = async () => {
@@ -83,12 +95,67 @@ const BrowseQuizzes = () => {
     return purchasedExams.includes(examId)
   }
 
+  // Fetch wallet balance
+  const fetchWalletBalance = async () => {
+    try {
+      const token = localStorage.getItem('accessToken')
+      if (!token) return
+
+      const response = await fetch(`${API_BASE_URL}/wallet/balance`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (response.ok) {
+        const data = await response.json()
+        setWalletBalance(data.balance || 0)
+        console.log('💰 Wallet balance:', data.balance)
+      }
+    } catch (err) {
+      console.error('Error fetching wallet balance:', err)
+    }
+  }
+
+  // Fetch exam attempt history to get attempt counts
+  const fetchExamAttemptHistory = async () => {
+    try {
+      const token = localStorage.getItem('accessToken')
+      if (!token) return
+
+      const response = await fetch(`${API_BASE_URL}/exam-attempts/history`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.ok) {
+        const attempts = await response.json()
+        console.log('📊 Exam attempt history:', attempts)
+        setExamHistory(attempts)
+
+        // Count attempts per exam
+        const attemptCounts = {}
+        const hasAttempted = {}
+        attempts.forEach(attempt => {
+          const examId = attempt.exam?._id || attempt.exam
+          if (examId) {
+            attemptCounts[examId] = (attemptCounts[examId] || 0) + 1
+            hasAttempted[examId] = true
+          }
+        })
+        console.log('📈 Attempt counts per exam:', attemptCounts)
+        setExamAttemptCounts(attemptCounts)
+        setUserAttempts(hasAttempted)
+      }
+    } catch (err) {
+      console.error('Error fetching exam attempt history:', err)
+    }
+  }
+
   // Fetch purchased exams on mount
   useEffect(() => {
     fetchPurchasedExams()
+    fetchExamAttemptHistory()
   }, [])
-
-
 
 
 
@@ -293,6 +360,7 @@ const BrowseQuizzes = () => {
     }
 
     loadQuizzesFromPreferences()
+    fetchWalletBalance() // Fetch wallet balance for payment modal
   }, [location.key, location.state]) // Reload when user navigates to this page or state changes
 
   // Function to fetch filtered exams
@@ -485,14 +553,17 @@ const BrowseQuizzes = () => {
 
   // Handle quiz start button click - check payment first
   const handleQuizStartClick = async (quiz) => {
-    // Check if quiz is paid
-    if (quiz.fee && quiz.fee > 0) {
-      console.log('💰 Paid quiz detected, initiating payment...');
-      await handlePayment(quiz);
+    // Check if quiz is paid and not already purchased
+    if (quiz.fee && quiz.fee > 0 && !isExamPurchased(quiz.id)) {
+      console.log('💰 Paid quiz detected, showing payment modal...');
+      setPaymentQuiz(quiz);
+      setUseWallet(false);
+      setShowPaymentModal(true);
+      await fetchWalletBalance(); // Refresh wallet balance
       return;
     }
 
-    // Free quiz - show agreement modal
+    // Free quiz or already purchased - show agreement modal
     setSelectedQuiz(quiz)
     setShowStartModal(true)
     setPermissionStep('agreement')
@@ -519,10 +590,24 @@ const BrowseQuizzes = () => {
     }
   }
 
-  // Handle Razorpay Payment
-  const handlePayment = async (quiz) => {
+  // Handle Razorpay Payment with wallet option
+  const handlePayment = async (quiz, useWalletOption = false) => {
     try {
+      setPaymentLoading(true);
       const token = localStorage.getItem('accessToken');
+
+      // Calculate wallet amount to use
+      const examFee = quiz.fee || 0;
+      const walletAmountToUse = useWalletOption ? Math.min(walletBalance, examFee) : 0;
+      const remainingAmount = examFee - walletAmountToUse;
+
+      console.log('💰 Payment breakdown:', {
+        examFee,
+        walletBalance,
+        useWallet: useWalletOption,
+        walletAmountToUse,
+        remainingAmount
+      });
 
       // Create order on backend
       console.log('📤 Creating payment order for exam:', quiz.id);
@@ -533,7 +618,8 @@ const BrowseQuizzes = () => {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          examId: quiz.id
+          examId: quiz.id,
+          useWallet: useWalletOption
         })
       });
 
@@ -545,6 +631,7 @@ const BrowseQuizzes = () => {
           console.log('✅ Exam already purchased, skipping payment');
           // Refresh purchased list and show agreement modal
           await fetchPurchasedExams();
+          setShowPaymentModal(false);
           setSelectedQuiz(quiz);
           setShowStartModal(true);
           setPermissionStep('agreement');
@@ -555,17 +642,36 @@ const BrowseQuizzes = () => {
       }
 
       console.log('✅ Order created:', orderData);
+
+      // If fully paid by wallet, no Razorpay needed
+      if (orderData.fullWalletPayment || remainingAmount <= 0) {
+        console.log('✅ Fully paid by wallet!');
+        alert('✅ Payment successful! Exam purchased using wallet balance.');
+        await fetchPurchasedExams();
+        await fetchWalletBalance();
+        setShowPaymentModal(false);
+        setSelectedQuiz(quiz);
+        setShowStartModal(true);
+        setPermissionStep('agreement');
+        setAgreedToTerms(false);
+        return;
+      }
+
       console.log('📋 Order details:', {
         orderId: orderData.order?.id,
         amount: orderData.order?.amount,
         currency: orderData.order?.currency,
-        key: orderData.key
+        key: orderData.key,
+        walletUsed: orderData.walletUsed || walletAmountToUse
       });
 
       // Validate order data
       if (!orderData.order || !orderData.order.id) {
         throw new Error('Order ID not received from backend');
       }
+
+      // Close payment modal before opening Razorpay
+      setShowPaymentModal(false);
 
       // Initialize Razorpay
       const options = {
@@ -574,7 +680,7 @@ const BrowseQuizzes = () => {
         currency: orderData.order.currency || 'INR',
         name: 'Marvellous',
         description: quiz.title,
-        order_id: orderData.order.id, // ✅ Fixed: Use order.id from backend
+        order_id: orderData.order.id,
         handler: async function (response) {
           console.log('✅ Payment successful:', response);
           console.log('📦 Razorpay response keys:', Object.keys(response));
@@ -588,7 +694,8 @@ const BrowseQuizzes = () => {
               examId: quiz.id,
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature
+              razorpay_signature: response.razorpay_signature,
+              walletUsed: orderData.walletUsed || walletAmountToUse
             };
 
             console.log('📤 Sending verification payload:', verifyPayload);
@@ -609,8 +716,9 @@ const BrowseQuizzes = () => {
               console.log('✅ Payment verified:', verifyData);
               alert('✅ Payment successful!');
 
-              // Refresh purchased exams list
+              // Refresh purchased exams list and wallet balance
               await fetchPurchasedExams();
+              await fetchWalletBalance();
 
               // After payment success, show agreement modal
               setSelectedQuiz(quiz);
@@ -637,6 +745,7 @@ const BrowseQuizzes = () => {
         modal: {
           ondismiss: function () {
             console.log('❌ Payment cancelled');
+            setPaymentLoading(false);
           }
         }
       };
@@ -647,6 +756,8 @@ const BrowseQuizzes = () => {
     } catch (error) {
       console.error('💥 Payment error:', error);
       alert('❌ Payment failed: ' + error.message);
+    } finally {
+      setPaymentLoading(false);
     }
   }
 
@@ -852,9 +963,27 @@ const BrowseQuizzes = () => {
                 {quiz.tabSwitchLimit} tab switches
               </span>
             )}
-            <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-full">
-              Max: {quiz.maxAttempts} attempt{quiz.maxAttempts > 1 ? 's' : ''}
-            </span>
+            {(() => {
+              const usedAttempts = examAttemptCounts[quiz.id] || 0
+              const remainingAttempts = quiz.maxAttempts - usedAttempts
+              return (
+                <>
+                  <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-full">
+                    Max: {quiz.maxAttempts} attempt{quiz.maxAttempts > 1 ? 's' : ''}
+                  </span>
+                  {usedAttempts > 0 && remainingAttempts > 0 && (
+                    <span className="px-2 py-1 bg-amber-100 text-amber-700 rounded-full font-medium">
+                      only {remainingAttempts} attempt{remainingAttempts > 1 ? 's' : ''} left
+                    </span>
+                  )}
+                  {remainingAttempts <= 0 && usedAttempts > 0 && (
+                    <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full font-medium">
+                      No attempts left
+                    </span>
+                  )}
+                </>
+              )
+            })()}
           </div>
         </div>
 
@@ -885,11 +1014,9 @@ const BrowseQuizzes = () => {
 
         <div className="flex items-center justify-between text-xs text-gray-500 mb-4">
           <div className="flex items-center space-x-2">
-            <Users className="w-3 h-3" />
-            <span>{quiz.participants} participants</span>
+            <span className="px-2 py-1 bg-gray-100 rounded-full">{quiz.category}</span>
           </div>
           <div className="flex items-center space-x-2">
-            <span className="px-2 py-1 bg-gray-100 rounded-full">{quiz.category}</span>
             <span className={`px-2 py-1 rounded-full text-xs font-medium ${quiz.dbStatus === 'published' ? 'bg-green-100 text-green-800' :
               quiz.dbStatus === 'scheduled' ? 'bg-blue-100 text-blue-800' :
                 quiz.dbStatus === 'draft' ? 'bg-gray-100 text-gray-800' :
@@ -1465,6 +1592,128 @@ const BrowseQuizzes = () => {
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Payment Modal with Wallet Option */}
+      {showPaymentModal && paymentQuiz && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+            {/* Header */}
+            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <div className="p-2 bg-white/20 rounded-lg">
+                    <CreditCard className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold">Purchase Exam</h2>
+                    <p className="text-blue-100 text-sm">Complete your payment</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowPaymentModal(false)}
+                  className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-5">
+              {/* Exam Details */}
+              <div className="bg-gray-50 rounded-xl p-4">
+                <h3 className="font-semibold text-gray-900 mb-2">{paymentQuiz.title}</h3>
+                <div className="flex items-center justify-between text-sm text-gray-600">
+                  <span>{paymentQuiz.duration} mins • {paymentQuiz.questions} questions</span>
+                  <span className="text-lg font-bold text-green-600">₹{paymentQuiz.fee}</span>
+                </div>
+              </div>
+
+              {/* Wallet Balance */}
+              <div className="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-xl p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="p-2 bg-green-100 rounded-lg">
+                      <Wallet className="w-5 h-5 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-600">Wallet Balance</p>
+                      <p className="text-xl font-bold text-green-600">₹{walletBalance}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Use Wallet Checkbox */}
+              {walletBalance > 0 && (
+                <label className="flex items-center space-x-3 p-4 bg-blue-50 border border-blue-200 rounded-xl cursor-pointer hover:bg-blue-100 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={useWallet}
+                    onChange={(e) => setUseWallet(e.target.checked)}
+                    className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                  />
+                  <div className="flex-1">
+                    <p className="font-medium text-gray-900">Use Wallet Balance</p>
+                    <p className="text-sm text-gray-600">
+                      Deduct ₹{Math.min(walletBalance, paymentQuiz.fee)} from wallet
+                    </p>
+                  </div>
+                  <CheckCircle className={`w-5 h-5 ${useWallet ? 'text-blue-600' : 'text-gray-300'}`} />
+                </label>
+              )}
+
+              {/* Payment Breakdown */}
+              <div className="border border-gray-200 rounded-xl p-4 space-y-3">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Exam Fee</span>
+                  <span className="font-medium">₹{paymentQuiz.fee}</span>
+                </div>
+                {useWallet && walletBalance > 0 && (
+                  <div className="flex justify-between text-sm text-green-600">
+                    <span>Wallet Discount</span>
+                    <span>- ₹{Math.min(walletBalance, paymentQuiz.fee)}</span>
+                  </div>
+                )}
+                <div className="border-t pt-3 flex justify-between">
+                  <span className="font-semibold text-gray-900">Amount to Pay</span>
+                  <span className="text-xl font-bold text-blue-600">
+                    ₹{useWallet ? Math.max(0, paymentQuiz.fee - walletBalance) : paymentQuiz.fee}
+                  </span>
+                </div>
+              </div>
+
+              {/* Pay Button */}
+              <button
+                onClick={() => handlePayment(paymentQuiz, useWallet)}
+                disabled={paymentLoading}
+                className="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-semibold hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center space-x-2"
+              >
+                {paymentLoading ? (
+                  <>
+                    <Loader className="w-5 h-5 animate-spin" />
+                    <span>Processing...</span>
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="w-5 h-5" />
+                    <span>
+                      {useWallet && walletBalance >= paymentQuiz.fee
+                        ? 'Pay with Wallet'
+                        : `Proceed to Pay ₹${useWallet ? Math.max(0, paymentQuiz.fee - walletBalance) : paymentQuiz.fee}`
+                      }
+                    </span>
+                  </>
+                )}
+              </button>
+
+              <p className="text-xs text-gray-500 text-center">
+                Secure payment powered by Razorpay
+              </p>
             </div>
           </div>
         </div>

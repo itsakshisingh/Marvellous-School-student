@@ -56,11 +56,13 @@ import StudentProfile from './pages/StudentProfile'
 // Notifications Pages
 import Notifications from './pages/Notifications'
 import TeacherNotifications from './pages/TeacherNotifications'
+// Enrollment Page
+import Enrollment from './pages/Enrollment'
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
-  
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -68,14 +70,14 @@ function ProtectedRoute({ children }) {
       </div>
     )
   }
-  
+
   return user ? children : <Navigate to="/login" />
 }
 
 // Dashboard Route Component
 function DashboardRoute() {
   const { user } = useAuth()
-  
+
   if (user?.role === 'super_admin') {
     return <SuperAdminDashboard />
   } else if (user?.role === 'admin') {
@@ -96,7 +98,7 @@ function DashboardRoute() {
 // Notifications Route Component
 function NotificationsRoute() {
   const { user } = useAuth()
-  
+
   if (user?.role === 'teacher') {
     return <TeacherNotifications />
   } else if (user?.role === 'parent') {
@@ -117,13 +119,16 @@ function App() {
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            
+
+            {/* Enrollment Route - Protected but no Layout */}
+            <Route path="/enrollment" element={<ProtectedRoute><Enrollment /></ProtectedRoute>} />
+
             {/* Protected Routes */}
             <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardRoute />} />
               <Route path="create-quiz" element={<CreateQuiz />} />
-              
+
               {/* Super Admin & Admin Routes */}
               <Route path="admins" element={<ManageAdmins />} />
               <Route path="teachers" element={<Teachers />} />
@@ -145,17 +150,17 @@ function App() {
               <Route path="user-activity" element={<UserActivity />} />
               <Route path="results" element={<Results />} />
               <Route path="leaderboard" element={<Leaderboard />} />
-              
+
               {/* Teacher Routes */}
               <Route path="my-quizzes" element={<MyQuizzes />} />
               <Route path="questions" element={<Questions />} />
               <Route path="exam-results" element={<ExamResults />} />
               <Route path="exam-submissions/:examId" element={<ExamSubmissions />} />
               <Route path="answer-keys" element={<AnswerKeys />} />
-              
+
               {/* Manager Routes */}
               <Route path="add-teacher" element={<AddTeacher />} />
-              
+
               {/* User Panel Routes */}
               <Route path="student-categories" element={<StudentCategories />} />
               <Route path="student-profile" element={<StudentProfile />} />
@@ -165,7 +170,7 @@ function App() {
               <Route path="reward-wallet" element={<RewardWallet />} />
               <Route path="profile" element={<UserProfile />} />
               <Route path="exam-history" element={<ExamHistory />} />
-              
+
               {/* Parents Panel Routes */}
               <Route path="children-profiles" element={<ChildrenProfiles />} />
               <Route path="progress-reports" element={<ProgressReports />} />

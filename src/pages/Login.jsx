@@ -68,11 +68,15 @@ const Login = () => {
 
         console.log('User Data being passed to login:', userData) // Debug log
         login(userData)
-        
+
         // Redirect based on role
         if (userData.role === 'manager') {
           console.log('Manager logged in, navigating to add-teacher')
           navigate('/add-teacher')
+        } else if (userData.role === 'student' || userData.role === 'user') {
+          // Students go to enrollment page first
+          console.log('Student logged in, navigating to enrollment')
+          navigate('/enrollment')
         } else {
           console.log('User logged in, navigating to dashboard')
           navigate('/dashboard')

@@ -54,9 +54,14 @@ const MyQuizzes = () => {
   })
   const [editFormData, setEditFormData] = useState({
     title: '',
+    description: '',
     duration: '',
+    totalMarks: '',
     fee: '',
     negativeMarking: '',
+    maxAttempts: 1,
+    showInstantResult: false,
+    isMock: false,
     category: '',
     subcategory: '',
     subject: '',
@@ -545,9 +550,14 @@ const MyQuizzes = () => {
 
     setEditFormData({
       title: quiz.title || '',
+      description: quiz.description || '',
       duration: quiz.duration || '',
+      totalMarks: quiz.totalMarks || 0,
       fee: quiz.fee || 0,
       negativeMarking: quiz.negativeMarking || 0,
+      maxAttempts: quiz.maxAttempts || 1,
+      showInstantResult: quiz.showInstantResult || false,
+      isMock: quiz.isMock || false,
       subject: quiz.subject?._id || quiz.subject || '',
       category: categoryId,
       subcategory: subcategoryId,
@@ -941,7 +951,7 @@ const MyQuizzes = () => {
       {/* Edit Modal */}
       {showEditModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full">
+          <div className="bg-white rounded-xl max-w-2xl w-full">
             <div className="p-6 border-b border-gray-200">
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-semibold text-gray-900">Edit Exam</h3>
@@ -965,6 +975,19 @@ const MyQuizzes = () => {
                   onChange={(e) => setEditFormData({ ...editFormData, title: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Description
+                </label>
+                <textarea
+                  value={editFormData.description}
+                  onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  rows="2"
+                  placeholder="Enter exam description"
                 />
               </div>
 
@@ -1030,61 +1053,121 @@ const MyQuizzes = () => {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Duration (minutes) *
-                </label>
-                <input
-                  type="number"
-                  value={editFormData.duration}
-                  onChange={(e) => setEditFormData({ ...editFormData, duration: parseInt(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                  min="5"
-                  required
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Duration (minutes) *
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.duration}
+                    onChange={(e) => setEditFormData({ ...editFormData, duration: parseInt(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="5"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Total Marks
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.totalMarks}
+                    onChange={(e) => setEditFormData({ ...editFormData, totalMarks: parseInt(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="1"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Fee (₹)
-                </label>
-                <input
-                  type="number"
-                  value={editFormData.fee}
-                  onChange={(e) => setEditFormData({ ...editFormData, fee: parseInt(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                  min="0"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Fee (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.fee}
+                    onChange={(e) => setEditFormData({ ...editFormData, fee: parseInt(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="0"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Negative Marking
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.negativeMarking}
+                    onChange={(e) => setEditFormData({ ...editFormData, negativeMarking: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="0"
+                    step="0.25"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Negative Marking
-                </label>
-                <input
-                  type="number"
-                  value={editFormData.negativeMarking}
-                  onChange={(e) => setEditFormData({ ...editFormData, negativeMarking: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                  min="0"
-                  step="0.25"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Maximum Attempts
+                  </label>
+                  <input
+                    type="number"
+                    value={editFormData.maxAttempts}
+                    onChange={(e) => setEditFormData({ ...editFormData, maxAttempts: parseInt(e.target.value) || 1 })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    min="1"
+                    max="10"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Max attempts allowed (1-10)</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Status *
+                  </label>
+                  <select
+                    value={editFormData.status}
+                    onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    required
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="scheduled">Scheduled</option>
+                    <option value="published">Published</option>
+                  </select>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Status *
-                </label>
-                <select
-                  value={editFormData.status}
-                  onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                  required
-                >
-                  <option value="draft">Draft</option>
-                  <option value="scheduled">Scheduled</option>
-                  <option value="published">Published</option>
-                </select>
+              {/* Checkbox Options */}
+              <div className="grid grid-cols-2 gap-4 p-3 bg-gray-50 rounded-lg">
+                <div>
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editFormData.showInstantResult}
+                      onChange={(e) => setEditFormData({ ...editFormData, showInstantResult: e.target.checked })}
+                      className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700">Show Instant Result</span>
+                  </label>
+                </div>
+                <div>
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editFormData.isMock}
+                      onChange={(e) => setEditFormData({ ...editFormData, isMock: e.target.checked })}
+                      className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700">Mock Exam</span>
+                  </label>
+                </div>
               </div>
 
               {editFormData.status === 'scheduled' && (

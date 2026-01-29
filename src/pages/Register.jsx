@@ -754,27 +754,6 @@ const Register = () => {
               </Link>
             </div>
           </div>
-
-          {/* API Status */}
-          <div className="mt-6">
-            <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-              <div className="flex items-start space-x-3">
-                <div className="w-2 h-2 rounded-full bg-green-500 mt-2 flex-shrink-0"></div>
-                <div>
-                  <h4 className="text-sm font-medium text-gray-900 mb-1">Backend Integration</h4>
-                  <p className="text-xs text-gray-600">
-                    Teacher/Parent API: <code className="bg-gray-100 px-1 rounded">POST /api/auth/register</code>
-                  </p>
-                  <p className="text-xs text-gray-600">
-                    Student API: <code className="bg-gray-100 px-1 rounded">POST /api/auth/student-register</code>
-                  </p>
-                  <p className="text-xs text-gray-600 mt-1">
-                    Server: <code className="bg-gray-100 px-1 rounded">https://a2.onetradebot.com</code>
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Footer */}

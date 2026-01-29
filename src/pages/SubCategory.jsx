@@ -31,9 +31,12 @@ const SubCategory = () => {
   const [editingSubcategory, setEditingSubcategory] = useState(null)
   const [editFormData, setEditFormData] = useState({
     name: '',
+    type: '',
+    category: '',
     startAge: '',
     endAge: '',
-    batchValue: ''
+    batchValue: '',
+    isActive: true
   })
   const [loading, setLoading] = useState(false)
   const [subcategoriesLoading, setSubcategoriesLoading] = useState(true)
@@ -229,19 +232,20 @@ const SubCategory = () => {
 
       let payload = {
         name: editFormData.name,
-        type: editingSubcategory.type,
-        isActive: true // Always set to active when updating
+        type: editFormData.type,
+        category: editFormData.category,
+        isActive: editFormData.isActive
       }
 
-      // Add type-specific fields based on editing subcategory type
-      if (editingSubcategory.type === 'batch') {
+      // Add type-specific fields based on type
+      if (editFormData.type === 'batch') {
         payload.batchValue = editFormData.batchValue
-      } else if (editingSubcategory.type === 'age') {
+      } else if (editFormData.type === 'age') {
         payload.startAge = parseInt(editFormData.startAge)
         payload.endAge = parseInt(editFormData.endAge)
       }
 
-      console.log('📤 Updating subcategory:', subcategoryId)
+      console.log('🔄 Updating subcategory:', subcategoryId)
       console.log('📦 Payload:', payload)
 
       const response = await fetch(`${MANAGE_API_URL}/sub-categories/update/${subcategoryId}`, {
@@ -314,12 +318,16 @@ const SubCategory = () => {
 
   // Open edit modal
   const openEditModal = (subcategory) => {
+    console.log('📝 Opening edit modal with subcategory:', subcategory)
     setEditingSubcategory(subcategory)
     setEditFormData({
       name: subcategory.name || '',
+      type: subcategory.type || '',
+      category: subcategory.category || '',
       startAge: subcategory.startAge || '',
       endAge: subcategory.endAge || '',
-      batchValue: subcategory.batchValue || ''
+      batchValue: subcategory.batchValue || '',
+      isActive: subcategory.isActive !== undefined ? subcategory.isActive : true
     })
     setEditModal(true)
   }
@@ -678,8 +686,8 @@ const SubCategory = () => {
       {/* Edit Modal */}
       {editModal && editingSubcategory && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full">
-            <div className="p-6 border-b border-gray-200">
+          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-gray-200 sticky top-0 bg-white">
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-semibold text-gray-900">Edit Sub Category</h3>
                 <button
@@ -692,6 +700,27 @@ const SubCategory = () => {
             </div>
 
             <div className="p-6 space-y-4">
+              {/* Category Selection */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Parent Category *
+                </label>
+                <select
+                  value={editFormData.category}
+                  onChange={(e) => setEditFormData({ ...editFormData, category: e.target.value })}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  required
+                >
+                  <option value="">Select a category</option>
+                  {categories.map(category => (
+                    <option key={category._id} value={category._id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Sub Category Name */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Sub Category Name *
@@ -705,7 +734,25 @@ const SubCategory = () => {
                 />
               </div>
 
-              {editingSubcategory.type === 'batch' && (
+              {/* Type Selection */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Type *
+                </label>
+                <select
+                  value={editFormData.type}
+                  onChange={(e) => setEditFormData({ ...editFormData, type: e.target.value })}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  required
+                >
+                  <option value="">Select type</option>
+                  <option value="batch">Batch</option>
+                  <option value="age">Age Group</option>
+                </select>
+              </div>
+
+              {/* Conditional Fields based on Type */}
+              {editFormData.type === 'batch' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Batch Value *
@@ -715,12 +762,13 @@ const SubCategory = () => {
                     value={editFormData.batchValue}
                     onChange={(e) => setEditFormData({ ...editFormData, batchValue: e.target.value })}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    placeholder="Enter batch value (e.g., A, B, Morning, Evening)"
                     required
                   />
                 </div>
               )}
 
-              {editingSubcategory.type === 'age' && (
+              {editFormData.type === 'age' && (
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -731,6 +779,8 @@ const SubCategory = () => {
                       value={editFormData.startAge}
                       onChange={(e) => setEditFormData({ ...editFormData, startAge: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      min="1"
+                      max="30"
                       required
                     />
                   </div>
@@ -743,11 +793,28 @@ const SubCategory = () => {
                       value={editFormData.endAge}
                       onChange={(e) => setEditFormData({ ...editFormData, endAge: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      min="1"
+                      max="30"
                       required
                     />
                   </div>
                 </div>
               )}
+
+              {/* Active Status */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Status
+                </label>
+                <select
+                  value={editFormData.isActive}
+                  onChange={(e) => setEditFormData({ ...editFormData, isActive: e.target.value === 'true' })}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                >
+                  <option value="true">Active</option>
+                  <option value="false">Inactive</option>
+                </select>
+              </div>
 
               <div className="flex space-x-3 pt-4">
                 <button
@@ -759,10 +826,10 @@ const SubCategory = () => {
                 </button>
                 <button
                   onClick={() => handleUpdateSubcategory(editingSubcategory._id)}
-                  disabled={!editFormData.name.trim()}
+                  disabled={!editFormData.name.trim() || !editFormData.category || !editFormData.type}
                   className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
-                  Update
+                  Update Sub Category
                 </button>
               </div>
             </div>
