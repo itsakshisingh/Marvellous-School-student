@@ -1,3 +1,4 @@
+import React from 'react'
 import { Navigate, Route, BrowserRouter as Router, Routes } from 'react-router-dom'
 import Layout from './components/layout/Layout'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
@@ -95,6 +96,92 @@ function DashboardRoute() {
   }
 }
 
+// Enrollment Protected Route - Redirects non-enrolled students to enrollment page
+function EnrollmentProtectedRoute({ children }) {
+  const { user } = useAuth()
+  const [checking, setChecking] = React.useState(true)
+  const [isEnrolled, setIsEnrolled] = React.useState(false)
+
+  React.useEffect(() => {
+    const checkEnrollment = async () => {
+      // Only check for students
+      if (user?.role !== 'student' && user?.role !== 'user') {
+        setIsEnrolled(true)
+        setChecking(false)
+        return
+      }
+
+      // Always verify from API for students - don't trust localStorage
+      try {
+        const token = localStorage.getItem('accessToken')
+        const response = await fetch('https://a2.onetradebot.com/api/enrollment-plans', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          const plans = data.plans || []
+          const userId = user?.id || user?._id
+
+          console.log('🔍 Checking enrollment for userId:', userId)
+          console.log('📋 Plans:', plans)
+
+          // purchasedBy is array of objects: [{ user: "userId" }, ...]
+          const enrolled = plans.some(plan => {
+            if (!plan.purchasedBy) return false
+            return plan.purchasedBy.some(p => {
+              const purchasedUserId = p.user?._id || p.user
+              console.log('Comparing:', purchasedUserId, 'with', userId)
+              return purchasedUserId === userId || purchasedUserId?.toString() === userId
+            })
+          })
+
+          console.log('✅ Is enrolled:', enrolled)
+
+          if (enrolled) {
+            localStorage.setItem('isEnrolled', 'true')
+          } else {
+            localStorage.removeItem('isEnrolled')
+          }
+          setIsEnrolled(enrolled)
+        } else {
+          // API failed - redirect to enrollment for safety
+          console.log('❌ API failed, redirecting to enrollment')
+          localStorage.removeItem('isEnrolled')
+          setIsEnrolled(false)
+        }
+      } catch (err) {
+        console.error('Enrollment check error:', err)
+        localStorage.removeItem('isEnrolled')
+        setIsEnrolled(false)
+      } finally {
+        setChecking(false)
+      }
+    }
+
+    if (user) {
+      checkEnrollment()
+    } else {
+      setChecking(false)
+    }
+  }, [user])
+
+  if (checking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    )
+  }
+
+  // Non-enrolled students go to enrollment page
+  if (!isEnrolled && (user?.role === 'student' || user?.role === 'user')) {
+    return <Navigate to="/enrollment" replace />
+  }
+
+  return children
+}
+
 // Notifications Route Component
 function NotificationsRoute() {
   const { user } = useAuth()
@@ -123,8 +210,8 @@ function App() {
             {/* Enrollment Route - Protected but no Layout */}
             <Route path="/enrollment" element={<ProtectedRoute><Enrollment /></ProtectedRoute>} />
 
-            {/* Protected Routes */}
-            <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+            {/* Protected Routes - Enrollment check for students */}
+            <Route path="/" element={<ProtectedRoute><EnrollmentProtectedRoute><Layout /></EnrollmentProtectedRoute></ProtectedRoute>}>
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardRoute />} />
               <Route path="create-quiz" element={<CreateQuiz />} />

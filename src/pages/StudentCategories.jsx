@@ -1,13 +1,13 @@
 import {
-    AlertCircle,
-    Check,
-    ChevronRight,
-    GraduationCap,
-    Grid3X3,
-    Layers,
-    Loader,
-    Search,
-    X
+  AlertCircle,
+  Check,
+  ChevronRight,
+  GraduationCap,
+  Grid3X3,
+  Layers,
+  Loader,
+  Search,
+  X
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -213,11 +213,11 @@ const StudentCategories = () => {
       const data = await response.json()
       const subjectsList = Array.isArray(data) ? data : data.subjects || []
       setAllowedSubjects(subjectsList)
-      
+
       // Pre-select already allowed subjects
       const allowedIds = subjectsList.map(s => s._id || s.id)
       setSelectedSubjects(allowedIds)
-      
+
       console.log('Allowed subjects loaded:', subjectsList)
     } catch (err) {
       console.error('Error fetching allowed subjects:', err)
@@ -310,7 +310,7 @@ const StudentCategories = () => {
 
       // Save all three: categories, subcategories, and subjects
       const requests = []
-      
+
       // 1. Save categories
       if (selectedCategories.length > 0) {
         requests.push(
@@ -355,18 +355,18 @@ const StudentCategories = () => {
 
       // Execute all API calls
       const responses = await Promise.all(requests)
-      
+
       // Check if all succeeded
       const allSuccess = responses.every(res => res.ok)
-      
+
       if (allSuccess) {
         console.log('All preferences saved successfully')
-        
+
         // Clear any cached data
         sessionStorage.removeItem('cachedQuizzes')
-        
+
         alert('Preferences saved successfully! Redirecting to Browse Quizzes...')
-        
+
         // Navigate to browse quizzes with state to force refresh
         navigate('/browse-quizzes', { replace: true, state: { refresh: Date.now() } })
       } else {
@@ -575,8 +575,8 @@ const StudentCategories = () => {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex-1 flex items-center justify-center space-x-2 py-2 px-4 rounded-md transition-colors ${activeTab === tab.id
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
+                  ? 'bg-white text-blue-600 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
                   }`}
               >
                 <Icon className="w-4 h-4" />
@@ -648,14 +648,14 @@ const StudentCategories = () => {
                   key={category._id || category.id}
                   onClick={() => handleCategorySelect(category._id || category.id)}
                   className={`relative p-4 border rounded-lg cursor-pointer transition-all duration-200 ${selectedCategories.includes(category._id || category.id)
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-gray-200 hover:border-blue-300'
+                    ? 'border-blue-500 bg-blue-50'
+                    : 'border-gray-200 hover:border-blue-300'
                     }`}
                 >
                   <div className="flex items-start space-x-3">
                     <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${selectedCategories.includes(category._id || category.id)
-                        ? 'border-blue-500 bg-blue-500'
-                        : 'border-gray-300'
+                      ? 'border-blue-500 bg-blue-500'
+                      : 'border-gray-300'
                       }`}>
                       {selectedCategories.includes(category._id || category.id) && (
                         <Check className="w-3 h-3 text-white" />
@@ -739,18 +739,16 @@ const StudentCategories = () => {
                             <div
                               key={subcategory._id || subcategory.id}
                               onClick={() => handleSubcategorySelect(subcategory._id || subcategory.id, categoryId)}
-                              className={`p-3 border rounded cursor-pointer transition-all duration-200 ${
-                                selectedSubcategories.includes(subcategory._id || subcategory.id)
+                              className={`p-3 border rounded cursor-pointer transition-all duration-200 ${selectedSubcategories.includes(subcategory._id || subcategory.id)
                                   ? 'border-blue-500 bg-blue-50'
                                   : 'border-gray-200 hover:border-blue-300'
-                              }`}
+                                }`}
                             >
                               <div className="flex items-center space-x-3">
-                                <div className={`w-4 h-4 rounded border flex items-center justify-center ${
-                                  selectedSubcategories.includes(subcategory._id || subcategory.id)
+                                <div className={`w-4 h-4 rounded border flex items-center justify-center ${selectedSubcategories.includes(subcategory._id || subcategory.id)
                                     ? 'border-blue-500 bg-blue-500'
                                     : 'border-gray-300'
-                                }`}>
+                                  }`}>
                                   {selectedSubcategories.includes(subcategory._id || subcategory.id) && (
                                     <Check className="w-2.5 h-2.5 text-white" />
                                   )}
@@ -777,7 +775,7 @@ const StudentCategories = () => {
             <div>
               <h2 className="text-xl font-semibold text-gray-900">Select Your Subjects</h2>
               <p className="text-sm text-gray-600 mt-1">
-                {selectedSubcategories.length > 0 
+                {selectedSubcategories.length > 0
                   ? `Showing subjects for your selected categories and subcategories`
                   : 'Please select categories and subcategories first'}
               </p>
@@ -830,7 +828,7 @@ const StudentCategories = () => {
                 const category = categories.find(c => (c._id || c.id) === categoryId)
                 if (!category) return null
 
-                const categorySubcategories = (subcategories[categoryId] || []).filter(sc => 
+                const categorySubcategories = (subcategories[categoryId] || []).filter(sc =>
                   selectedSubcategories.includes(sc._id || sc.id)
                 )
 
@@ -869,18 +867,16 @@ const StudentCategories = () => {
                                 <div
                                   key={subject._id || subject.id}
                                   onClick={() => handleSubjectSelect(subject._id || subject.id)}
-                                  className={`relative p-3 border rounded-lg cursor-pointer transition-all duration-200 ${
-                                    selectedSubjects.includes(subject._id || subject.id)
+                                  className={`relative p-3 border rounded-lg cursor-pointer transition-all duration-200 ${selectedSubjects.includes(subject._id || subject.id)
                                       ? 'border-green-500 bg-green-50'
                                       : 'border-gray-200 hover:border-green-300'
-                                  }`}
+                                    }`}
                                 >
                                   <div className="flex items-start space-x-3">
-                                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 mt-0.5 ${
-                                      selectedSubjects.includes(subject._id || subject.id)
+                                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 mt-0.5 ${selectedSubjects.includes(subject._id || subject.id)
                                         ? 'border-green-500 bg-green-500'
                                         : 'border-gray-300'
-                                    }`}>
+                                      }`}>
                                       {selectedSubjects.includes(subject._id || subject.id) && (
                                         <Check className="w-3 h-3 text-white" />
                                       )}

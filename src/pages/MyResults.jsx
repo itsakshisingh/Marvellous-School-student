@@ -352,276 +352,210 @@ const MyResults = () => {
 
   // Download Certificate Function
   // certificateData will come from API when admin posts certificate for an exam
-  const downloadCertificate = (result, certificateData = null) => {
+  // Expected API response structure:
+  // {
+  //   backgroundImageUrl: "https://...", // Certificate background template URL
+  //   studentName: "Krishna Kashyap",
+  //   parentName: "Anil Kumar",
+  //   examName: "International Abacus Main Exam L-1 T-1",
+  //   competitionName: "4th Online International Level Abacus Arithmetic Competition",
+  //   competitionDate: "July 8 to 12, 2025",
+  //   category: "C",
+  //   term: "term 1",
+  //   level: "level 1",
+  //   portalName: "RIGHT GUIDE",
+  //   directorName: "Durga Dutt Mishra",
+  //   directorTitle: "Director"
+  // }
+  const downloadCertificate = async (result, certificateData = null) => {
+    // Certificate background image URL - this should come from API
+    const backgroundImageUrl = certificateData?.backgroundImageUrl || '/Certificate.jpeg'
+
+    // Create canvas
     const canvas = document.createElement('canvas')
-    canvas.width = 1400
-    canvas.height = 900
     const ctx = canvas.getContext('2d')
 
-    // White background
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    // Load background image
+    const loadBackgroundImage = () => {
+      return new Promise((resolve, reject) => {
+        const img = new Image()
+        img.crossOrigin = 'anonymous'
+        img.onload = () => resolve(img)
+        img.onerror = () => {
+          console.warn('Failed to load background image, generating without it')
+          resolve(null)
+        }
+        img.src = backgroundImageUrl
+      })
+    }
 
-    // Outer decorative gold border
-    ctx.strokeStyle = '#DAA520'
-    ctx.lineWidth = 8
-    ctx.strokeRect(25, 25, canvas.width - 50, canvas.height - 50)
-
-    // Second gold border
-    ctx.strokeStyle = '#B8860B'
-    ctx.lineWidth = 2
-    ctx.strokeRect(35, 35, canvas.width - 70, canvas.height - 70)
-
-    // Inner elegant border
-    ctx.strokeStyle = '#DAA520'
-    ctx.lineWidth = 1
-    ctx.strokeRect(45, 45, canvas.width - 90, canvas.height - 90)
-
-    // Add corner decorations
-    const cornerSize = 30
-    ctx.strokeStyle = '#DAA520'
-    ctx.lineWidth = 3
-
-    // Top-left corner
-    ctx.beginPath()
-    ctx.moveTo(50, 80)
-    ctx.lineTo(50, 50)
-    ctx.lineTo(80, 50)
-    ctx.stroke()
-
-    // Top-right corner
-    ctx.beginPath()
-    ctx.moveTo(canvas.width - 80, 50)
-    ctx.lineTo(canvas.width - 50, 50)
-    ctx.lineTo(canvas.width - 50, 80)
-    ctx.stroke()
-
-    // Bottom-left corner
-    ctx.beginPath()
-    ctx.moveTo(50, canvas.height - 80)
-    ctx.lineTo(50, canvas.height - 50)
-    ctx.lineTo(80, canvas.height - 50)
-    ctx.stroke()
-
-    // Bottom-right corner
-    ctx.beginPath()
-    ctx.moveTo(canvas.width - 80, canvas.height - 50)
-    ctx.lineTo(canvas.width - 50, canvas.height - 50)
-    ctx.lineTo(canvas.width - 50, canvas.height - 80)
-    ctx.stroke()
-
-    // Get certificate data from API or use defaults
-    const instituteName = certificateData?.instituteName || 'MARVELLOUS TEACHER'
-    const instituteSubtitle = certificateData?.instituteSubtitle || 'EDU-TECH (INDIA) PVT. LTD.'
-    const cinNumber = certificateData?.cinNumber || ''
-    const examName = certificateData?.examName || result.examTitle
-    const competitionName = certificateData?.competitionName || 'Online Examination'
-    const competitionDate = certificateData?.competitionDate || new Date(result.submittedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-    const category = certificateData?.category || ''
-    const term = certificateData?.term || ''
-    const level = certificateData?.level || ''
-    const portalName = certificateData?.portalName || 'MARVELLOUS TEACHER'
-    const directorName = certificateData?.directorName || ''
-    const directorTitle = certificateData?.directorTitle || 'Director'
-
-    // Get student info
-    let studentName = 'Student'
-    let parentName = ''
     try {
-      const userStr = localStorage.getItem('user')
-      if (userStr) {
-        const user = JSON.parse(userStr)
-        studentName = user.name || 'Student'
-        parentName = user.fatherName || user.parentName || ''
+      const bgImage = await loadBackgroundImage()
+
+      if (bgImage) {
+        // Set canvas size to match image
+        canvas.width = bgImage.width || 1400
+        canvas.height = bgImage.height || 990
+
+        // Draw background image
+        ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height)
+      } else {
+        // Fallback: white background with basic styling
+        canvas.width = 1400
+        canvas.height = 990
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+        // Draw simple border
+        ctx.strokeStyle = '#DAA520'
+        ctx.lineWidth = 8
+        ctx.strokeRect(25, 25, canvas.width - 50, canvas.height - 50)
       }
-    } catch (e) {
-      console.error('Error getting user name:', e)
+
+      // Only add text overlay if certificateData is provided from API
+      if (certificateData) {
+        // Get student info from certificateData or localStorage
+        let studentName = certificateData.studentName || ''
+        let parentName = certificateData.parentName || ''
+
+        if (!certificateData.studentName) {
+          try {
+            const userStr = localStorage.getItem('user')
+            if (userStr) {
+              const user = JSON.parse(userStr)
+              studentName = user.name || ''
+              parentName = user.fatherName || user.parentName || ''
+            }
+          } catch (e) {
+            console.error('Error getting user name:', e)
+          }
+        }
+
+        // Get certificate text data from API
+        const examName = certificateData.examName || ''
+        const competitionName = certificateData.competitionName || ''
+        const competitionDate = certificateData.competitionDate || ''
+        const category = certificateData.category || ''
+        const term = certificateData.term || ''
+        const level = certificateData.level || ''
+        const portalName = certificateData.portalName || ''
+        const directorName = certificateData.directorName || ''
+        const directorTitle = certificateData.directorTitle || ''
+
+        const centerX = canvas.width / 2
+        ctx.textAlign = 'center'
+
+        // "This is to certify that" - positioned below the seal
+        if (studentName) {
+          ctx.font = 'italic 22px Georgia'
+          ctx.fillStyle = '#333333'
+          ctx.fillText('This is to certify that', centerX, 405)
+
+          // Student Name - Bold and prominent (script-like font)
+          ctx.font = 'bold italic 42px "Times New Roman", Georgia, serif'
+          ctx.fillStyle = '#1a1a5c'
+          ctx.fillText(studentName, centerX, 460)
+        }
+
+        // S/o D/o Parent Name line
+        if (parentName) {
+          ctx.font = 'italic 20px Georgia'
+          ctx.fillStyle = '#333333'
+          const parentLine = `S/o D/o `
+          const suffixText = '  has participated in'
+
+          // Calculate text widths for proper positioning
+          const prefixWidth = ctx.measureText(parentLine).width
+          const parentNameWidth = ctx.measureText(parentName).width
+          const suffixWidth = ctx.measureText(suffixText).width
+          const totalWidth = prefixWidth + parentNameWidth + suffixWidth
+          const startX = centerX - totalWidth / 2
+
+          // Draw "S/o D/o"
+          ctx.textAlign = 'left'
+          ctx.fillText(parentLine, startX, 505)
+
+          // Draw parent name in red
+          ctx.font = 'bold italic 20px Georgia'
+          ctx.fillStyle = '#cc0000'
+          ctx.fillText(parentName, startX + prefixWidth, 505)
+
+          // Draw "has participated in"
+          ctx.font = 'italic 20px Georgia'
+          ctx.fillStyle = '#333333'
+          ctx.fillText(suffixText, startX + prefixWidth + parentNameWidth, 505)
+          ctx.textAlign = 'center'
+        }
+
+        // Exam Name - styled in red and bold
+        if (examName) {
+          ctx.font = 'bold 26px "Times New Roman"'
+          ctx.fillStyle = '#cc0000'
+          ctx.fillText(examName, centerX, 550)
+        }
+
+        // Competition name with "in"
+        if (competitionName) {
+          ctx.font = '18px Georgia'
+          ctx.fillStyle = '#333333'
+          ctx.fillText(`in ${competitionName}`, centerX, 585)
+        }
+
+        // Competition date
+        if (competitionDate) {
+          ctx.font = '18px Georgia'
+          ctx.fillStyle = '#333333'
+          ctx.fillText(competitionDate + ' in the category', centerX, 615)
+        }
+
+        // Category, Term, Level line
+        if (category || term || level) {
+          ctx.font = 'bold 22px "Times New Roman"'
+          ctx.fillStyle = '#cc0000'
+          let categoryText = ''
+          if (category) categoryText += category
+          if (term) categoryText += ` ${term}`
+          if (level) categoryText += ` of ${level}`
+          ctx.fillText(categoryText, centerX, 650)
+        }
+
+        // Portal info
+        if (portalName) {
+          ctx.font = 'italic 18px Georgia'
+          ctx.fillStyle = '#333333'
+          ctx.fillText(`held online on ${portalName} portal.`, centerX, 685)
+        }
+
+        // Director Name and Title (positioned at bottom right)
+        if (directorName) {
+          ctx.textAlign = 'right'
+          ctx.font = 'bold 18px Georgia'
+          ctx.fillStyle = '#1a1a1a'
+          ctx.fillText(directorName, canvas.width - 120, 790)
+        }
+
+        if (directorTitle) {
+          ctx.textAlign = 'right'
+          ctx.font = '16px Georgia'
+          ctx.fillStyle = '#333333'
+          ctx.fillText(directorTitle, canvas.width - 120, 815)
+        }
+      }
+
+      // Convert to image and download as PNG
+      canvas.toBlob((blob) => {
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `Certificate_${result.examTitle.replace(/[^a-z0-9]/gi, '_')}_${new Date().getTime()}.png`
+        link.click()
+        URL.revokeObjectURL(url)
+      }, 'image/png')
+
+    } catch (err) {
+      console.error('Error generating certificate:', err)
+      alert('Failed to generate certificate. Please try again.')
     }
-
-    // Company/Institute Logo area (placeholder for logo)
-    ctx.fillStyle = '#006400'
-    ctx.font = 'bold 14px Arial'
-    ctx.textAlign = 'left'
-    ctx.fillText('We Build Future', 200, 70)
-
-    // Company/Institute Header
-    ctx.fillStyle = '#006400'
-    ctx.font = 'bold 32px Georgia'
-    ctx.textAlign = 'center'
-    ctx.fillText(instituteName, canvas.width / 2, 90)
-
-    ctx.fillStyle = '#cc0000'
-    ctx.font = 'bold 18px Georgia'
-    ctx.fillText(instituteSubtitle, canvas.width / 2, 115)
-
-    // CIN Number if available
-    if (cinNumber) {
-      ctx.fillStyle = '#0066cc'
-      ctx.font = '12px Arial'
-      ctx.fillText(`CIN: ${cinNumber}`, canvas.width / 2, 135)
-    }
-
-    // Certificate Title with decorative styling
-    ctx.fillStyle = '#006400'
-    ctx.font = 'bold 52px "Times New Roman"'
-    ctx.fillText('CERTIFICATE', canvas.width / 2, 185)
-
-    ctx.fillStyle = '#cc0000'
-    ctx.font = 'bold 22px "Times New Roman"'
-    ctx.fillText('OF PARTICIPATION', canvas.width / 2, 215)
-
-    // Draw gold seal/badge on right
-    const sealX = canvas.width - 200
-    const sealY = 150
-    const sealRadius = 45
-
-    // Outer gold circle with ribbon effect
-    ctx.beginPath()
-    ctx.arc(sealX, sealY, sealRadius + 15, 0, Math.PI * 2)
-    ctx.fillStyle = '#FFD700'
-    ctx.fill()
-    ctx.strokeStyle = '#B8860B'
-    ctx.lineWidth = 3
-    ctx.stroke()
-
-    // Inner circle
-    ctx.beginPath()
-    ctx.arc(sealX, sealY, sealRadius, 0, Math.PI * 2)
-    ctx.fillStyle = '#FFA500'
-    ctx.fill()
-
-    // Seal text
-    ctx.fillStyle = '#8B4513'
-    ctx.font = 'bold 16px Arial'
-    ctx.fillText('★', sealX, sealY - 5)
-    ctx.font = 'bold 10px Arial'
-    ctx.fillText('VERIFIED', sealX, sealY + 12)
-
-    // "This is to certify that" text
-    ctx.fillStyle = '#4a4a4a'
-    ctx.font = 'italic 20px Georgia'
-    ctx.fillText('This is to certify that', canvas.width / 2, 270)
-
-    // Student Name - Bold and prominent
-    ctx.font = 'bold 40px "Times New Roman"'
-    ctx.fillStyle = '#1a1a1a'
-    ctx.fillText(studentName, canvas.width / 2, 320)
-
-    // S/o D/o Parent Name (if available)
-    if (parentName) {
-      ctx.font = '18px Georgia'
-      ctx.fillStyle = '#4a4a4a'
-      ctx.fillText(`S/o D/o `, canvas.width / 2 - 80, 355)
-      ctx.font = 'bold 18px Georgia'
-      ctx.fillStyle = '#cc0000'
-      ctx.fillText(parentName, canvas.width / 2 + 20, 355)
-      ctx.font = '18px Georgia'
-      ctx.fillStyle = '#4a4a4a'
-      ctx.fillText(' has participated in', canvas.width / 2 + 150, 355)
-    } else {
-      ctx.font = 'italic 18px Georgia'
-      ctx.fillStyle = '#4a4a4a'
-      ctx.fillText('has participated in', canvas.width / 2, 355)
-    }
-
-    // Exam Name - styled in red and bold
-    ctx.font = 'bold 26px "Times New Roman"'
-    ctx.fillStyle = '#cc0000'
-    ctx.fillText(examName, canvas.width / 2, 400)
-
-    // Competition details
-    ctx.font = '16px Georgia'
-    ctx.fillStyle = '#4a4a4a'
-    if (competitionName) {
-      ctx.fillText(`in ${competitionName}`, canvas.width / 2, 435)
-    }
-    ctx.fillText(competitionDate, canvas.width / 2, 460)
-
-    // Category and Level info (if available)
-    if (category || term || level) {
-      ctx.fillText('in the category', canvas.width / 2, 490)
-
-      ctx.font = 'bold 20px "Times New Roman"'
-      ctx.fillStyle = '#006400'
-      let categoryText = ''
-      if (category) categoryText += category
-      if (term) categoryText += ` ${term}`
-      if (level) categoryText += ` of ${level}`
-      ctx.fillText(categoryText, canvas.width / 2, 520)
-    }
-
-    // Portal info
-    ctx.font = '16px Georgia'
-    ctx.fillStyle = '#4a4a4a'
-    ctx.fillText(`held online on ${portalName} portal.`, canvas.width / 2, 555)
-
-    // Score and Grade in a styled box
-    const grade = getGrade(result.percentage || 0)
-
-    // Draw score box
-    ctx.fillStyle = '#f8f8f8'
-    ctx.fillRect(canvas.width / 2 - 180, 580, 360, 70)
-    ctx.strokeStyle = '#DAA520'
-    ctx.lineWidth = 2
-    ctx.strokeRect(canvas.width / 2 - 180, 580, 360, 70)
-
-    ctx.font = 'bold 22px Arial'
-    ctx.fillStyle = '#006400'
-    ctx.fillText(`Score: ${result.score}/${result.totalMarks} (${result.percentage.toFixed(1)}%)`, canvas.width / 2, 612)
-
-    ctx.font = 'bold 24px Arial'
-    ctx.fillStyle = '#cc0000'
-    ctx.fillText(`Grade: ${grade}`, canvas.width / 2, 642)
-
-    // Rank (if available)
-    if (result.rank) {
-      ctx.font = '16px Georgia'
-      ctx.fillStyle = '#4a4a4a'
-      ctx.fillText(`Rank: #${result.rank} out of ${result.totalParticipants || 'N/A'} participants`, canvas.width / 2, 680)
-    }
-
-    // Draw decorative line
-    ctx.strokeStyle = '#DAA520'
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    ctx.moveTo(200, 720)
-    ctx.lineTo(canvas.width - 200, 720)
-    ctx.stroke()
-
-    // Signature section - Only Director
-    ctx.font = '14px Georgia'
-    ctx.fillStyle = '#4a4a4a'
-    ctx.textAlign = 'center'
-
-    // Director signature (centered on right side)
-    ctx.fillText('_____________________', canvas.width - 250, 780)
-    if (directorName) {
-      ctx.font = 'italic 14px Georgia'
-      ctx.fillText(directorName, canvas.width - 250, 765)
-    }
-    ctx.font = 'bold 12px Georgia'
-    ctx.fillText(directorTitle, canvas.width - 250, 798)
-
-    // Date at left side
-    ctx.font = '14px Georgia'
-    ctx.fillStyle = '#666666'
-    ctx.fillText(`Date: ${new Date(result.submittedAt).toLocaleDateString('en-GB')}`, 250, 790)
-
-    // Footer with address/contact
-    ctx.font = '10px Arial'
-    ctx.fillStyle = '#888888'
-    ctx.fillText('This is a computer generated certificate and does not require a physical signature.', canvas.width / 2, 840)
-    ctx.fillText(`© ${instituteName} | ${portalName}`, canvas.width / 2, 855)
-
-    // Convert to image and download
-    canvas.toBlob((blob) => {
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `Certificate_${result.examTitle.replace(/[^a-z0-9]/gi, '_')}_${new Date().getTime()}.png`
-      link.click()
-      URL.revokeObjectURL(url)
-    })
   }
 
   const filteredResults = results.filter(result => {

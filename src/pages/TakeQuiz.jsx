@@ -46,7 +46,6 @@ const TakeQuiz = () => {
         let isResume = false;
 
         // Try to start/resume the exam
-        console.log('🚀 Attempting to start/resume exam...');
         const startRes = await fetch(`${API_BASE_URL}/exam-attempts/start/${examId}`, {
           method: 'POST',
           headers: { 
@@ -60,8 +59,6 @@ const TakeQuiz = () => {
           
           // If maximum attempts reached, try to get the existing attempt
           if (errorData.message === 'Maximum attempts reached' || errorData.message?.includes('already attempted')) {
-            console.log('⚠️ Maximum attempts or already attempted, fetching existing attempt...');
-            
             // Try to get exam history to find the existing attempt
             const historyRes = await fetch(`${API_BASE_URL}/exam-attempts/history`, {
               headers: { 'Authorization': `Bearer ${token}` }
@@ -76,7 +73,6 @@ const TakeQuiz = () => {
               });
 
               if (existingAttempt) {
-                console.log('✅ Found existing non-submitted attempt, resuming...');
                 attemptData = existingAttempt;
                 isResume = true;
               } else {
@@ -95,14 +91,7 @@ const TakeQuiz = () => {
           }
         } else {
           attemptData = await startRes.json();
-          console.log('✅ New attempt created or resumed');
         }
-
-        console.log('📋 Attempt Data:', attemptData);
-        console.log('⏰ Attempt endTime:', attemptData.endTime);
-        console.log('🕐 Attempt startedAt:', attemptData.startedAt);
-        console.log('🔄 Is Resume:', isResume);
-
         // Get questions
         const questionsRes = await fetch(`${API_BASE_URL}/exam-attempts/questions/${examId}`, {
           headers: { 'Authorization': `Bearer ${token}` }
@@ -116,7 +105,6 @@ const TakeQuiz = () => {
         
         // Handle new API response structure
         const questionsList = questionsData.questions || questionsData || [];
-        console.log('Questions loaded:', questionsList);
         setQuestions(questionsList);
 
         // Get exam details
@@ -127,10 +115,6 @@ const TakeQuiz = () => {
         if (examRes.ok) {
           const examDetails = await examRes.json();
           setExamData(examDetails);
-          
-          console.log('📚 Exam Details:', examDetails);
-          console.log('⏱️ Exam Duration:', examDetails.duration, 'minutes');
-          
           // Calculate time left from endTime
           if (attemptData.endTime) {
             const endTime = new Date(attemptData.endTime).getTime();
@@ -138,26 +122,14 @@ const TakeQuiz = () => {
             const remainingSeconds = Math.floor((endTime - now) / 1000);
             const timeToSet = Math.max(0, remainingSeconds);
             
-            console.log('🎯 TIMER CALCULATION:');
-            console.log('  - End Time:', new Date(attemptData.endTime).toLocaleString());
-            console.log('  - Current Time:', new Date(now).toLocaleString());
-            console.log('  - End Time (ms):', endTime);
-            console.log('  - Now (ms):', now);
-            console.log('  - Difference (ms):', endTime - now);
-            console.log('  - Remaining Seconds:', remainingSeconds);
-            console.log('  - Time to Set:', timeToSet);
-            console.log('  - Time in MM:SS:', Math.floor(timeToSet / 60) + ':' + (timeToSet % 60).toString().padStart(2, '0'));
-            
             setTimeLeft(timeToSet);
             setTimerInitialized(true);
           } else {
             const timeToSet = (examDetails.duration || 30) * 60;
-            console.log('⚠️ No endTime found, using exam duration:', timeToSet, 'seconds');
             setTimeLeft(timeToSet);
             setTimerInitialized(true);
           }
         } else {
-          console.log('❌ Failed to fetch exam details, using default timer');
           setTimeLeft(1800); // 30 minutes default
           setTimerInitialized(true);
         }
@@ -177,19 +149,14 @@ const TakeQuiz = () => {
     if (!timerInitialized || timeLeft === null || timeLeft <= 0) {
       return;
     }
-
-    console.log('Starting timer countdown from:', timeLeft);
-    
     const timerId = setInterval(() => {
       setTimeLeft(prev => {
         if (prev === null || prev <= 0) {
-          console.log('Timer reached 0');
           clearInterval(timerId);
           return 0;
         }
         const newTime = prev - 1;
         if (newTime % 10 === 0) {
-          console.log('Timer countdown:', newTime);
         }
         return newTime;
       });
@@ -197,7 +164,6 @@ const TakeQuiz = () => {
 
     // Cleanup only on unmount
     return () => {
-      console.log('Cleaning up timer');
       clearInterval(timerId);
     };
   }, [timerInitialized]); // Only run when timerInitialized changes to true
@@ -302,7 +268,6 @@ const TakeQuiz = () => {
         const errorData = await response.json();
         console.error('Failed to save answer:', errorData);
       } else {
-        console.log('Answer saved successfully');
       }
     } catch (err) {
       console.error('Failed to save answer:', err);
@@ -334,9 +299,6 @@ const TakeQuiz = () => {
       const result = await res.json();
 
       if (!res.ok) throw new Error(result.message || "Submission failed");
-
-      console.log('📊 Submission result:', result);
-
       // Show success message
       alert('✅ Exam submitted successfully!');
 
@@ -369,7 +331,6 @@ const TakeQuiz = () => {
   // Auto-submit when time runs out
   useEffect(() => {
     if (timeLeft === 0 && !submitting) {
-      console.log('Time is up! Auto-submitting exam...');
       handleFinalSubmit(true);
     }
   }, [timeLeft, submitting, handleFinalSubmit]);

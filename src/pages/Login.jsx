@@ -74,9 +74,45 @@ const Login = () => {
           console.log('Manager logged in, navigating to add-teacher')
           navigate('/add-teacher')
         } else if (userData.role === 'student' || userData.role === 'user') {
-          // Students go to enrollment page first
-          console.log('Student logged in, navigating to enrollment')
-          navigate('/enrollment')
+          // Check if student is already enrolled before redirecting
+          console.log('Student logged in, checking enrollment status...')
+          try {
+            const enrollmentResponse = await fetch('https://a2.onetradebot.com/api/enrollment-plans', {
+              headers: {
+                'Authorization': `Bearer ${data.accessToken}`
+              }
+            })
+
+            if (enrollmentResponse.ok) {
+              const enrollmentData = await enrollmentResponse.json()
+              const plans = enrollmentData.plans || []
+              const userId = userData.id || userData._id
+
+              // Check if user is enrolled in any plan
+              // purchasedBy is array of objects: [{ user: "userId" }, ...]
+              const isEnrolled = plans.some(plan =>
+                plan.purchasedBy && plan.purchasedBy.some(p =>
+                  p.user === userId || p.user?.toString() === userId || p.user?._id === userId
+                )
+              )
+
+              if (isEnrolled) {
+                console.log('✅ Student is enrolled, navigating to dashboard')
+                localStorage.setItem('isEnrolled', 'true')
+                navigate('/dashboard')
+              } else {
+                console.log('❌ Student not enrolled, navigating to enrollment')
+                navigate('/enrollment')
+              }
+            } else {
+              // If API fails, go to enrollment page as fallback
+              console.log('Enrollment check failed, navigating to enrollment')
+              navigate('/enrollment')
+            }
+          } catch (enrollErr) {
+            console.error('Error checking enrollment:', enrollErr)
+            navigate('/enrollment')
+          }
         } else {
           console.log('User logged in, navigating to dashboard')
           navigate('/dashboard')

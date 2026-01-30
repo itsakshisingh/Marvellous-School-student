@@ -30,19 +30,30 @@ const Enrollment = () => {
 
     const token = localStorage.getItem('accessToken')
 
-    // Get student name from localStorage
+    // Get student name and ID from localStorage
     let studentName = 'Student'
+    let currentUserId = null
     try {
         const userStr = localStorage.getItem('user')
         if (userStr) {
             const user = JSON.parse(userStr)
             studentName = user.name || 'Student'
+            currentUserId = user._id || user.id || null
         }
     } catch (e) {
         console.error('Error getting user:', e)
     }
 
-    // Fetch enrollment plans
+    // Check if user is already enrolled in a plan
+    // purchasedBy is array of objects: [{ user: "userId" }, ...]
+    const isUserEnrolled = (plan) => {
+        if (!currentUserId || !plan.purchasedBy) return false
+        return plan.purchasedBy.some(p =>
+            p.user === currentUserId || p.user?.toString() === currentUserId || p.user?._id === currentUserId
+        )
+    }
+
+    // Fetch enrollment plans and check if user is already enrolled
     useEffect(() => {
         const fetchPlans = async () => {
             try {
@@ -56,9 +67,27 @@ const Enrollment = () => {
                 if (response.ok) {
                     const data = await response.json()
                     console.log('Enrollment plans:', data)
-                    setPlans(data.plans || [])
-                    if (data.plans?.length === 1) {
-                        setSelectedPlan(data.plans[0])
+
+                    // Check if user is already enrolled in any plan
+                    // purchasedBy is array of objects: [{ user: "userId" }, ...]
+                    const fetchedPlans = data.plans || []
+                    const isAlreadyEnrolled = fetchedPlans.some(plan => {
+                        if (!currentUserId || !plan.purchasedBy) return false
+                        return plan.purchasedBy.some(p =>
+                            p.user === currentUserId || p.user?.toString() === currentUserId || p.user?._id === currentUserId
+                        )
+                    })
+
+                    if (isAlreadyEnrolled) {
+                        console.log('✅ User is already enrolled, redirecting to dashboard...')
+                        localStorage.setItem('isEnrolled', 'true')
+                        navigate('/dashboard')
+                        return
+                    }
+
+                    setPlans(fetchedPlans)
+                    if (fetchedPlans?.length === 1) {
+                        setSelectedPlan(fetchedPlans[0])
                     }
                 } else {
                     setError('Failed to fetch enrollment plans')
@@ -74,7 +103,7 @@ const Enrollment = () => {
         if (token) {
             fetchPlans()
         }
-    }, [token])
+    }, [token, currentUserId, navigate])
 
     // Load Razorpay Script
     const loadRazorpayScript = () => {
@@ -93,6 +122,12 @@ const Enrollment = () => {
 
     // Handle Razorpay Payment
     const handlePayment = async (plan) => {
+        // Check if user is already enrolled - don't proceed with payment
+        if (isUserEnrolled(plan)) {
+            setError('You are already enrolled in this plan.')
+            return
+        }
+
         setPaymentLoading(true)
         setSelectedPlan(plan)
         setError('')
@@ -391,23 +426,33 @@ const Enrollment = () => {
                                                 </div>
 
                                                 {/* CTA Button */}
-                                                <button
-                                                    onClick={() => handlePayment(plan)}
-                                                    disabled={paymentLoading && selectedPlan?._id === plan._id}
-                                                    className="w-full py-4 sm:py-5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-xl sm:rounded-2xl font-bold text-base sm:text-lg shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center space-x-3"
-                                                >
-                                                    {paymentLoading && selectedPlan?._id === plan._id ? (
-                                                        <>
-                                                            <Loader className="w-5 h-5 sm:w-6 sm:h-6 animate-spin" />
-                                                            <span>Processing...</span>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <CreditCard className="w-5 h-5 sm:w-6 sm:h-6" />
-                                                            <span>Enroll Now - ₹{plan.price}</span>
-                                                        </>
-                                                    )}
-                                                </button>
+                                                {isUserEnrolled(plan) ? (
+                                                    <button
+                                                        disabled
+                                                        className="w-full py-4 sm:py-5 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl sm:rounded-2xl font-bold text-base sm:text-lg shadow-lg shadow-green-500/25 opacity-90 cursor-not-allowed flex items-center justify-center space-x-3"
+                                                    >
+                                                        <CheckCircle className="w-5 h-5 sm:w-6 sm:h-6" />
+                                                        <span>Already Enrolled</span>
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        onClick={() => handlePayment(plan)}
+                                                        disabled={paymentLoading && selectedPlan?._id === plan._id}
+                                                        className="w-full py-4 sm:py-5 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white rounded-xl sm:rounded-2xl font-bold text-base sm:text-lg shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center space-x-3"
+                                                    >
+                                                        {paymentLoading && selectedPlan?._id === plan._id ? (
+                                                            <>
+                                                                <Loader className="w-5 h-5 sm:w-6 sm:h-6 animate-spin" />
+                                                                <span>Processing...</span>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <CreditCard className="w-5 h-5 sm:w-6 sm:h-6" />
+                                                                <span>Enroll Now - ₹{plan.price}</span>
+                                                            </>
+                                                        )}
+                                                    </button>
+                                                )}
 
                                                 {/* Security Note */}
                                                 <div className="mt-4 flex items-center justify-center space-x-2 text-blue-200/50 text-xs sm:text-sm">
