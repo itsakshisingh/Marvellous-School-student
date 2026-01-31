@@ -15,7 +15,8 @@ import {
     Zap,
     Target,
     TrendingUp,
-    Sparkles
+    Sparkles,
+    LogOut
 } from 'lucide-react'
 
 const API_BASE_URL = 'https://a2.onetradebot.com/api'
@@ -42,6 +43,14 @@ const Enrollment = () => {
         }
     } catch (e) {
         console.error('Error getting user:', e)
+    }
+
+    // Handle Logout
+    const handleLogout = () => {
+        localStorage.removeItem('accessToken')
+        localStorage.removeItem('user')
+        localStorage.removeItem('isEnrolled')
+        navigate('/login')
     }
 
     // Check if user is already enrolled in a plan
@@ -283,6 +292,15 @@ const Enrollment = () => {
 
             {/* Main Content */}
             <div className="relative z-10">
+                {/* Logout Button - Top Right */}
+                <button
+                    onClick={handleLogout}
+                    className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center space-x-2 px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-white transition-all duration-300"
+                >
+                    <LogOut className="w-4 h-4" />
+                    <span className="text-sm font-medium">Logout</span>
+                </button>
+
                 {/* Header Section */}
                 <div className="px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-16 pb-8 sm:pb-12">
                     <div className="max-w-6xl mx-auto text-center">
