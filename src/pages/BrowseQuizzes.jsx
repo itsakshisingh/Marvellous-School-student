@@ -159,9 +159,9 @@ const BrowseQuizzes = () => {
 
 
 
-  // Fetch quizzes based on user preferences on mount
+  // Fetch quizzes based on user's selected category/subcategory/subject
   useEffect(() => {
-    const loadQuizzesFromPreferences = async () => {
+    const loadStudentExams = async () => {
       try {
         setLoading(true)
         const token = localStorage.getItem('accessToken')
@@ -172,184 +172,97 @@ const BrowseQuizzes = () => {
           return
         }
 
-        // Fetch user's allowed subjects (which contain category, subcategory, and subject info)
-        // Add timestamp to prevent caching
+        // Single API call to get all exams for student's selected categories
         const timestamp = new Date().getTime()
-        const preferencesResponse = await fetch(`${API_BASE_URL}/subjects/allowed-for-student?t=${timestamp}`, {
+        console.log('🔍 Fetching student exams from category-subcategory-exams API...')
+
+        const response = await fetch(`${API_BASE_URL}/exams/student/category-subcategory-exams?t=${timestamp}`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
           }
         })
 
-        if (!preferencesResponse.ok) {
-          throw new Error('Failed to fetch user preferences')
-        }
-
-        const preferencesData = await preferencesResponse.json()
-        const allowedSubjects = Array.isArray(preferencesData) ? preferencesData : preferencesData.subjects || []
-
-        console.log('=== DEBUG: Fetched allowed subjects ===')
-        console.log('Raw API response:', preferencesData)
-        console.log('Allowed subjects:', allowedSubjects)
-
-        if (allowedSubjects.length === 0) {
-          setError('No preferences found. Please select your subjects first.')
-          setLoading(false)
-          return
-        }
-
-        // Build preferences array from allowed subjects
-        const userPreferences = allowedSubjects.map(subject => {
-          const pref = {
-            category: subject.category?._id || subject.category,
-            subCategory: subject.subCategory?._id || subject.subCategory,
-            subject: subject._id || subject.id,
-            subjectName: subject.name
+        if (!response.ok) {
+          if (response.status === 401) {
+            localStorage.clear()
+            setError('Session expired. Please login again.')
+            setTimeout(() => window.location.href = '/login', 2000)
+            return
           }
-          console.log('Built preference:', pref)
-          return pref
-        }).filter(pref => pref.category && pref.subCategory && pref.subject)
-
-        console.log('=== Final user preferences to use ===')
-        console.log(userPreferences)
-
-        if (userPreferences.length === 0) {
-          setError('Invalid preferences data. Please update your subject selections.')
-          setLoading(false)
-          return
+          throw new Error(`Failed to fetch exams: ${response.status}`)
         }
 
-        const allQuizzes = []
+        const examData = await response.json()
+        console.log('✅ Student exams API response:', examData)
+        console.log('📊 Total exams returned:', Array.isArray(examData) ? examData.length : 0)
 
-        // Call filter API for each preference combination  
-        for (const pref of userPreferences) {
-          try {
-            const filterUrl = `${API_BASE_URL}/exams/filter?category=${pref.category}&subCategory=${pref.subCategory}&subject=${pref.subject}`
-            console.log('========================================')
-            console.log('🔍 Calling filter API for:', pref.subjectName)
-            console.log('📍 URL:', filterUrl)
-            console.log('📦 Preference details:', {
-              category: pref.category,
-              subCategory: pref.subCategory,
-              subject: pref.subject
-            })
+        const exams = Array.isArray(examData) ? examData : examData.exams || []
 
-            const response = await fetch(filterUrl, {
-              headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-              }
-            })
-
-            console.log('📡 Response status:', response.status, response.statusText)
-
-            if (response.ok) {
-              const quizData = await response.json()
-              console.log('✅ Filter API SUCCESS for', pref.subjectName)
-              console.log('📊 Number of exams returned:', Array.isArray(quizData) ? quizData.length : 0)
-              console.log('📝 Exam data:', quizData)
-
-              if (Array.isArray(quizData)) {
-                console.log('➕ Adding', quizData.length, 'exams to allQuizzes')
-                allQuizzes.push(...quizData)
-              } else {
-                console.log('⚠️ Response is not an array:', typeof quizData)
-              }
-            } else {
-              const errorText = await response.text()
-              console.error('❌ Filter API FAILED for', pref.subjectName)
-              console.error('Status:', response.status, response.statusText)
-              console.error('Error response:', errorText)
-            }
-          } catch (err) {
-            console.error('💥 EXCEPTION calling filter API for:', pref.subjectName)
-            console.error('Error:', err)
-          }
-          console.log('========================================')
-        }
-
-        console.log('🎯 FINAL RESULTS:')
-        console.log('Total quizzes collected:', allQuizzes.length)
-        console.log('All quizzes:', allQuizzes)
-
-        console.log('🎯 FINAL RESULTS:')
-        console.log('Total quizzes collected:', allQuizzes.length)
-        console.log('All quizzes:', allQuizzes)
-
-        if (allQuizzes.length > 0) {
-          console.log('🔄 Starting transformation...')
-
-          // Transform API response to UI format
-          const now = new Date()
-          const transformed = allQuizzes
-            .filter(exam => {
-              const isPublished = exam.isPublished === true || exam.status === 'published'
-              console.log(`Exam "${exam.title}": isPublished=${exam.isPublished}, status=${exam.status}, passes filter=${isPublished}`)
-              return isPublished
-            })
-            .map(exam => {
-              const startTime = exam.startTime ? new Date(exam.startTime) : null
-              const endTime = exam.endTime ? new Date(exam.endTime) : null
-
-              let status = 'available'
-              if (startTime && startTime > now) status = 'upcoming'
-              else if (endTime && endTime < now) status = 'completed'
-              else if (startTime && endTime && startTime <= now && now <= endTime) status = 'ongoing'
-
-              console.log(`Transforming exam "${exam.title}": status=${status}`)
-
-              return {
-                id: exam._id,
-                title: exam.title || 'Untitled Exam',
-                subject: exam.subject?.name || 'General',
-                subjectId: exam.subject?._id,
-                difficulty: 'Medium',
-                questions: exam.questions?.length || 0,
-                duration: exam.duration || 30,
-                totalMarks: exam.totalMarks || 0,
-                participants: 0,
-                rating: 4.5,
-                description: exam.description || `Test your knowledge in ${exam.subject?.name || 'this subject'}`,
-                instructor: 'Teacher',
-                createdById: exam.createdBy,
-                category: exam.category?.name || 'General',
-                categoryId: exam.category?._id,
-                subCategory: exam.subCategory?.name || 'General',
-                subCategoryId: exam.subCategory?._id,
-                tags: exam.subject?.name ? [exam.subject.name] : ['General'],
-                status,
-                dbStatus: exam.status,
-                isPublished: exam.isPublished,
-                fee: exam.fee || 0,
-                negativeMarking: exam.negativeMarking || 0,
-                maxAttempts: exam.maxAttempts || 1,
-                showInstantResult: exam.showInstantResult || false,
-                fullscreenRequired: exam.fullscreenRequired || false,
-                tabSwitchLimit: exam.tabSwitchLimit || 0,
-                cameraRequired: exam.cameraRequired || false,
-                microphoneRequired: exam.microphoneRequired || false,
-                levelsEnabled: exam.levelsEnabled || false,
-                totalLevels: exam.totalLevels || 1,
-                isMock: exam.isMock || false,
-                startTime: exam.startTime,
-                endTime: exam.endTime,
-                createdAt: exam.createdAt,
-                updatedAt: exam.updatedAt,
-                hasAttempted: false
-              }
-            })
-
-          console.log('✅ Transformation complete!')
-          console.log('📊 Transformed quizzes count:', transformed.length)
-          console.log('📝 Transformed quizzes:', transformed)
-          setQuizzes(transformed)
-          setError(null)
-        } else {
-          console.log('⚠️ No quizzes found - showing empty state')
+        if (exams.length === 0) {
           setQuizzes([])
-          setError(null) // Don't show error, just empty state
+          setError('No quizzes available for your selected subjects. Please update your preferences in Categories.')
+          setLoading(false)
+          return
         }
+
+        // Transform API response to UI format
+        const now = new Date()
+        const transformed = exams
+          .filter(exam => exam.status === 'published')
+          .map(exam => {
+            const startTime = exam.startTime ? new Date(exam.startTime) : null
+            const endTime = exam.endTime ? new Date(exam.endTime) : null
+
+            let status = 'available'
+            if (startTime && startTime > now) status = 'upcoming'
+            else if (endTime && endTime < now) status = 'completed'
+            else if (startTime && endTime && startTime <= now && now <= endTime) status = 'ongoing'
+
+            return {
+              id: exam._id,
+              title: exam.title || 'Untitled Exam',
+              subject: exam.subject?.name || 'General',
+              subjectId: exam.subject?._id,
+              difficulty: 'Medium',
+              questions: exam.questions?.length || 0,
+              duration: exam.duration || 30,
+              totalMarks: exam.totalMarks || 0,
+              participants: 0,
+              rating: 4.5,
+              description: exam.description || `Test your knowledge in ${exam.subject?.name || 'this subject'}`,
+              instructor: 'Teacher',
+              createdById: exam.createdBy,
+              category: exam.category?.name || 'General',
+              categoryId: exam.category?._id,
+              subCategory: exam.subCategory?.name || 'General',
+              subCategoryId: exam.subCategory?._id,
+              tags: exam.subject?.name ? [exam.subject.name] : ['General'],
+              status,
+              dbStatus: exam.status,
+              isPublished: true,
+              fee: exam.fee || 0,
+              negativeMarking: exam.negativeMarking || 0,
+              maxAttempts: exam.maxAttempts || 1,
+              showInstantResult: exam.showInstantResult || false,
+              fullscreenRequired: exam.fullscreenRequired || false,
+              tabSwitchLimit: exam.tabSwitchLimit || 0,
+              cameraRequired: exam.cameraRequired || false,
+              microphoneRequired: exam.microphoneRequired || false,
+              levelsEnabled: exam.levelsEnabled || false,
+              totalLevels: exam.totalLevels || 1,
+              isMock: exam.isMock || false,
+              startTime: exam.startTime,
+              endTime: exam.endTime,
+              createdAt: exam.createdAt,
+              updatedAt: exam.updatedAt,
+              hasAttempted: false
+            }
+          })
+
+        console.log('✅ Transformed quizzes:', transformed.length)
+        setQuizzes(transformed)
+        setError(null)
       } catch (err) {
         console.error('Error loading quizzes:', err)
         setError('Failed to load quizzes. Please try again.')
@@ -359,9 +272,9 @@ const BrowseQuizzes = () => {
       }
     }
 
-    loadQuizzesFromPreferences()
-    fetchWalletBalance() // Fetch wallet balance for payment modal
-  }, [location.key, location.state]) // Reload when user navigates to this page or state changes
+    loadStudentExams()
+    fetchWalletBalance()
+  }, [location.key, location.state])
 
   // Function to fetch filtered exams
   const fetchFilteredExams = async (categoryId, subCategoryId, subjectId) => {

@@ -45,14 +45,17 @@ const UserProfile = () => {
     lastName: 'Doe',
     email: 'john.doe@example.com',
     phone: '',
-    dateOfBirth: '1995-08-15',
-    gender: 'male',
-    address: '123 Main Street',
-    city: 'New York',
-    country: 'United States',
-    bio: 'Passionate learner with interest in science and technology. Love challenging quizzes and improving my knowledge every day.',
-    education: 'Bachelor of Science',
-    institution: 'University of Technology'
+    dateOfBirth: '',
+    gender: '',
+    address: '',
+    username: '',
+    fatherName: '',
+    schoolName: '',
+    className: '',
+    competitionLevel: '',
+    chooseLevel: '',
+    chooseTerm: '',
+    billingAddress: ''
   })
 
   // Fetch user profile from API
@@ -112,11 +115,30 @@ const UserProfile = () => {
             firstName: nameParts[0] || 'User',
             lastName: nameParts.slice(1).join(' ') || '',
             email: data.email || prev.email,
-            phone: data.phone || ''
+            phone: data.phone || '',
+            username: data.username || '',
+            gender: data.gender || '',
+            dateOfBirth: data.dob ? data.dob.split('T')[0] : '',
+            fatherName: data.fatherName || '',
+            schoolName: data.schoolName || '',
+            className: data.className || '',
+            competitionLevel: data.competitionLevel || '',
+            chooseLevel: data.chooseLevel || '',
+            chooseTerm: data.chooseTerm || '',
+            billingAddress: data.billingAddress || ''
           }))
-          // Set photo preview if exists
+          // Set photo preview if exists - construct full URL
           if (data.photo) {
-            setPhotoPreview(data.photo)
+            // Photo path from API like: src/uploads/others/filename.png
+            // Server serves files from: https://a2.onetradebot.com/uploads/others/filename.png
+            let photoUrl = data.photo
+            if (!photoUrl.startsWith('http')) {
+              // Remove 'src/' prefix if exists
+              photoUrl = photoUrl.replace(/^src\//, '')
+              photoUrl = `https://a2.onetradebot.com/${photoUrl}`
+            }
+            console.log('Profile photo URL:', photoUrl)
+            setPhotoPreview(photoUrl)
           }
         }
       } catch (err) {
@@ -298,10 +320,18 @@ const UserProfile = () => {
       const fullName = `${profileData.firstName} ${profileData.lastName}`.trim()
       formData.append('name', fullName)
 
-      // Add phone if provided
-      if (profileData.phone) {
-        formData.append('phone', profileData.phone)
-      }
+      // Add all student fields
+      if (profileData.phone) formData.append('phone', profileData.phone)
+      if (profileData.username) formData.append('username', profileData.username)
+      if (profileData.gender) formData.append('gender', profileData.gender)
+      if (profileData.dateOfBirth) formData.append('dob', profileData.dateOfBirth)
+      if (profileData.fatherName) formData.append('fatherName', profileData.fatherName)
+      if (profileData.schoolName) formData.append('schoolName', profileData.schoolName)
+      if (profileData.className) formData.append('className', profileData.className)
+      if (profileData.competitionLevel) formData.append('competitionLevel', profileData.competitionLevel)
+      if (profileData.chooseLevel) formData.append('chooseLevel', profileData.chooseLevel)
+      if (profileData.chooseTerm) formData.append('chooseTerm', profileData.chooseTerm)
+      if (profileData.billingAddress) formData.append('billingAddress', profileData.billingAddress)
 
       // Add photo if selected
       if (selectedPhoto) {
@@ -311,6 +341,16 @@ const UserProfile = () => {
       console.log('Updating profile with data:', {
         name: fullName,
         phone: profileData.phone,
+        username: profileData.username,
+        gender: profileData.gender,
+        dob: profileData.dateOfBirth,
+        fatherName: profileData.fatherName,
+        schoolName: profileData.schoolName,
+        className: profileData.className,
+        competitionLevel: profileData.competitionLevel,
+        chooseLevel: profileData.chooseLevel,
+        chooseTerm: profileData.chooseTerm,
+        billingAddress: profileData.billingAddress,
         hasPhoto: !!selectedPhoto
       })
 
@@ -341,10 +381,25 @@ const UserProfile = () => {
           ...prev,
           firstName: nameParts[0] || 'User',
           lastName: nameParts.slice(1).join(' ') || '',
-          phone: data.phone || prev.phone
+          phone: data.phone || prev.phone,
+          username: data.username || prev.username,
+          gender: data.gender || prev.gender,
+          dateOfBirth: data.dob ? data.dob.split('T')[0] : prev.dateOfBirth,
+          fatherName: data.fatherName || prev.fatherName,
+          schoolName: data.schoolName || prev.schoolName,
+          className: data.className || prev.className,
+          competitionLevel: data.competitionLevel || prev.competitionLevel,
+          chooseLevel: data.chooseLevel || prev.chooseLevel,
+          chooseTerm: data.chooseTerm || prev.chooseTerm,
+          billingAddress: data.billingAddress || prev.billingAddress
         }))
         if (data.photo) {
-          setPhotoPreview(data.photo)
+          let photoUrl = data.photo
+          if (!photoUrl.startsWith('http')) {
+            photoUrl = photoUrl.replace(/^src\//, '')
+            photoUrl = `https://a2.onetradebot.com/${photoUrl}`
+          }
+          setPhotoPreview(photoUrl)
         }
       }
 
@@ -661,6 +716,20 @@ const UserProfile = () => {
                   </div>
 
                   <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Username</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={profileData.username}
+                        onChange={(e) => handleInputChange('username', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">{profileData.username || 'Not provided'}</p>
+                    )}
+                  </div>
+
+                  <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
                     <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-600">
                       {profileData.email}
@@ -688,10 +757,171 @@ const UserProfile = () => {
                   </div>
 
                   <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Gender</label>
+                    {isEditing ? (
+                      <select
+                        value={profileData.gender}
+                        onChange={(e) => handleInputChange('gender', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      >
+                        <option value="">Select Gender</option>
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                        <option value="other">Other</option>
+                      </select>
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg capitalize">
+                        {profileData.gender || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Date of Birth</label>
+                    {isEditing ? (
+                      <input
+                        type="date"
+                        value={profileData.dateOfBirth}
+                        onChange={(e) => handleInputChange('dateOfBirth', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.dateOfBirth ? new Date(profileData.dateOfBirth).toLocaleDateString() : 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Father's Name</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={profileData.fatherName}
+                        onChange={(e) => handleInputChange('fatherName', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.fatherName || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">School Name</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={profileData.schoolName}
+                        onChange={(e) => handleInputChange('schoolName', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.schoolName || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Class</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={profileData.className}
+                        onChange={(e) => handleInputChange('className', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.className || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Competition Level</label>
+                    {isEditing ? (
+                      <select
+                        value={profileData.competitionLevel}
+                        onChange={(e) => handleInputChange('competitionLevel', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      >
+                        <option value="">Select Level</option>
+                        <option value="District">District</option>
+                        <option value="State">State</option>
+                        <option value="National">National</option>
+                        <option value="International">International</option>
+                      </select>
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.competitionLevel || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Level</label>
+                    {isEditing ? (
+                      <select
+                        value={profileData.chooseLevel}
+                        onChange={(e) => handleInputChange('chooseLevel', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      >
+                        <option value="">Select Level</option>
+                        <option value="Level 1">Level 1</option>
+                        <option value="Level 2">Level 2</option>
+                        <option value="Level 3">Level 3</option>
+                      </select>
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.chooseLevel || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Term</label>
+                    {isEditing ? (
+                      <select
+                        value={profileData.chooseTerm}
+                        onChange={(e) => handleInputChange('chooseTerm', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      >
+                        <option value="">Select Term</option>
+                        <option value="Term 1">Term 1</option>
+                        <option value="Term 2">Term 2</option>
+                        <option value="Term 3">Term 3</option>
+                      </select>
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.chooseTerm || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Role</label>
                     <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg capitalize">
                       {userProfile?.role || 'Student'}
                     </p>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Billing Address</label>
+                    {isEditing ? (
+                      <textarea
+                        value={profileData.billingAddress}
+                        onChange={(e) => handleInputChange('billingAddress', e.target.value)}
+                        rows={3}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
+                      />
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.billingAddress || 'Not provided'}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

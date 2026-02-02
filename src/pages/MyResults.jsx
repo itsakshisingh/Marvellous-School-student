@@ -31,6 +31,7 @@ const MyResults = () => {
   const [answerKeys, setAnswerKeys] = useState({})
   const [showAnswerKeyModal, setShowAnswerKeyModal] = useState(false)
   const [selectedAnswerKey, setSelectedAnswerKey] = useState(null)
+  const [certificates, setCertificates] = useState({}) // Map of examId -> certificate data
 
   // Check if already verified in this session
   const [isEmailVerified, setIsEmailVerified] = useState(() => {
@@ -199,9 +200,11 @@ const MyResults = () => {
           setExamAttempts(attempts);
 
           // Transform attempts to results format based on actual API response
+          // API structure: { attemptId, exam: {_id, title, startTime}, summary: {score, totalMarks, accuracy, rank, ...}, answers: [...] }
           const transformedResults = attempts.map(attempt => {
-            const totalMarks = attempt.totalMarks || 0;
-            const score = attempt.score || 0;
+            const summary = attempt.summary || {};
+            const totalMarks = summary.totalMarks || 0;
+            const score = summary.score || 0;
             const percentage = totalMarks > 0 ? (score / totalMarks) * 100 : 0;
 
             return {
@@ -210,19 +213,21 @@ const MyResults = () => {
               examTitle: attempt.exam?.title || 'Exam',
               score: score,
               totalMarks: totalMarks,
-              correctCount: attempt.correctCount || 0,
-              wrongCount: attempt.wrongCount || 0,
-              accuracy: attempt.accuracy || 0,
-              totalQuestions: attempt.totalQuestions || 0,
-              attemptedQuestions: attempt.attemptedQuestions || 0,
-              unattemptedQuestions: attempt.unattemptedQuestions || 0,
-              rank: attempt.rank || 0,
-              totalParticipants: attempt.totalParticipants || 0,
-              submittedAt: attempt.submittedAt,
+              correctCount: summary.correctCount || 0,
+              wrongCount: summary.wrongCount || 0,
+              accuracy: summary.accuracy || 0,
+              totalQuestions: summary.totalQuestions || 0,
+              attemptedQuestions: summary.attemptedQuestions || 0,
+              unattemptedQuestions: summary.unattemptedQuestions || 0,
+              totalTimeTaken: summary.totalTimeTaken || 0,
+              rank: summary.rank || 0,
+              totalParticipants: summary.totalParticipants || 0,
+              submittedAt: summary.submittedAt,
               percentage: percentage,
               status: 'submitted',
-              createdAt: attempt.submittedAt,
-              startTime: attempt.exam?.startTime
+              createdAt: summary.submittedAt,
+              startTime: attempt.exam?.startTime,
+              answers: attempt.answers || []
             };
           });
 
@@ -231,6 +236,9 @@ const MyResults = () => {
 
           // Fetch answer keys for submitted exams
           fetchAnswerKeys(attempts);
+
+          // Fetch certificates for the student
+          fetchCertificates();
         } else {
           console.error('❌ Failed to fetch history:', historyRes.status);
         }
@@ -276,6 +284,36 @@ const MyResults = () => {
       }
     })
     setAnswerKeys(answerKeysMap)
+  }
+
+  // Fetch certificates from API
+  const fetchCertificates = async () => {
+    try {
+      console.log('🔄 Fetching certificates...');
+      const response = await fetch(`${API_BASE_URL}/certificates/my-certificates`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log('📜 Certificates:', data);
+
+        // Create a map of examAttempt -> certificate for quick lookup
+        const certificatesMap = {};
+        if (data.success && Array.isArray(data.certificates)) {
+          data.certificates.forEach(cert => {
+            if (cert.examAttempt) {
+              certificatesMap[cert.examAttempt] = cert;
+            }
+          });
+        }
+        setCertificates(certificatesMap);
+      } else {
+        console.warn('⚠️ No certificates found or API error:', response.status);
+      }
+    } catch (error) {
+      console.error('❌ Error fetching certificates:', error);
+    }
   }
 
   // Calculate stats from actual data
@@ -350,213 +388,236 @@ const MyResults = () => {
     return 'text-red-600 bg-red-100'
   }
 
-  // Download Certificate Function
-  // certificateData will come from API when admin posts certificate for an exam
-  // Expected API response structure:
-  // {
-  //   backgroundImageUrl: "https://...", // Certificate background template URL
-  //   studentName: "Krishna Kashyap",
-  //   parentName: "Anil Kumar",
-  //   examName: "International Abacus Main Exam L-1 T-1",
-  //   competitionName: "4th Online International Level Abacus Arithmetic Competition",
-  //   competitionDate: "July 8 to 12, 2025",
-  //   category: "C",
-  //   term: "term 1",
-  //   level: "level 1",
-  //   portalName: "RIGHT GUIDE",
-  //   directorName: "Durga Dutt Mishra",
-  //   directorTitle: "Director"
-  // }
-  const downloadCertificate = async (result, certificateData = null) => {
-    // Certificate background image URL - this should come from API
-    const backgroundImageUrl = certificateData?.backgroundImageUrl || '/Certificate.jpeg'
-
-    // Create canvas
-    const canvas = document.createElement('canvas')
-    const ctx = canvas.getContext('2d')
-
-    // Load background image
-    const loadBackgroundImage = () => {
-      return new Promise((resolve, reject) => {
-        const img = new Image()
-        img.crossOrigin = 'anonymous'
-        img.onload = () => resolve(img)
-        img.onerror = () => {
-          console.warn('Failed to load background image, generating without it')
-          resolve(null)
-        }
-        img.src = backgroundImageUrl
-      })
-    }
-
+  // Download Certificate Function - Calls my-certificates API and generates certificate with text overlay
+  const downloadCertificate = async (result) => {
     try {
-      const bgImage = await loadBackgroundImage()
+      // Call the certificates API
+      const response = await fetch(`${API_BASE_URL}/certificates/my-certificates`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
 
-      if (bgImage) {
-        // Set canvas size to match image
-        canvas.width = bgImage.width || 1400
-        canvas.height = bgImage.height || 990
-
-        // Draw background image
-        ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height)
-      } else {
-        // Fallback: white background with basic styling
-        canvas.width = 1400
-        canvas.height = 990
-        ctx.fillStyle = '#ffffff'
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-        // Draw simple border
-        ctx.strokeStyle = '#DAA520'
-        ctx.lineWidth = 8
-        ctx.strokeRect(25, 25, canvas.width - 50, canvas.height - 50)
+      if (!response.ok) {
+        throw new Error('Failed to fetch certificate');
       }
 
-      // Only add text overlay if certificateData is provided from API
-      if (certificateData) {
-        // Get student info from certificateData or localStorage
-        let studentName = certificateData.studentName || ''
-        let parentName = certificateData.parentName || ''
+      const data = await response.json();
 
-        if (!certificateData.studentName) {
-          try {
-            const userStr = localStorage.getItem('user')
-            if (userStr) {
-              const user = JSON.parse(userStr)
-              studentName = user.name || ''
-              parentName = user.fatherName || user.parentName || ''
+      if (!data.success || !data.certificates || data.certificates.length === 0) {
+        alert('Certificate not available. Please contact admin.');
+        return;
+      }
+
+      // Find the certificate for this exam attempt
+      const attemptId = result._id;
+      const certificate = data.certificates.find(cert => cert.examAttempt === attemptId);
+
+      if (!certificate || !certificate.templatePdf) {
+        alert('Certificate not found for this exam. Please contact admin.');
+        return;
+      }
+
+      // Get template image URL and rendered HTML
+      const baseUrl = API_BASE_URL.replace('/api', '');
+      const templateUrl = `${baseUrl}/${certificate.templatePdf}`;
+      const rawHtml = certificate.renderedHtml || '';
+
+      // Parse HTML to extract text segments with bold styling
+      // Also remove {{$...}} template placeholders
+      const parseHtmlSegments = (html) => {
+        const segments = [];
+        let currentHtml = html;
+
+        // Remove span wrapper and style attributes
+        currentHtml = currentHtml.replace(/<span[^>]*>/gi, '');
+        currentHtml = currentHtml.replace(/<\/span>/gi, '');
+        // Replace ALL br tag variations with space: <br>, <br/>, <br />, </br>
+        currentHtml = currentHtml.replace(/<\/?br\s*\/?>/gi, ' ');
+        // Remove style attributes from bold tags
+        currentHtml = currentHtml.replace(/<b[^>]*>/gi, '<b>');
+
+        // Split by bold tags and identify bold vs normal text
+        const parts = currentHtml.split(/(<b>.*?<\/b>)/gi);
+        let boldIndex = 0;
+        parts.forEach(part => {
+          if (part.match(/<b>(.*?)<\/b>/i)) {
+            let text = part.replace(/<\/?b>/gi, '');
+            // Extract name from {{$name}} placeholders - keep the name part
+            text = text.replace(/\{\{\$([^}]*)\}\}/g, '$1').trim();
+            if (text) {
+              boldIndex++;
+              // Mark which bold item this is (1=student, 2=father, 3=course, etc.)
+              segments.push({ text, bold: true, boldIndex });
             }
-          } catch (e) {
-            console.error('Error getting user name:', e)
+          } else {
+            // Extract name from {{$name}} placeholders in normal text too
+            let text = part.replace(/\{\{\$([^}]*)\}\}/g, '$1').trim();
+            // Clean up extra whitespace
+            text = text.replace(/\s+/g, ' ').trim();
+            if (text) {
+              segments.push({ text, bold: false, boldIndex: 0 });
+            }
           }
+        });
+        return segments;
+      };
+
+      const segments = parseHtmlSegments(rawHtml);
+
+      // Create canvas and load template image
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      // Load the template image
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+
+      img.onload = () => {
+        // Set canvas size to match image
+        canvas.width = img.width;
+        canvas.height = img.height;
+
+        // Draw template image
+        ctx.drawImage(img, 0, 0);
+
+        // Draw text in the blank area of certificate - matching reference format
+        const centerX = canvas.width / 2;
+        let startY = canvas.height * 0.50; // Start position (adjusted to be slightly higher)
+
+        // Font settings - larger fonts to fill blank space (5-6 lines)
+        const fontFamily = '"Times New Roman", Times, serif';
+        const normalFontSize = 78;
+        const nameFontSize = 110; // Larger for student name
+        const lineHeight = 98;
+        const nameLineHeight = 125;
+        const maxWidth = canvas.width * 0.52; // Narrower to force more lines
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#1a1a1a';
+
+        // Find student name (first bold item) and separate it
+        let studentName = '';
+        let remainingSegments = [];
+        let foundStudentName = false;
+
+        segments.forEach(seg => {
+          if (seg.boldIndex === 1 && !foundStudentName) {
+            studentName = seg.text;
+            foundStudentName = true;
+          } else {
+            remainingSegments.push(seg);
+          }
+        });
+
+        // Line 1: "This is to certify that" (italic)
+        ctx.font = `italic ${normalFontSize}px ${fontFamily}`;
+        ctx.fillText('This is to certify that', centerX, startY);
+        startY += nameLineHeight;
+
+        // Line 2: Student Name (bold, larger)
+        ctx.font = `bold italic ${nameFontSize}px ${fontFamily}`;
+        ctx.fillText(studentName, centerX, startY);
+        startY += nameLineHeight + 10;
+
+        // Build remaining text lines with mixed styling
+        let lines = [];
+        let currentLine = [];
+        let currentLineWidth = 0;
+
+        remainingSegments.forEach(segment => {
+          const words = segment.text.split(' ').filter(w => w);
+          words.forEach(word => {
+            ctx.font = segment.bold ? `bold italic ${normalFontSize}px ${fontFamily}` : `italic ${normalFontSize}px ${fontFamily}`;
+            const wordWidth = ctx.measureText(word + ' ').width;
+
+            if (currentLineWidth + wordWidth > maxWidth && currentLine.length > 0) {
+              lines.push([...currentLine]);
+              currentLine = [];
+              currentLineWidth = 0;
+            }
+
+            currentLine.push({ text: word, bold: segment.bold });
+            currentLineWidth += wordWidth;
+          });
+        });
+
+        if (currentLine.length > 0) {
+          lines.push(currentLine);
         }
 
-        // Get certificate text data from API
-        const examName = certificateData.examName || ''
-        const competitionName = certificateData.competitionName || ''
-        const competitionDate = certificateData.competitionDate || ''
-        const category = certificateData.category || ''
-        const term = certificateData.term || ''
-        const level = certificateData.level || ''
-        const portalName = certificateData.portalName || ''
-        const directorName = certificateData.directorName || ''
-        const directorTitle = certificateData.directorTitle || ''
+        // Draw remaining lines with JUSTIFIED alignment for professional look
+        lines.forEach((line, lineIdx) => {
+          const isLastLine = lineIdx === lines.length - 1;
 
-        const centerX = canvas.width / 2
-        ctx.textAlign = 'center'
+          // Calculate natural width of the line (without extra spacing)
+          let naturalWidth = 0;
+          line.forEach((word) => {
+            ctx.font = word.bold ? `bold italic ${normalFontSize}px ${fontFamily}` : `italic ${normalFontSize}px ${fontFamily}`;
+            naturalWidth += ctx.measureText(word.text).width;
+          });
 
-        // "This is to certify that" - positioned below the seal
-        if (studentName) {
-          ctx.font = 'italic 22px Georgia'
-          ctx.fillStyle = '#333333'
-          ctx.fillText('This is to certify that', centerX, 405)
+          // For justified text: calculate extra space to distribute between words
+          let extraSpacePerGap = 0;
+          const numGaps = line.length - 1;
 
-          // Student Name - Bold and prominent (script-like font)
-          ctx.font = 'bold italic 42px "Times New Roman", Georgia, serif'
-          ctx.fillStyle = '#1a1a5c'
-          ctx.fillText(studentName, centerX, 460)
-        }
+          if (!isLastLine && numGaps > 0) {
+            // Distribute remaining space evenly between words
+            const remainingSpace = maxWidth - naturalWidth;
+            extraSpacePerGap = remainingSpace / numGaps;
+          }
 
-        // S/o D/o Parent Name line
-        if (parentName) {
-          ctx.font = 'italic 20px Georgia'
-          ctx.fillStyle = '#333333'
-          const parentLine = `S/o D/o `
-          const suffixText = '  has participated in'
+          // Start position - justified starts from left edge of maxWidth area
+          let x = centerX - maxWidth / 2;
 
-          // Calculate text widths for proper positioning
-          const prefixWidth = ctx.measureText(parentLine).width
-          const parentNameWidth = ctx.measureText(parentName).width
-          const suffixWidth = ctx.measureText(suffixText).width
-          const totalWidth = prefixWidth + parentNameWidth + suffixWidth
-          const startX = centerX - totalWidth / 2
+          // For last line, center it instead of justifying
+          if (isLastLine) {
+            const normalSpaceWidth = ctx.measureText(' ').width;
+            const totalWidthWithSpaces = naturalWidth + (numGaps * normalSpaceWidth);
+            x = centerX - totalWidthWithSpaces / 2;
+            extraSpacePerGap = normalSpaceWidth;
+          }
 
-          // Draw "S/o D/o"
-          ctx.textAlign = 'left'
-          ctx.fillText(parentLine, startX, 505)
+          ctx.textAlign = 'left';
 
-          // Draw parent name in red
-          ctx.font = 'bold italic 20px Georgia'
-          ctx.fillStyle = '#cc0000'
-          ctx.fillText(parentName, startX + prefixWidth, 505)
+          line.forEach((word, idx) => {
+            ctx.font = word.bold ? `bold italic ${normalFontSize}px ${fontFamily}` : `italic ${normalFontSize}px ${fontFamily}`;
+            ctx.fillText(word.text, x, startY);
+            x += ctx.measureText(word.text).width;
+            if (idx < line.length - 1) {
+              x += extraSpacePerGap;
+            }
+          });
 
-          // Draw "has participated in"
-          ctx.font = 'italic 20px Georgia'
-          ctx.fillStyle = '#333333'
-          ctx.fillText(suffixText, startX + prefixWidth + parentNameWidth, 505)
-          ctx.textAlign = 'center'
-        }
+          ctx.textAlign = 'center';
+          startY += lineHeight;
+        });
 
-        // Exam Name - styled in red and bold
-        if (examName) {
-          ctx.font = 'bold 26px "Times New Roman"'
-          ctx.fillStyle = '#cc0000'
-          ctx.fillText(examName, centerX, 550)
-        }
+        // Convert canvas to image and download
+        canvas.toBlob((blob) => {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `Certificate_${result.examTitle.replace(/[^a-z0-9]/gi, '_')}.png`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+        }, 'image/png');
+      };
 
-        // Competition name with "in"
-        if (competitionName) {
-          ctx.font = '18px Georgia'
-          ctx.fillStyle = '#333333'
-          ctx.fillText(`in ${competitionName}`, centerX, 585)
-        }
+      img.onerror = () => {
+        alert('Failed to load certificate template. Please try again.');
+      };
 
-        // Competition date
-        if (competitionDate) {
-          ctx.font = '18px Georgia'
-          ctx.fillStyle = '#333333'
-          ctx.fillText(competitionDate + ' in the category', centerX, 615)
-        }
-
-        // Category, Term, Level line
-        if (category || term || level) {
-          ctx.font = 'bold 22px "Times New Roman"'
-          ctx.fillStyle = '#cc0000'
-          let categoryText = ''
-          if (category) categoryText += category
-          if (term) categoryText += ` ${term}`
-          if (level) categoryText += ` of ${level}`
-          ctx.fillText(categoryText, centerX, 650)
-        }
-
-        // Portal info
-        if (portalName) {
-          ctx.font = 'italic 18px Georgia'
-          ctx.fillStyle = '#333333'
-          ctx.fillText(`held online on ${portalName} portal.`, centerX, 685)
-        }
-
-        // Director Name and Title (positioned at bottom right)
-        if (directorName) {
-          ctx.textAlign = 'right'
-          ctx.font = 'bold 18px Georgia'
-          ctx.fillStyle = '#1a1a1a'
-          ctx.fillText(directorName, canvas.width - 120, 790)
-        }
-
-        if (directorTitle) {
-          ctx.textAlign = 'right'
-          ctx.font = '16px Georgia'
-          ctx.fillStyle = '#333333'
-          ctx.fillText(directorTitle, canvas.width - 120, 815)
-        }
-      }
-
-      // Convert to image and download as PNG
-      canvas.toBlob((blob) => {
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = `Certificate_${result.examTitle.replace(/[^a-z0-9]/gi, '_')}_${new Date().getTime()}.png`
-        link.click()
-        URL.revokeObjectURL(url)
-      }, 'image/png')
+      img.src = templateUrl;
 
     } catch (err) {
-      console.error('Error generating certificate:', err)
-      alert('Failed to generate certificate. Please try again.')
+      console.error('Error downloading certificate:', err);
+      alert('Failed to download certificate. Please try again.');
     }
   }
+
 
   const filteredResults = results.filter(result => {
     const matchesSearch = (result.examTitle || '').toLowerCase().includes(searchTerm.toLowerCase())
@@ -573,6 +634,17 @@ const MyResults = () => {
   useEffect(() => {
     setCurrentPage(1)
   }, [searchTerm])
+
+  // Helper to format time in a readable way
+  const formatTimeTaken = (seconds) => {
+    if (!seconds || seconds === 0) return '0s';
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    if (mins > 0) {
+      return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+    }
+    return `${secs}s`;
+  };
 
   const ResultModal = ({ result, onClose }) => {
     if (!result) return null
@@ -638,6 +710,10 @@ const MyResults = () => {
                 <p className="text-gray-900">{result.unattemptedQuestions || 0}</p>
               </div>
               <div>
+                <label className="font-medium text-gray-700">Total Time Taken:</label>
+                <p className="text-gray-900 font-semibold text-orange-600">{formatTimeTaken(result.totalTimeTaken)}</p>
+              </div>
+              <div>
                 <label className="font-medium text-gray-700">Rank:</label>
                 <p className="text-gray-900">{result.rank ? `#${result.rank}` : 'N/A'}</p>
               </div>
@@ -661,14 +737,59 @@ const MyResults = () => {
               </div>
             </div>
 
+            {/* Question-wise Details with Time Taken */}
+            {result.answers && result.answers.length > 0 && (
+              <div className="border-t border-gray-200 pt-4">
+                <h5 className="font-semibold text-gray-900 mb-3 flex items-center space-x-2">
+                  <Clock className="w-4 h-4 text-orange-500" />
+                  <span>Question-wise Details</span>
+                </h5>
+                <div className="space-y-3 max-h-64 overflow-y-auto">
+                  {result.answers.map((answer, index) => (
+                    <div
+                      key={answer.questionId || index}
+                      className={`p-3 rounded-lg border ${answer.isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-gray-900 mb-1">
+                            Q{index + 1}: {answer.questionText}
+                          </p>
+                          <div className="flex flex-wrap gap-2 text-xs">
+                            <span className="text-gray-600">
+                              Your Answer: <span className={`font-medium ${answer.isCorrect ? 'text-green-700' : 'text-red-700'}`}>{answer.studentAnswer || 'Not answered'}</span>
+                            </span>
+                            <span className="text-gray-600">
+                              Marks: <span className="font-medium">{answer.marksObtained}</span>
+                            </span>
+                          </div>
+                        </div>
+                        <div className="ml-3 flex flex-col items-end">
+                          <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${answer.isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            {answer.isCorrect ? '✓ Correct' : '✗ Wrong'}
+                          </span>
+                          <span className="mt-1 inline-flex items-center px-2 py-1 rounded bg-orange-100 text-orange-700 text-xs font-medium">
+                            <Clock className="w-3 h-3 mr-1" />
+                            {formatTimeTaken(answer.timeTaken)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex gap-3 pt-4">
-              <button
-                onClick={() => downloadCertificate(result)}
-                className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center justify-center space-x-2"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Certificate</span>
-              </button>
+              {certificates[result._id] && (
+                <button
+                  onClick={() => downloadCertificate(result)}
+                  className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center justify-center space-x-2"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Certificate</span>
+                </button>
+              )}
               <button
                 onClick={onClose}
                 className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
@@ -1007,13 +1128,15 @@ const MyResults = () => {
                               <span>View Details</span>
                             </button>
 
-                            <button
-                              onClick={() => downloadCertificate(result)}
-                              className="px-3 py-1.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors text-xs font-medium flex items-center justify-center space-x-1"
-                            >
-                              <Download className="w-3 h-3" />
-                              <span>Download Certificate</span>
-                            </button>
+                            {certificates[result._id] && (
+                              <button
+                                onClick={() => downloadCertificate(result)}
+                                className="px-3 py-1.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors text-xs font-medium flex items-center justify-center space-x-1"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>Download Certificate</span>
+                              </button>
+                            )}
 
                             {answerKeys[result.examId] && (
                               <>
@@ -1086,13 +1209,15 @@ const MyResults = () => {
                         <span>View Details</span>
                       </button>
 
-                      <button
-                        onClick={() => downloadCertificate(result)}
-                        className="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors text-sm font-medium flex items-center justify-center space-x-2"
-                      >
-                        <Download className="w-4 h-4" />
-                        <span>Download Certificate</span>
-                      </button>
+                      {certificates[result._id] && (
+                        <button
+                          onClick={() => downloadCertificate(result)}
+                          className="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors text-sm font-medium flex items-center justify-center space-x-2"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Download Certificate</span>
+                        </button>
+                      )}
 
                       {answerKeys[result.examId] && (
                         <>
