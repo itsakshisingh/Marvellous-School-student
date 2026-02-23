@@ -18,10 +18,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import AnswerKeyViewer from '../components/AnswerKeyViewer'
 import { useAuth } from '../contexts/AuthContext'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api';
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 // Create a simple categories preview component
 const CategoriesPreview = () => {
@@ -186,15 +187,14 @@ const UserDashboard = () => {
     { title: 'Reward Points', value: '0', change: 'Loading...', color: 'bg-orange-500', icon: Wallet }
   ])
 
-  // Get token from multiple sources for reliability
-  const token = user?.accessToken || user?.token || localStorage.getItem('accessToken')
-
-  console.log('UserDashboard - User:', user)
-  console.log('UserDashboard - Token available:', !!token)
-
-  // Fetch all dashboard data
+  // Fetch all dashboard data - only run once on mount
   useEffect(() => {
     const fetchDashboardData = async () => {
+      // Get token from multiple sources for reliability
+      const token = user?.accessToken || user?.token || localStorage.getItem('accessToken')
+      
+      console.log('UserDashboard - Token available:', !!token)
+      
       if (!token) {
         console.log('No token found, redirecting to login')
         navigate('/login')
@@ -303,7 +303,7 @@ const UserDashboard = () => {
     }
 
     fetchDashboardData()
-  }, [token, navigate])
+  }, [navigate]) // Only navigate in dependencies - it's stable and won't cause re-renders
 
   // Calculate stats - prioritize dashboard API, fallback to exam history
   useEffect(() => {
@@ -421,6 +421,108 @@ const UserDashboard = () => {
       ])
     }
   }, [examHistory, dashboardSummary, walletBalance])
+
+  // Calculate performance data for graphs from exam history
+  // Handle multiple possible data structures from API
+  const performanceData = examHistory.length > 0
+    ? examHistory
+      .filter(attempt => {
+        // Check if exam is submitted
+        const isSubmitted = attempt.status === 'submitted'
+        // Check if we have score data in any format
+        const hasScore = attempt.summary?.score || attempt.score ||
+          (attempt.summary?.totalMarks && attempt.summary?.score !== undefined)
+        return isSubmitted && hasScore
+      })
+      .slice(-6)
+      .map((attempt) => {
+        // Try multiple date sources
+        const date = new Date(
+          attempt.summary?.submittedAt ||
+          attempt.submittedAt ||
+          attempt.updatedAt ||
+          Date.now()
+        )
+
+        // Try multiple score sources
+        let percentage = 0
+        if (attempt.summary?.score !== undefined && attempt.summary?.totalMarks) {
+          percentage = (attempt.summary.score / attempt.summary.totalMarks) * 100
+        } else if (attempt.score !== undefined && attempt.totalMarks) {
+          percentage = (attempt.score / attempt.totalMarks) * 100
+        } else if (attempt.summary?.accuracy !== undefined) {
+          percentage = attempt.summary.accuracy
+        }
+
+        // Calculate average from all submitted exams
+        const submittedExams = examHistory.filter(a => a.status === 'submitted')
+        let avgPercentage = 0
+        if (submittedExams.length > 0) {
+          const totalPercentage = submittedExams.reduce((sum, a) => {
+            let p = 0
+            if (a.summary?.score !== undefined && a.summary?.totalMarks) {
+              p = (a.summary.score / a.summary.totalMarks) * 100
+            } else if (a.score !== undefined && a.totalMarks) {
+              p = (a.score / a.totalMarks) * 100
+            } else if (a.summary?.accuracy !== undefined) {
+              p = a.summary.accuracy
+            }
+            return sum + p
+          }, 0)
+          avgPercentage = totalPercentage / submittedExams.length
+        }
+
+        return {
+          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          score: Math.round(percentage * 10) / 10,
+          average: Math.round(avgPercentage * 10) / 10
+        }
+      })
+    : []
+
+  // Calculate subject-wise performance from exam history
+  const subjectPerformance = examHistory.length > 0
+    ? Object.values(
+      examHistory
+        .filter(attempt => {
+          const isSubmitted = attempt.status === 'submitted'
+          const hasExam = attempt.exam?.title || attempt.examTitle
+          const hasScore = attempt.summary?.score || attempt.score || attempt.summary?.accuracy
+          return isSubmitted && hasExam && hasScore
+        })
+        .reduce((acc, attempt) => {
+          // Try multiple title sources
+          const subject = attempt.exam?.title || attempt.examTitle || 'Unknown'
+
+          // Try multiple score sources
+          let percentage = 0
+          if (attempt.summary?.score !== undefined && attempt.summary?.totalMarks) {
+            percentage = (attempt.summary.score / attempt.summary.totalMarks) * 100
+          } else if (attempt.score !== undefined && attempt.totalMarks) {
+            percentage = (attempt.score / attempt.totalMarks) * 100
+          } else if (attempt.summary?.accuracy !== undefined) {
+            percentage = attempt.summary.accuracy
+          }
+
+          if (!acc[subject]) {
+            acc[subject] = { subject, total: 0, count: 0 }
+          }
+          acc[subject].total += percentage
+          acc[subject].count += 1
+          return acc
+        }, {})
+    ).map(item => ({
+      subject: item.subject.length > 15 ? item.subject.substring(0, 15) + '...' : item.subject,
+      average: Math.round(item.total / item.count)
+    })).slice(0, 6)
+    : []
+
+  console.log('=== GRAPH DEBUG INFO ===')
+  console.log('Exam History Length:', examHistory.length)
+  console.log('Exam History Sample:', examHistory[0])
+  console.log('Performance Data:', performanceData)
+  console.log('Subject Performance:', subjectPerformance)
+  console.log('========================')
 
   const handleStartExam = async (exam) => {
     try {
@@ -644,6 +746,139 @@ const UserDashboard = () => {
           </button>
         </div>
       </div>
+
+      {/* Performance Charts - COMMENTED OUT */}
+      {/*
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="bg-white rounded-xl p-6 card-shadow">
+          <h3 className="text-lg font-semibold text-gray-900 mb-6">Performance Trends</h3>
+          {performanceData.length === 0 ? (
+            <div className="h-64 flex items-center justify-center">
+              <div className="text-center">
+                <Trophy className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                <p className="text-gray-500">No exam data available</p>
+                <p className="text-sm text-gray-400 mt-1">Complete exams to see your performance trends</p>
+              </div>
+            </div>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={performanceData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 12 }}
+                    angle={-45}
+                    textAnchor="end"
+                    height={60}
+                    stroke="#9ca3af"
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={{ fontSize: 12 }}
+                    label={{ value: 'Score (%)', angle: -90, position: 'insideLeft' }}
+                    stroke="#9ca3af"
+                  />
+                  <Tooltip
+                    formatter={(value) => `${value}%`}
+                    contentStyle={{
+                      backgroundColor: 'white',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="score"
+                    stroke="#3B82F6"
+                    strokeWidth={3}
+                    name="Your Score"
+                    dot={{ fill: '#3B82F6', r: 5 }}
+                    activeDot={{ r: 7 }}
+                    animationDuration={1500}
+                    animationEasing="ease-in-out"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="average"
+                    stroke="#10B981"
+                    strokeWidth={2}
+                    strokeDasharray="5 5"
+                    name="Average"
+                    dot={{ fill: '#10B981', r: 4 }}
+                    activeDot={{ r: 6 }}
+                    animationDuration={1500}
+                    animationEasing="ease-in-out"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+          <div className="flex items-center justify-center space-x-6 mt-4">
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+              <span className="text-xs text-gray-600">Your Score</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 rounded-full bg-green-500"></div>
+              <span className="text-xs text-gray-600">Average</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-6 card-shadow">
+          <h3 className="text-lg font-semibold text-gray-900 mb-6">Subject Performance</h3>
+          {subjectPerformance.length === 0 ? (
+            <div className="h-64 flex items-center justify-center">
+              <div className="text-center">
+                <Target className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                <p className="text-gray-500">No subject data available</p>
+                <p className="text-sm text-gray-400 mt-1">Complete exams to see subject-wise performance</p>
+              </div>
+            </div>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={subjectPerformance}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis
+                    dataKey="subject"
+                    tick={{ fontSize: 11 }}
+                    angle={-45}
+                    textAnchor="end"
+                    height={80}
+                    stroke="#9ca3af"
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={{ fontSize: 12 }}
+                    label={{ value: 'Average (%)', angle: -90, position: 'insideLeft' }}
+                    stroke="#9ca3af"
+                  />
+                  <Tooltip
+                    formatter={(value) => `${value}%`}
+                    contentStyle={{
+                      backgroundColor: 'white',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                    }}
+                  />
+                  <Bar
+                    dataKey="average"
+                    fill="#8b5cf6"
+                    radius={[8, 8, 0, 0]}
+                    animationDuration={1500}
+                    animationEasing="ease-in-out"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      </div>
+      */}
 
       {/* Exam Types & Pricing Info - COMMENTED OUT */}
       {/*

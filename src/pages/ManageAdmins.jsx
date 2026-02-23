@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react'
-import { 
-  Plus, 
-  Search, 
-  Filter, 
-  MoreHorizontal, 
-  Edit, 
-  Trash2, 
-  Eye, 
-  UserCheck, 
+import {
+  Plus,
+  Search,
+  Filter,
+  MoreHorizontal,
+  Edit,
+  Trash2,
+  Eye,
+  UserCheck,
   UserX,
   Mail,
   Phone,
@@ -64,7 +64,7 @@ const ManageAdmins = () => {
   const fetchAdminStats = async () => {
     try {
       const token = getAuthToken()
-      const response = await fetch('https://a2.onetradebot.com/api/users/admin-stats', {
+      const response = await fetch('https://marv.bhoomi.cloud/api/users/admin-stats', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -91,7 +91,7 @@ const ManageAdmins = () => {
     try {
       setLoading(true)
       const token = getAuthToken()
-      
+
       // Build query parameters
       const queryParams = new URLSearchParams({
         limit: pagination.limit.toString(),
@@ -110,7 +110,7 @@ const ManageAdmins = () => {
         }
       }
 
-      const response = await fetch(`https://a2.onetradebot.com/api/users/all-admins?${queryParams}`, {
+      const response = await fetch(`https://marv.bhoomi.cloud/api/users/all-admins?${queryParams}`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -121,7 +121,7 @@ const ManageAdmins = () => {
       if (response.ok) {
         const data = await response.json()
         console.log('Admins data received:', data)
-        
+
         // Transform data to match UI format
         const transformedAdmins = data.admins.map(admin => ({
           id: admin._id,
@@ -150,7 +150,7 @@ const ManageAdmins = () => {
         const errorData = await response.json().catch(() => ({ message: 'Unknown error' }))
         console.error('Failed to fetch admins:', response.status, errorData)
         setError(`Failed to fetch admins: ${errorData.message || response.statusText}`)
-        
+
         // Fallback to existing mock data on error
         setAdmins(mockAdmins)
       }
@@ -214,7 +214,7 @@ const ManageAdmins = () => {
   const handleEditAdmin = async (adminId, updateData) => {
     try {
       const token = getAuthToken()
-      const response = await fetch(`https://a2.onetradebot.com/api/users/admin-update/${adminId}`, {
+      const response = await fetch(`https://marv.bhoomi.cloud/api/users/admin-update/${adminId}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -226,22 +226,22 @@ const ManageAdmins = () => {
       if (response.ok) {
         const data = await response.json()
         console.log('Admin updated successfully:', data)
-        
+
         // Update the admin in the list
-        setAdmins(prevAdmins => 
-          prevAdmins.map(admin => 
-            admin.id === adminId 
+        setAdmins(prevAdmins =>
+          prevAdmins.map(admin =>
+            admin.id === adminId
               ? {
-                  ...admin,
-                  name: data.admin.name,
-                  email: data.admin.email,
-                  department: data.admin.department || admin.department,
-                  phone: data.admin.phone || admin.phone,
-                  location: data.admin.location || admin.location,
-                  status: data.admin.isActive ? 'active' : 'inactive',
-                  role: data.admin.roleBadge || admin.role,
-                  avatar: data.admin.name.split(' ').map(n => n[0]).join('').toUpperCase()
-                }
+                ...admin,
+                name: data.admin.name,
+                email: data.admin.email,
+                department: data.admin.department || admin.department,
+                phone: data.admin.phone || admin.phone,
+                location: data.admin.location || admin.location,
+                status: data.admin.isActive ? 'active' : 'inactive',
+                role: data.admin.roleBadge || admin.role,
+                avatar: data.admin.name.split(' ').map(n => n[0]).join('').toUpperCase()
+              }
               : admin
           )
         )
@@ -264,10 +264,10 @@ const ManageAdmins = () => {
   const handleDeleteAdmin = async (adminId, adminName, forceDelete = false) => {
     try {
       const token = getAuthToken()
-      const url = forceDelete 
-        ? `https://a2.onetradebot.com/api/users/admin-delete/${adminId}?forceDelete=true`
-        : `https://a2.onetradebot.com/api/users/admin-delete/${adminId}`
-        
+      const url = forceDelete
+        ? `https://marv.bhoomi.cloud/api/users/admin-delete/${adminId}?forceDelete=true`
+        : `https://marv.bhoomi.cloud/api/users/admin-delete/${adminId}`
+
       const response = await fetch(url, {
         method: 'DELETE',
         headers: {
@@ -279,16 +279,16 @@ const ManageAdmins = () => {
       if (response.ok) {
         const data = await response.json()
         console.log('Admin deleted successfully:', data)
-        
+
         // Remove admin from the list
         setAdmins(prevAdmins => prevAdmins.filter(admin => admin.id !== adminId))
-        
+
         // Refresh stats to reflect changes
         fetchAdminStats()
         return { success: true, message: data.message }
       } else {
         const errorData = await response.json().catch(() => ({ message: 'Delete failed' }))
-        
+
         // If admin has dependencies, show confirmation dialog
         if (errorData.dependencies) {
           const confirmDelete = window.confirm(
@@ -297,14 +297,14 @@ const ManageAdmins = () => {
             `- ${errorData.dependencies.managedUsers || 0} managed users\n\n` +
             `Are you sure you want to permanently delete this admin?`
           )
-          
+
           if (confirmDelete) {
             return handleDeleteAdmin(adminId, adminName, true)
           } else {
             return { success: false, message: 'Delete cancelled by user' }
           }
         }
-        
+
         console.error('Failed to delete admin:', errorData)
         return { success: false, message: errorData.message || 'Failed to delete admin' }
       }
@@ -331,33 +331,33 @@ const ManageAdmins = () => {
 
   // Stats configuration with real data
   const statsConfig = [
-    { 
-      title: 'Total Admins', 
-      value: loading ? 'Loading...' : stats.totalAdmins.toString(), 
-      change: '+3 this month', 
-      color: 'bg-blue-500', 
-      icon: Users 
+    {
+      title: 'Total Admins',
+      value: loading ? 'Loading...' : stats.totalAdmins.toString(),
+      change: '+3 this month',
+      color: 'bg-blue-500',
+      icon: Users
     },
-    { 
-      title: 'Active Admins', 
-      value: loading ? 'Loading...' : stats.activeAdmins.toString(), 
-      change: '88% active rate', 
-      color: 'bg-green-500', 
-      icon: UserCheck 
+    {
+      title: 'Active Admins',
+      value: loading ? 'Loading...' : stats.activeAdmins.toString(),
+      change: '88% active rate',
+      color: 'bg-green-500',
+      icon: UserCheck
     },
-    { 
-      title: 'Senior Admins', 
-      value: loading ? 'Loading...' : stats.seniorAdmins.toString(), 
-      change: '32% of total', 
-      color: 'bg-purple-500', 
-      icon: ShieldCheck 
+    {
+      title: 'Senior Admins',
+      value: loading ? 'Loading...' : stats.seniorAdmins.toString(),
+      change: '32% of total',
+      color: 'bg-purple-500',
+      icon: ShieldCheck
     },
-    { 
-      title: 'Pending Review', 
-      value: loading ? 'Loading...' : stats.pendingReview.toString(), 
-      change: '2 new requests', 
-      color: 'bg-orange-500', 
-      icon: Clock 
+    {
+      title: 'Pending Review',
+      value: loading ? 'Loading...' : stats.pendingReview.toString(),
+      change: '2 new requests',
+      color: 'bg-orange-500',
+      icon: Clock
     }
   ]
 
@@ -380,9 +380,8 @@ const ManageAdmins = () => {
   const getRoleBadge = (role) => {
     const isAdmin = role === 'Admin'
     return (
-      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-        isAdmin ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'
-      }`}>
+      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${isAdmin ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'
+        }`}>
         <Shield className="w-3 h-3 mr-1" />
         {role}
       </span>
@@ -391,8 +390,8 @@ const ManageAdmins = () => {
 
   const filteredAdmins = admins.filter(admin => {
     const matchesSearch = admin.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         admin.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         admin.department.toLowerCase().includes(searchTerm.toLowerCase())
+      admin.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      admin.department.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesStatus = statusFilter === 'all' || admin.status === statusFilter
     const matchesRole = roleFilter === 'all' || admin.role.toLowerCase().includes(roleFilter.toLowerCase())
     return matchesSearch && matchesStatus && matchesRole
@@ -412,7 +411,7 @@ const ManageAdmins = () => {
               </button>
             </div>
           </div>
-          
+
           <div className="p-6 space-y-6">
             <div className="flex items-center space-x-4">
               <div className="w-16 h-16 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full flex items-center justify-center">
@@ -532,7 +531,7 @@ const ManageAdmins = () => {
 
       try {
         // API call to backend
-        const response = await fetch('https://a2.onetradebot.com/api/auth/register', {
+        const response = await fetch('https://marv.bhoomi.cloud/api/auth/register', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -587,7 +586,7 @@ const ManageAdmins = () => {
               </button>
             </div>
           </div>
-          
+
           <div className="p-6">
             <form className="space-y-4" onSubmit={handleSubmit}>
               {/* Error Message */}
@@ -607,7 +606,7 @@ const ManageAdmins = () => {
               {/* Role Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-                <select 
+                <select
                   name="role"
                   value={formData.role}
                   onChange={handleChange}
@@ -619,45 +618,45 @@ const ManageAdmins = () => {
                   <option value="parent">Parent</option>
                 </select>
               </div>
-              
+
               {/* Name Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   name="name"
                   value={formData.name}
                   onChange={handleChange}
                   required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter full name"
                 />
               </div>
-              
+
               {/* Email Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                <input 
-                  type="email" 
+                <input
+                  type="email"
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
                   required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter email address"
                 />
               </div>
-              
+
               {/* Password Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-                <input 
-                  type="password" 
+                <input
+                  type="password"
                   name="password"
                   value={formData.password}
                   onChange={handleChange}
                   required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter password (min 6 characters)"
                 />
               </div>
@@ -665,28 +664,28 @@ const ManageAdmins = () => {
               {/* Confirm Password Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
-                <input 
-                  type="password" 
+                <input
+                  type="password"
                   name="confirmPassword"
                   value={formData.confirmPassword}
                   onChange={handleChange}
                   required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Confirm password"
                 />
               </div>
-              
+
               {/* Submit Buttons */}
               <div className="flex space-x-3 pt-4">
-                <button 
-                  type="button" 
-                  onClick={onClose} 
+                <button
+                  type="button"
+                  onClick={onClose}
                   className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   disabled={loading}
                   className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
                 >
@@ -709,7 +708,7 @@ const ManageAdmins = () => {
                 <div>
                   <h4 className="text-sm font-medium text-blue-900 mb-1">API Integration</h4>
                   <p className="text-xs text-blue-700">
-                    Connected to: <code className="bg-blue-100 px-1 rounded">https://a2.onetradebot.com/api/auth/register</code>
+                    Connected to: <code className="bg-blue-100 px-1 rounded">https://marv.bhoomi.cloud/api/auth/register</code>
                   </p>
                   <p className="text-xs text-blue-600 mt-1">
                     Make sure your backend server is running on port 5000
@@ -758,7 +757,7 @@ const ManageAdmins = () => {
 
       try {
         const result = await onUpdate(admin.id, formData)
-        
+
         if (result.success) {
           setSuccess('Admin updated successfully!')
           setTimeout(() => {
@@ -802,7 +801,7 @@ const ManageAdmins = () => {
               </button>
             </div>
           </div>
-          
+
           <div className="p-6">
             {/* Current Admin Info */}
             <div className="flex items-center space-x-3 mb-6 p-3 bg-gray-50 rounded-lg">
@@ -837,27 +836,27 @@ const ManageAdmins = () => {
               {/* Name Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   name="name"
                   value={formData.name}
                   onChange={handleChange}
                   required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter full name"
                 />
               </div>
-              
+
               {/* Email Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                <input 
-                  type="email" 
+                <input
+                  type="email"
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
                   required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter email address"
                 />
               </div>
@@ -865,7 +864,7 @@ const ManageAdmins = () => {
               {/* Role Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-                <select 
+                <select
                   name="role"
                   value={formData.role}
                   onChange={handleChange}
@@ -879,7 +878,7 @@ const ManageAdmins = () => {
               {/* Department Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Department</label>
-                <select 
+                <select
                   name="department"
                   value={formData.department}
                   onChange={handleChange}
@@ -896,12 +895,12 @@ const ManageAdmins = () => {
               {/* Phone Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   name="phone"
                   value={formData.phone}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter phone number"
                 />
               </div>
@@ -909,20 +908,20 @@ const ManageAdmins = () => {
               {/* Location Field */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   name="location"
                   value={formData.location}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" 
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter location"
                 />
               </div>
 
               {/* Status Field */}
               <div className="flex items-center">
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   name="isActive"
                   checked={formData.isActive}
                   onChange={handleChange}
@@ -932,18 +931,18 @@ const ManageAdmins = () => {
                   Active (Admin can login and perform actions)
                 </label>
               </div>
-              
+
               {/* Submit Buttons */}
               <div className="flex space-x-3 pt-4">
-                <button 
-                  type="button" 
-                  onClick={onClose} 
+                <button
+                  type="button"
+                  onClick={onClose}
                   className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
+                <button
+                  type="submit"
                   disabled={loading}
                   className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
                 >
@@ -1003,7 +1002,7 @@ const ManageAdmins = () => {
             <Download className="w-4 h-4" />
             <span>Export</span>
           </button>
-          <button 
+          <button
             onClick={refreshData}
             disabled={loading}
             className="flex items-center justify-center space-x-2 px-3 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm disabled:opacity-50"
@@ -1150,20 +1149,20 @@ const ManageAdmins = () => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                         <div className="flex items-center space-x-2">
                           <button
-                            onClick={() => {setSelectedAdmin(admin); setShowModal(true)}}
+                            onClick={() => { setSelectedAdmin(admin); setShowModal(true) }}
                             className="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-100 transition-colors"
                             title="View Details"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button 
-                            onClick={() => {setEditingAdmin(admin); setShowEditModal(true)}}
+                          <button
+                            onClick={() => { setEditingAdmin(admin); setShowEditModal(true) }}
                             className="text-green-600 hover:text-green-900 p-1 rounded hover:bg-green-100 transition-colors"
                             title="Edit Admin"
                           >
                             <Edit className="w-4 h-4" />
                           </button>
-                          <button 
+                          <button
                             onClick={async () => {
                               const confirmDelete = window.confirm(
                                 `Are you sure you want to delete admin "${admin.name}"?`
@@ -1206,20 +1205,20 @@ const ManageAdmins = () => {
                     </div>
                     <div className="flex items-center space-x-2">
                       <button
-                        onClick={() => {setSelectedAdmin(admin); setShowModal(true)}}
+                        onClick={() => { setSelectedAdmin(admin); setShowModal(true) }}
                         className="text-blue-600 hover:text-blue-900 p-1 rounded hover:bg-blue-100 transition-colors"
                         title="View Details"
                       >
                         <Eye className="w-4 h-4" />
                       </button>
-                      <button 
-                        onClick={() => {setEditingAdmin(admin); setShowEditModal(true)}}
+                      <button
+                        onClick={() => { setEditingAdmin(admin); setShowEditModal(true) }}
                         className="text-green-600 hover:text-green-900 p-1 rounded hover:bg-green-100 transition-colors"
                         title="Edit Admin"
                       >
                         <Edit className="w-4 h-4" />
                       </button>
-                      <button 
+                      <button
                         onClick={async () => {
                           const confirmDelete = window.confirm(
                             `Are you sure you want to delete admin "${admin.name}"?`
@@ -1240,7 +1239,7 @@ const ManageAdmins = () => {
                       </button>
                     </div>
                   </div>
-                  
+
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
                       <span className="text-gray-500">Role:</span>
@@ -1259,7 +1258,7 @@ const ManageAdmins = () => {
                       <div className="mt-1 text-gray-700">{admin.phone}</div>
                     </div>
                   </div>
-                  
+
                   <div className="flex justify-between items-center text-xs border-t pt-2">
                     <div className="text-gray-500 flex items-center">
                       <MapPin className="w-3 h-3 mr-1" />
@@ -1330,24 +1329,24 @@ const ManageAdmins = () => {
 
       {/* Admin Details Modal */}
       {showModal && (
-        <AdminDetailsModal 
-          admin={selectedAdmin} 
-          onClose={() => {setShowModal(false); setSelectedAdmin(null)}} 
+        <AdminDetailsModal
+          admin={selectedAdmin}
+          onClose={() => { setShowModal(false); setSelectedAdmin(null) }}
         />
       )}
 
       {/* Add Admin Modal */}
       {showAddModal && (
-        <AddAdminModal 
+        <AddAdminModal
           onClose={() => setShowAddModal(false)}
         />
       )}
 
       {/* Edit Admin Modal */}
       {showEditModal && (
-        <EditAdminModal 
+        <EditAdminModal
           admin={editingAdmin}
-          onClose={() => {setShowEditModal(false); setEditingAdmin(null)}}
+          onClose={() => { setShowEditModal(false); setEditingAdmin(null) }}
           onUpdate={handleEditAdmin}
         />
       )}

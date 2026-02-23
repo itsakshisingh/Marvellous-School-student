@@ -14,7 +14,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const AnswerKeys = () => {
   const navigate = useNavigate()

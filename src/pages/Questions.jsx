@@ -1,7 +1,6 @@
 import {
   BookOpen,
   CheckCircle,
-  Download,
   Edit,
   FileText,
   Filter,
@@ -11,12 +10,19 @@ import {
   Search,
   Target,
   Trash2,
-  Upload,
   XCircle
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import RichTextEditor from '../components/RichTextEditor'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
+const BASE_URL = 'https://marv.bhoomi.cloud'
+
+// Helper function to construct image URL
+const getImageUrl = (imagePath) => {
+  if (!imagePath) return null
+  return `${BASE_URL}/${imagePath}`
+}
 
 const Questions = () => {
   const [searchTerm, setSearchTerm] = useState('')
@@ -35,7 +41,7 @@ const Questions = () => {
   const [subjects, setSubjects] = useState([])
   const [editSubjects, setEditSubjects] = useState([])
   const [editSubcategories, setEditSubcategories] = useState([])
-  
+
   // Form state for adding question
   const [formData, setFormData] = useState({
     questionText: '',
@@ -50,9 +56,14 @@ const Questions = () => {
       { text: '' }
     ],
     correctAnswer: '',
+    correctAnswers: [], // For mcq_multi type
     marks: 1,
-    difficulty: 'easy'
+    difficulty: 'easy',
+    negativeMarks: 0,
+    timeLimit: 60,
+    image: null // Added for image upload
   })
+  const [imagePreview, setImagePreview] = useState(null)
 
   // Form state for editing question
   const [editFormData, setEditFormData] = useState({
@@ -68,9 +79,14 @@ const Questions = () => {
       { text: '' }
     ],
     correctAnswer: '',
+    correctAnswers: [], // For mcq_multi type
     marks: 1,
-    difficulty: 'easy'
+    difficulty: 'easy',
+    negativeMarks: 0,
+    timeLimit: 60,
+    image: null // Added for image upload
   })
+  const [editImagePreview, setEditImagePreview] = useState(null)
 
   // Fetch questions on component mount
   useEffect(() => {
@@ -120,9 +136,9 @@ const Questions = () => {
           'Authorization': `Bearer ${token}`
         }
       })
-      
+
       if (!response.ok) throw new Error('Failed to fetch subcategories')
-      
+
       const data = await response.json()
       setEditSubcategories(data)
     } catch (error) {
@@ -159,7 +175,7 @@ const Questions = () => {
     try {
       const token = localStorage.getItem('accessToken')
       if (!token) return null
-      
+
       const payload = JSON.parse(atob(token.split('.')[1]))
       console.log('Token payload:', payload)
       return payload.userId || payload.id
@@ -177,9 +193,9 @@ const Questions = () => {
           'Authorization': `Bearer ${token}`
         }
       })
-      
+
       if (!response.ok) throw new Error('Failed to fetch categories')
-      
+
       const data = await response.json()
       setCategories(data)
     } catch (error) {
@@ -195,9 +211,9 @@ const Questions = () => {
           'Authorization': `Bearer ${token}`
         }
       })
-      
+
       if (!response.ok) throw new Error('Failed to fetch subcategories')
-      
+
       const data = await response.json()
       setAllSubcategories(data)
     } catch (error) {
@@ -213,9 +229,9 @@ const Questions = () => {
           'Authorization': `Bearer ${token}`
         }
       })
-      
+
       if (!response.ok) throw new Error('Failed to fetch subcategories')
-      
+
       const data = await response.json()
       setSubcategories(data)
     } catch (error) {
@@ -232,9 +248,9 @@ const Questions = () => {
           'Authorization': `Bearer ${token}`
         }
       })
-      
+
       if (!response.ok) throw new Error('Failed to fetch subjects')
-      
+
       const data = await response.json()
       setSubjects(data)
     } catch (error) {
@@ -251,9 +267,9 @@ const Questions = () => {
           'Authorization': `Bearer ${token}`
         }
       })
-      
+
       if (!response.ok) throw new Error('Failed to fetch subjects for edit')
-      
+
       const data = await response.json()
       setEditSubjects(data)
     } catch (error) {
@@ -269,41 +285,92 @@ const Questions = () => {
         return
       }
 
+      // Validation based on question type
       if (formData.type === 'mcq_single' && (!formData.correctAnswer || formData.options.some(opt => !opt.text))) {
         alert('Please fill all options and select correct answer')
         return
       }
 
+      if (formData.type === 'mcq_multi' && (!formData.correctAnswers || formData.correctAnswers.length === 0 || formData.options.some(opt => !opt.text))) {
+        alert('Please fill all options and select at least one correct answer')
+        return
+      }
+
+      if (formData.type === 'fill_blank' && (!formData.correctAnswer || formData.options.some(opt => !opt.text))) {
+        alert('Please fill all options and select correct answer')
+        return
+      }
+
+      if (formData.type === 'numerical' && !formData.correctAnswer) {
+        alert('Please provide the correct answer')
+        return
+      }
+
       setLoading(true)
       const token = localStorage.getItem('accessToken')
-      
-      // Transform options to API format
-      const payload = {
-        questionText: formData.questionText,
-        type: formData.type,
-        options: formData.options.map(opt => ({ text: opt.text })).filter(opt => opt.text),
-        correctAnswer: formData.correctAnswer,
-        category: formData.category,
-        subCategory: formData.subCategory,
-        subject: formData.subject,
-        marks: parseInt(formData.marks) || 1,
-        difficulty: formData.difficulty
+
+      // Use FormData for file upload
+      const formDataToSend = new FormData()
+      formDataToSend.append('questionText', formData.questionText)
+      formDataToSend.append('type', formData.type)
+      formDataToSend.append('category', formData.category)
+      formDataToSend.append('subCategory', formData.subCategory)
+      formDataToSend.append('subject', formData.subject)
+      formDataToSend.append('marks', parseInt(formData.marks) || 1)
+      formDataToSend.append('difficulty', formData.difficulty)
+      formDataToSend.append('negativeMarks', parseFloat(formData.negativeMarks) || 0)
+      formDataToSend.append('timeLimit', parseInt(formData.timeLimit) || 60)
+
+      // Add image if selected
+      if (formData.image) {
+        formDataToSend.append('file', formData.image)
       }
-      
+
+      // Set options and correctAnswer based on question type
+      if (formData.type === 'mcq_single') {
+        const validOptions = formData.options.filter(opt => opt.text)
+        validOptions.forEach((opt, index) => {
+          formDataToSend.append(`options[${index}][text]`, opt.text)
+        })
+        formDataToSend.append('correctAnswer', formData.correctAnswer)
+      } else if (formData.type === 'mcq_multi') {
+        const validOptions = formData.options.filter(opt => opt.text)
+        validOptions.forEach((opt, index) => {
+          formDataToSend.append(`options[${index}][text]`, opt.text)
+        })
+        formData.correctAnswers.forEach(ans => {
+          formDataToSend.append('correctAnswer[]', ans)
+        })
+      } else if (formData.type === 'true_false') {
+        formDataToSend.append('correctAnswer', formData.correctAnswer === 'True' ? 'true' : 'false')
+      } else if (formData.type === 'numerical') {
+        formDataToSend.append('correctAnswer', parseFloat(formData.correctAnswer))
+      } else if (formData.type === 'fill_blank') {
+        const validOptions = formData.options.filter(opt => opt.text)
+        validOptions.forEach((opt, index) => {
+          formDataToSend.append(`options[${index}][text]`, opt.text)
+        })
+        formDataToSend.append('correctAnswer', formData.correctAnswer)
+      } else if (formData.type === 'descriptive') {
+        formDataToSend.append('correctAnswer', formData.correctAnswer)
+      } else {
+        formDataToSend.append('correctAnswer', formData.correctAnswer)
+      }
+
       const response = await fetch(`${API_BASE_URL}/questions/create`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
+          'Authorization': `Bearer ${token}`
+          // Don't set Content-Type, browser will set it with boundary for FormData
         },
-        body: JSON.stringify(payload)
+        body: formDataToSend
       })
-      
+
       if (!response.ok) {
         const errorData = await response.json()
         throw new Error(errorData.message || 'Failed to create question')
       }
-      
+
       const newQuestion = await response.json()
       alert('Question created successfully!')
       setShowAddModal(false)
@@ -324,45 +391,101 @@ const Questions = () => {
         return
       }
 
+      // Validation based on question type
       if (editFormData.type === 'mcq_single' && (!editFormData.correctAnswer || editFormData.options.some(opt => !opt.text))) {
         alert('Please fill all options and select correct answer')
         return
       }
 
+      if (editFormData.type === 'mcq_multi' && (!editFormData.correctAnswers || editFormData.correctAnswers.length === 0 || editFormData.options.some(opt => !opt.text))) {
+        alert('Please fill all options and select at least one correct answer')
+        return
+      }
+
+      if (editFormData.type === 'fill_blank' && (!editFormData.correctAnswer || editFormData.options.some(opt => !opt.text))) {
+        alert('Please fill all options and select correct answer')
+        return
+      }
+
+      if (editFormData.type === 'numerical' && !editFormData.correctAnswer) {
+        alert('Please provide the correct answer')
+        return
+      }
+
       setLoading(true)
       const token = localStorage.getItem('accessToken')
-      
-      // Transform options to API format
-      const payload = {
-        questionText: editFormData.questionText,
-        type: editFormData.type,
-        options: editFormData.options.map(opt => {
-          // Handle case where opt.text might already be a string or object
-          const textValue = typeof opt.text === 'string' ? opt.text : opt.text?.text || opt.text || '';
-          return { text: textValue };
-        }).filter(opt => opt.text),
-        correctAnswer: editFormData.correctAnswer,
-        category: editFormData.category,
-        subCategory: editFormData.subCategory,
-        subject: editFormData.subject,
-        marks: parseInt(editFormData.marks) || 1,
-        difficulty: editFormData.difficulty
+
+      // Use FormData for file upload
+      const formDataToSend = new FormData()
+      formDataToSend.append('questionText', editFormData.questionText)
+      formDataToSend.append('type', editFormData.type)
+      formDataToSend.append('category', editFormData.category)
+      formDataToSend.append('subCategory', editFormData.subCategory)
+      formDataToSend.append('subject', editFormData.subject)
+      formDataToSend.append('marks', parseInt(editFormData.marks) || 1)
+      formDataToSend.append('difficulty', editFormData.difficulty)
+      formDataToSend.append('negativeMarks', parseFloat(editFormData.negativeMarks) || 0)
+      formDataToSend.append('timeLimit', parseInt(editFormData.timeLimit) || 60)
+
+      // Add image if selected
+      if (editFormData.image) {
+        formDataToSend.append('file', editFormData.image)
       }
-      
+
+      // Set options and correctAnswer based on question type
+      if (editFormData.type === 'mcq_single') {
+        const validOptions = editFormData.options.map(opt => {
+          const textValue = typeof opt.text === 'string' ? opt.text : opt.text?.text || opt.text || ''
+          return { text: textValue }
+        }).filter(opt => opt.text)
+        validOptions.forEach((opt, index) => {
+          formDataToSend.append(`options[${index}][text]`, opt.text)
+        })
+        formDataToSend.append('correctAnswer', editFormData.correctAnswer)
+      } else if (editFormData.type === 'mcq_multi') {
+        const validOptions = editFormData.options.map(opt => {
+          const textValue = typeof opt.text === 'string' ? opt.text : opt.text?.text || opt.text || ''
+          return { text: textValue }
+        }).filter(opt => opt.text)
+        validOptions.forEach((opt, index) => {
+          formDataToSend.append(`options[${index}][text]`, opt.text)
+        })
+        editFormData.correctAnswers.forEach(ans => {
+          formDataToSend.append('correctAnswer[]', ans)
+        })
+      } else if (editFormData.type === 'true_false') {
+        formDataToSend.append('correctAnswer', editFormData.correctAnswer === 'True' ? 'true' : 'false')
+      } else if (editFormData.type === 'numerical') {
+        formDataToSend.append('correctAnswer', parseFloat(editFormData.correctAnswer))
+      } else if (editFormData.type === 'fill_blank') {
+        const validOptions = editFormData.options.map(opt => {
+          const textValue = typeof opt.text === 'string' ? opt.text : opt.text?.text || opt.text || ''
+          return { text: textValue }
+        }).filter(opt => opt.text)
+        validOptions.forEach((opt, index) => {
+          formDataToSend.append(`options[${index}][text]`, opt.text)
+        })
+        formDataToSend.append('correctAnswer', editFormData.correctAnswer)
+      } else if (editFormData.type === 'descriptive') {
+        formDataToSend.append('correctAnswer', editFormData.correctAnswer)
+      } else {
+        formDataToSend.append('correctAnswer', editFormData.correctAnswer)
+      }
+
       const response = await fetch(`${API_BASE_URL}/questions/update/${selectedQuestion._id}`, {
         method: 'PUT',
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
+          'Authorization': `Bearer ${token}`
+          // Don't set Content-Type, browser will set it with boundary for FormData
         },
-        body: JSON.stringify(payload)
+        body: formDataToSend
       })
-      
+
       if (!response.ok) {
         const errorData = await response.json()
         throw new Error(errorData.message || 'Failed to update question')
       }
-      
+
       alert('Question updated successfully!')
       setShowEditModal(false)
       setSelectedQuestion(null)
@@ -381,16 +504,16 @@ const Questions = () => {
     try {
       setLoading(true)
       const token = localStorage.getItem('accessToken')
-      
+
       const response = await fetch(`${API_BASE_URL}/questions/delete/${id}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`
         }
       })
-      
+
       if (!response.ok) throw new Error('Failed to delete question')
-      
+
       alert('Question deleted successfully!')
       setShowModal(false)
       setSelectedQuestion(null)
@@ -411,12 +534,15 @@ const Questions = () => {
       category: question.category?._id || '',
       subCategory: question.subCategory?._id || '',
       subject: question.subject?._id || '',
-      options: question.options && question.options.length > 0 
+      options: question.options && question.options.length > 0
         ? question.options.map(opt => ({ text: typeof opt === 'string' ? opt : opt.text || opt }))
         : [{ text: '' }, { text: '' }, { text: '' }, { text: '' }],
-      correctAnswer: question.correctAnswer || '',
+      correctAnswer: Array.isArray(question.correctAnswer) ? '' : (question.correctAnswer || ''),
+      correctAnswers: Array.isArray(question.correctAnswer) ? question.correctAnswer : [],
       marks: question.marks || 1,
-      difficulty: question.difficulty || 'easy'
+      difficulty: question.difficulty || 'easy',
+      negativeMarks: question.negativeMarks || 0,
+      timeLimit: question.timeLimit || 60
     })
     setShowEditModal(true)
   }
@@ -435,9 +561,40 @@ const Questions = () => {
         { text: '' }
       ],
       correctAnswer: '',
+      correctAnswers: [],
       marks: 1,
-      difficulty: 'easy'
+      difficulty: 'easy',
+      negativeMarks: 0,
+      timeLimit: 60,
+      image: null
     })
+    setImagePreview(null)
+  }
+
+  // Handle image upload for add form
+  const handleImageChange = (e) => {
+    const file = e.target.files[0]
+    if (file) {
+      setFormData(prev => ({ ...prev, image: file }))
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setImagePreview(reader.result)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  // Handle image upload for edit form
+  const handleEditImageChange = (e) => {
+    const file = e.target.files[0]
+    if (file) {
+      setEditFormData(prev => ({ ...prev, image: file }))
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setEditImagePreview(reader.result)
+      }
+      reader.readAsDataURL(file)
+    }
   }
 
   const handleOptionChange = (index, value) => {
@@ -531,33 +688,33 @@ const Questions = () => {
   ]
 
   const stats = [
-    { 
-      title: 'Total Questions', 
-      value: questions.length.toString(), 
-      change: `${questions.length} questions`, 
-      color: 'bg-blue-500', 
-      icon: FileText 
+    {
+      title: 'Total Questions',
+      value: questions.length.toString(),
+      change: `${questions.length} questions`,
+      color: 'bg-blue-500',
+      icon: FileText
     },
-    { 
-      title: 'MCQ Questions', 
-      value: questions.filter(q => q.type === 'mcq_single').length.toString(), 
-      change: `${questions.length > 0 ? Math.round((questions.filter(q => q.type === 'mcq_single').length / questions.length) * 100) : 0}% of total`, 
-      color: 'bg-green-500', 
-      icon: CheckCircle 
+    {
+      title: 'MCQ Questions',
+      value: questions.filter(q => q.type === 'mcq_single').length.toString(),
+      change: `${questions.length > 0 ? Math.round((questions.filter(q => q.type === 'mcq_single').length / questions.length) * 100) : 0}% of total`,
+      color: 'bg-green-500',
+      icon: CheckCircle
     },
-    { 
-      title: 'True/False', 
-      value: questions.filter(q => q.type === 'true_false').length.toString(), 
-      change: `${questions.length > 0 ? Math.round((questions.filter(q => q.type === 'true_false').length / questions.length) * 100) : 0}% of total`, 
-      color: 'bg-purple-500', 
-      icon: BookOpen 
+    {
+      title: 'True/False',
+      value: questions.filter(q => q.type === 'true_false').length.toString(),
+      change: `${questions.length > 0 ? Math.round((questions.filter(q => q.type === 'true_false').length / questions.length) * 100) : 0}% of total`,
+      color: 'bg-purple-500',
+      icon: BookOpen
     },
-    { 
-      title: 'Categories', 
-      value: categories.length.toString(), 
-      change: `${categories.length} categories`, 
-      color: 'bg-orange-500', 
-      icon: Target 
+    {
+      title: 'Categories',
+      value: categories.length.toString(),
+      change: `${categories.length} categories`,
+      color: 'bg-orange-500',
+      icon: Target
     }
   ]
 
@@ -565,9 +722,12 @@ const Questions = () => {
     switch (type) {
       case 'mcq':
       case 'mcq_single': return <CheckCircle className="w-4 h-4" />
-      case 'essay': return <FileText className="w-4 h-4" />
+      case 'mcq_multi': return <CheckCircle className="w-4 h-4" />
+      case 'essay':
+      case 'descriptive': return <FileText className="w-4 h-4" />
       case 'true_false': return <XCircle className="w-4 h-4" />
       case 'fill_blank': return <Edit className="w-4 h-4" />
+      case 'numerical': return <Target className="w-4 h-4" />
       default: return <FileText className="w-4 h-4" />
     }
   }
@@ -576,10 +736,13 @@ const Questions = () => {
     switch (type) {
       case 'mcq':
       case 'mcq_single': return 'bg-blue-100 text-blue-800'
-      case 'essay': return 'bg-purple-100 text-purple-800'
+      case 'mcq_multi': return 'bg-indigo-100 text-indigo-800'
+      case 'essay':
+      case 'descriptive': return 'bg-purple-100 text-purple-800'
       case 'true_false': return 'bg-green-100 text-green-800'
       case 'short_answer': return 'bg-yellow-100 text-yellow-800'
-      case 'fill_blank': return 'bg-yellow-100 text-yellow-800'
+      case 'fill_blank': return 'bg-orange-100 text-orange-800'
+      case 'numerical': return 'bg-cyan-100 text-cyan-800'
       default: return 'bg-gray-100 text-gray-800'
     }
   }
@@ -595,7 +758,7 @@ const Questions = () => {
 
   const filteredQuestions = questions.filter(question => {
     const matchesSearch = question.questionText?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         question.category?.name?.toLowerCase().includes(searchTerm.toLowerCase())
+      question.category?.name?.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesCategory = categoryFilter === 'all' || question.category?._id === categoryFilter
     const matchesType = typeFilter === 'all' || question.type === typeFilter
     return matchesSearch && matchesCategory && matchesType
@@ -615,12 +778,12 @@ const Questions = () => {
               </button>
             </div>
           </div>
-          
+
           <div className="p-6 space-y-6">
             <div>
               <label className="text-sm font-medium text-gray-600 mb-2 block">Question</label>
               <div className="p-4 bg-gray-50 rounded-lg">
-                <p className="text-gray-900">{question.questionText}</p>
+                <div className="text-gray-900 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: question.questionText }} />
               </div>
             </div>
 
@@ -653,11 +816,10 @@ const Questions = () => {
                 <label className="text-sm font-medium text-gray-600 mb-2 block">Options</label>
                 <div className="space-y-2">
                   {question.options.map((option, index) => (
-                    <div key={index} className={`p-3 rounded-lg border ${
-                      option === question.correctAnswer 
-                        ? 'border-green-300 bg-green-50' 
-                        : 'border-gray-200 bg-white'
-                    }`}>
+                    <div key={index} className={`p-3 rounded-lg border ${option === question.correctAnswer
+                      ? 'border-green-300 bg-green-50'
+                      : 'border-gray-200 bg-white'
+                      }`}>
                       <div className="flex items-center justify-between">
                         <span>{option}</span>
                         {option === question.correctAnswer && (
@@ -689,13 +851,13 @@ const Questions = () => {
             )}
 
             <div className="flex space-x-3 pt-4 border-t border-gray-200">
-              <button 
+              <button
                 onClick={() => handleDeleteQuestion(question._id)}
                 className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
               >
                 Delete
               </button>
-              <button 
+              <button
                 onClick={onClose}
                 className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
               >
@@ -725,7 +887,7 @@ const Questions = () => {
             <Download className="w-4 h-4" />
             <span>Export</span>
           </button> */}
-          <button 
+          <button
             onClick={() => setShowAddModal(true)}
             className="flex items-center justify-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
           >
@@ -791,10 +953,12 @@ const Questions = () => {
                 className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm w-full"
               >
                 <option value="all">All Types</option>
-                <option value="mcq">Multiple Choice</option>
-                <option value="essay">Essay</option>
+                <option value="mcq_single">Multiple Choice (MCQ)</option>
+                <option value="mcq_multi">MCQ Multiple</option>
                 <option value="true_false">True/False</option>
                 <option value="fill_blank">Fill in Blank</option>
+                <option value="numerical">Numerical</option>
+                <option value="descriptive">Descriptive</option>
               </select>
               <button
                 onClick={() => fetchQuestions()}
@@ -836,12 +1000,23 @@ const Questions = () => {
                       ID: {question._id?.slice(-6)}
                     </span>
                   </div>
-                  
-                  <h3 className="font-medium text-gray-900 mb-2 line-clamp-2 text-sm sm:text-base">
-                    {question.questionText}
-                  </h3>
-                  
-                  <div className="flex flex-wrap gap-2 text-xs sm:text-sm text-gray-600 mb-3">
+
+                  <div className="flex items-start space-x-3">
+                    {/* Show question image if available */}
+                    {question.questionImage && (
+                      <img
+                        src={getImageUrl(question.questionImage)}
+                        alt="Question"
+                        className="w-16 h-16 rounded-lg object-cover border border-gray-200 flex-shrink-0"
+                      />
+                    )}
+                    <div className="flex-1">
+                      <div className="font-medium text-gray-900 mb-2 line-clamp-2 text-sm sm:text-base prose prose-sm max-w-none" 
+                           dangerouslySetInnerHTML={{ __html: question.questionText }} />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 text-xs sm:text-sm text-gray-600 mb-3 mt-2">
                     <div className="flex items-center space-x-1">
                       <BookOpen className="w-3 h-3 sm:w-4 sm:h-4" />
                       <span>Subject: {question.subject?.name || 'N/A'}</span>
@@ -851,14 +1026,14 @@ const Questions = () => {
                 </div>
 
                 <div className="flex flex-col space-y-1 sm:flex-row sm:space-y-0 sm:space-x-1 flex-shrink-0">
-                  <button 
+                  <button
                     onClick={() => openEditModal(question)}
                     className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
                     title="Edit Question"
                   >
                     <Edit className="w-4 h-4" />
                   </button>
-                  <button 
+                  <button
                     onClick={() => handleDeleteQuestion(question._id)}
                     disabled={loading}
                     className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
@@ -879,7 +1054,7 @@ const Questions = () => {
           <FileText className="w-16 h-16 text-gray-400 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">No questions found</h3>
           <p className="text-gray-600 mb-4">Try adjusting your search filters or create a new question</p>
-          <button 
+          <button
             onClick={() => setShowAddModal(true)}
             className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
           >
@@ -909,19 +1084,22 @@ const Questions = () => {
                 </button>
               </div>
             </div>
-            
+
             <div className="p-6 space-y-4">
               {/* Question Type */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Question Type *</label>
                 <select
                   value={formData.type}
-                  onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, type: e.target.value, correctAnswer: '', correctAnswers: [] })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 >
                   <option value="mcq_single">Multiple Choice (MCQ)</option>
+                  <option value="mcq_multi">MCQ Multiple Answers</option>
                   <option value="true_false">True/False</option>
-                  <option value="short_answer">Short Answer</option>
+                  <option value="fill_blank">Fill in the Blank</option>
+                  <option value="numerical">Numerical</option>
+                  <option value="descriptive">Short Answer / Descriptive</option>
                 </select>
               </div>
 
@@ -981,13 +1159,40 @@ const Questions = () => {
               {/* Question Text */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Question Text *</label>
-                <textarea
+                <RichTextEditor
                   value={formData.questionText}
-                  onChange={(e) => setFormData({ ...formData, questionText: e.target.value })}
-                  rows={4}
+                  onChange={(value) => setFormData({ ...formData, questionText: value })}
                   placeholder="Enter your question here..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
                 />
+              </div>
+
+              {/* Image Upload */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Question Image (Optional)</label>
+                <div className="flex items-center space-x-4">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  {imagePreview && (
+                    <div className="relative w-20 h-20 rounded-lg overflow-hidden border-2 border-gray-200">
+                      <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormData(prev => ({ ...prev, image: null }))
+                          setImagePreview(null)
+                        }}
+                        className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                      >
+                        <XCircle className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-gray-500 mt-1">Upload an image for this question (JPG, PNG, GIF)</p>
               </div>
 
               {/* Marks */}
@@ -1090,21 +1295,160 @@ const Questions = () => {
                 </div>
               )}
 
-              {/* Short Answer */}
-              {formData.type === 'short_answer' && (
+              {/* MCQ Multiple Options */}
+              {formData.type === 'mcq_multi' && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Options *</label>
+                    <div className="space-y-2">
+                      {formData.options.map((option, index) => (
+                        <div key={index} className="flex items-center space-x-2">
+                          <span className="text-sm font-medium text-gray-600 w-8">
+                            {String.fromCharCode(65 + index)}.
+                          </span>
+                          <input
+                            type="text"
+                            value={option.text}
+                            onChange={(e) => handleOptionChange(index, e.target.value)}
+                            placeholder={`Option ${String.fromCharCode(65 + index)}`}
+                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Correct Answers * (Select multiple)</label>
+                    <div className="space-y-2">
+                      {formData.options.map((option, index) => (
+                        option.text && (
+                          <label key={index} className="flex items-center space-x-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={formData.correctAnswers.includes(String.fromCharCode(65 + index))}
+                              onChange={(e) => {
+                                const letter = String.fromCharCode(65 + index)
+                                if (e.target.checked) {
+                                  setFormData({ ...formData, correctAnswers: [...formData.correctAnswers, letter] })
+                                } else {
+                                  setFormData({ ...formData, correctAnswers: formData.correctAnswers.filter(a => a !== letter) })
+                                }
+                              }}
+                              className="w-4 h-4 text-blue-600 rounded"
+                            />
+                            <span>{String.fromCharCode(65 + index)}. {option.text}</span>
+                          </label>
+                        )
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Fill in the Blank */}
+              {formData.type === 'fill_blank' && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Options * (Words/Phrases to fill the blank)</label>
+                    <div className="space-y-2">
+                      {formData.options.map((option, index) => (
+                        <div key={index} className="flex items-center space-x-2">
+                          <span className="text-sm font-medium text-gray-600 w-8">
+                            {String.fromCharCode(65 + index)}.
+                          </span>
+                          <input
+                            type="text"
+                            value={option.text}
+                            onChange={(e) => handleOptionChange(index, e.target.value)}
+                            placeholder={`Option ${String.fromCharCode(65 + index)}`}
+                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">Use underscore (______) in question text to indicate the blank</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Correct Answer *</label>
+                    <select
+                      value={formData.correctAnswer}
+                      onChange={(e) => setFormData({ ...formData, correctAnswer: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    >
+                      <option value="">Select Correct Answer</option>
+                      {formData.options.map((option, index) => (
+                        option.text && (
+                          <option key={index} value={option.text}>
+                            {String.fromCharCode(65 + index)}. {option.text}
+                          </option>
+                        )
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+
+              {/* Numerical */}
+              {formData.type === 'numerical' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Expected Answer (Optional)
+                    Correct Answer (Number) *
                   </label>
                   <input
-                    type="text"
+                    type="number"
+                    step="any"
                     value={formData.correctAnswer}
                     onChange={(e) => setFormData({ ...formData, correctAnswer: e.target.value })}
-                    placeholder="Enter expected answer or leave blank for manual grading"
+                    placeholder="Enter the correct numerical answer"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   />
                 </div>
               )}
+
+              {/* Descriptive / Short Answer */}
+              {formData.type === 'descriptive' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Expected Answer (Optional)
+                  </label>
+                  <textarea
+                    value={formData.correctAnswer}
+                    onChange={(e) => setFormData({ ...formData, correctAnswer: e.target.value })}
+                    rows={3}
+                    placeholder="Enter expected answer or leave blank for manual grading"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
+                  />
+                </div>
+              )}
+
+              {/* Time Limit and Negative Marks */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Time Limit (seconds)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={formData.timeLimit}
+                    onChange={(e) => setFormData({ ...formData, timeLimit: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    placeholder="60"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Negative Marks</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={formData.negativeMarks}
+                    onChange={(e) => setFormData({ ...formData, negativeMarks: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    placeholder="0"
+                  />
+                </div>
+              </div>
 
               {/* Action Buttons */}
               <div className="flex space-x-3 pt-4 border-t border-gray-200">
@@ -1140,9 +1484,9 @@ const Questions = () => {
 
       {/* Question Details Modal */}
       {showModal && (
-        <QuestionDetailsModal 
-          question={selectedQuestion} 
-          onClose={() => {setShowModal(false); setSelectedQuestion(null)}} 
+        <QuestionDetailsModal
+          question={selectedQuestion}
+          onClose={() => { setShowModal(false); setSelectedQuestion(null) }}
         />
       )}
 
@@ -1158,19 +1502,22 @@ const Questions = () => {
                 </button>
               </div>
             </div>
-            
+
             <div className="p-6 space-y-4">
               {/* Question Type */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Question Type *</label>
                 <select
                   value={editFormData.type}
-                  onChange={(e) => setEditFormData({ ...editFormData, type: e.target.value })}
+                  onChange={(e) => setEditFormData({ ...editFormData, type: e.target.value, correctAnswer: '', correctAnswers: [] })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 >
                   <option value="mcq_single">Multiple Choice (MCQ)</option>
+                  <option value="mcq_multi">MCQ Multiple Answers</option>
                   <option value="true_false">True/False</option>
-                  <option value="short_answer">Short Answer</option>
+                  <option value="fill_blank">Fill in the Blank</option>
+                  <option value="numerical">Numerical</option>
+                  <option value="descriptive">Short Answer / Descriptive</option>
                 </select>
               </div>
 
@@ -1230,13 +1577,44 @@ const Questions = () => {
               {/* Question Text */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Question Text *</label>
-                <textarea
+                <RichTextEditor
                   value={editFormData.questionText}
-                  onChange={(e) => setEditFormData({ ...editFormData, questionText: e.target.value })}
-                  rows={4}
+                  onChange={(value) => setEditFormData({ ...editFormData, questionText: value })}
                   placeholder="Enter your question here..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
                 />
+              </div>
+
+              {/* Image Upload */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Question Image (Optional)</label>
+                <div className="flex items-center space-x-4">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleEditImageChange}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                  {(editImagePreview || selectedQuestion?.questionImage) && (
+                    <div className="relative w-20 h-20 rounded-lg overflow-hidden border-2 border-gray-200">
+                      <img
+                        src={editImagePreview || getImageUrl(selectedQuestion?.questionImage)}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditFormData(prev => ({ ...prev, image: null }))
+                          setEditImagePreview(null)
+                        }}
+                        className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                      >
+                        <XCircle className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-gray-500 mt-1">Upload a new image or keep the existing one</p>
               </div>
 
               {/* MCQ Options */}
@@ -1311,18 +1689,130 @@ const Questions = () => {
                 </div>
               )}
 
-              {/* Short Answer */}
-              {editFormData.type === 'short_answer' && (
+              {/* MCQ Multiple Options */}
+              {editFormData.type === 'mcq_multi' && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Options *</label>
+                    <div className="space-y-2">
+                      {editFormData.options.map((option, index) => (
+                        <div key={index} className="flex items-center space-x-2">
+                          <span className="text-sm font-medium text-gray-600 w-8">
+                            {String.fromCharCode(65 + index)}.
+                          </span>
+                          <input
+                            type="text"
+                            value={option.text}
+                            onChange={(e) => handleEditOptionChange(index, e.target.value)}
+                            placeholder={`Option ${String.fromCharCode(65 + index)}`}
+                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Correct Answers * (Select multiple)</label>
+                    <div className="space-y-2">
+                      {editFormData.options.map((option, index) => (
+                        option.text && (
+                          <label key={index} className="flex items-center space-x-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editFormData.correctAnswers.includes(String.fromCharCode(65 + index))}
+                              onChange={(e) => {
+                                const letter = String.fromCharCode(65 + index)
+                                if (e.target.checked) {
+                                  setEditFormData({ ...editFormData, correctAnswers: [...editFormData.correctAnswers, letter] })
+                                } else {
+                                  setEditFormData({ ...editFormData, correctAnswers: editFormData.correctAnswers.filter(a => a !== letter) })
+                                }
+                              }}
+                              className="w-4 h-4 text-blue-600 rounded"
+                            />
+                            <span>{String.fromCharCode(65 + index)}. {option.text}</span>
+                          </label>
+                        )
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Fill in the Blank */}
+              {editFormData.type === 'fill_blank' && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Options * (Words/Phrases to fill the blank)</label>
+                    <div className="space-y-2">
+                      {editFormData.options.map((option, index) => (
+                        <div key={index} className="flex items-center space-x-2">
+                          <span className="text-sm font-medium text-gray-600 w-8">
+                            {String.fromCharCode(65 + index)}.
+                          </span>
+                          <input
+                            type="text"
+                            value={option.text}
+                            onChange={(e) => handleEditOptionChange(index, e.target.value)}
+                            placeholder={`Option ${String.fromCharCode(65 + index)}`}
+                            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">Use underscore (______) in question text to indicate the blank</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Correct Answer *</label>
+                    <select
+                      value={editFormData.correctAnswer}
+                      onChange={(e) => setEditFormData({ ...editFormData, correctAnswer: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    >
+                      <option value="">Select Correct Answer</option>
+                      {editFormData.options.map((option, index) => (
+                        option.text && (
+                          <option key={index} value={option.text}>
+                            {String.fromCharCode(65 + index)}. {option.text}
+                          </option>
+                        )
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+
+              {/* Numerical */}
+              {editFormData.type === 'numerical' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Correct Answer (Number) *
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    value={editFormData.correctAnswer}
+                    onChange={(e) => setEditFormData({ ...editFormData, correctAnswer: e.target.value })}
+                    placeholder="Enter the correct numerical answer"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  />
+                </div>
+              )}
+
+              {/* Descriptive / Short Answer */}
+              {editFormData.type === 'descriptive' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Expected Answer (Optional)
                   </label>
-                  <input
-                    type="text"
+                  <textarea
                     value={editFormData.correctAnswer}
                     onChange={(e) => setEditFormData({ ...editFormData, correctAnswer: e.target.value })}
+                    rows={3}
                     placeholder="Enter expected answer or leave blank for manual grading"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
                   />
                 </div>
               )}
@@ -1352,6 +1842,33 @@ const Questions = () => {
                   <option value="medium">Medium</option>
                   <option value="hard">Hard</option>
                 </select>
+              </div>
+
+              {/* Time Limit and Negative Marks */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Time Limit (seconds)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editFormData.timeLimit}
+                    onChange={(e) => setEditFormData({ ...editFormData, timeLimit: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    placeholder="60"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Negative Marks</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={editFormData.negativeMarks}
+                    onChange={(e) => setEditFormData({ ...editFormData, negativeMarks: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    placeholder="0"
+                  />
+                </div>
               </div>
 
               {/* Action Buttons */}

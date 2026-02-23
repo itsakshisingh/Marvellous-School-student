@@ -8,7 +8,7 @@ const Register = () => {
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'teacher',
+    role: 'student', // Changed from 'teacher' to 'student'
     // Teacher specific fields
     phone: '',
     dob: '',
@@ -165,13 +165,13 @@ const Register = () => {
           studentFormData.append('photo', formData.photo)
         }
 
-        response = await fetch('https://a2.onetradebot.com/api/auth/student-register', {
+        response = await fetch('https://marv.bhoomi.cloud/api/auth/student-register', {
           method: 'POST',
           body: studentFormData
         })
       } else if (formData.role === 'teacher') {
         // Teacher registration with phone and dob
-        response = await fetch('https://a2.onetradebot.com/api/auth/register', {
+        response = await fetch('https://marv.bhoomi.cloud/api/auth/register', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -187,7 +187,7 @@ const Register = () => {
         })
       } else if (formData.role === 'manager') {
         // Manager registration with phone and dob
-        response = await fetch('https://a2.onetradebot.com/api/auth/register-manager', {
+        response = await fetch('https://marv.bhoomi.cloud/api/auth/register-manager', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -202,7 +202,7 @@ const Register = () => {
         })
       } else {
         // Parent registration (no phone/dob required)
-        response = await fetch('https://a2.onetradebot.com/api/auth/register', {
+        response = await fetch('https://marv.bhoomi.cloud/api/auth/register', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

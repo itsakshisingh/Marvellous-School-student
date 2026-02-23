@@ -18,6 +18,9 @@ const SubCategory = () => {
   const navigate = useNavigate()
   const { user } = useAuth()
 
+  // LocalStorage key for inactive subcategories
+  const INACTIVE_STORAGE_KEY = 'marvellous_inactive_subcategories'
+
   const [formData, setFormData] = useState({
     category: '',
     name: '',
@@ -47,8 +50,8 @@ const SubCategory = () => {
   const [deleteConfirm, setDeleteConfirm] = useState(null)
 
   // API URLs - using same pattern as CreateCategory
-  const CREATE_API_URL = 'https://a2.onetradebot.com/api'
-  const MANAGE_API_URL = 'https://a2.onetradebot.com/api'
+  const CREATE_API_URL = 'https://marv.bhoomi.cloud/api'
+  const MANAGE_API_URL = 'https://marv.bhoomi.cloud/api'
 
   // Get token from localStorage
   const getToken = () => localStorage.getItem('accessToken')
@@ -90,9 +93,10 @@ const SubCategory = () => {
     try {
       setSubcategoriesLoading(true)
       const token = getToken()
-      console.log('🔍 Fetching subcategories for category:', categoryId)
+      console.log('🔍 fetchSubcategories CALLED for category:', categoryId)
 
-      const response = await fetch(`${MANAGE_API_URL}/sub-categories/by-category/${categoryId}`, {
+      // Include inactive subcategories for teacher/admin view
+      const response = await fetch(`${MANAGE_API_URL}/sub-categories/by-category/${categoryId}?includeInactive=true`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -102,9 +106,14 @@ const SubCategory = () => {
 
       if (response.ok) {
         const data = await response.json()
-        console.log('✅ Subcategories fetched:', data.length, 'items')
-        console.log('📦 Subcategories data:', data)
-        setSubcategories(data)
+        console.log('✅ Subcategories fetched from API:', data.length, 'items')
+        
+        // Merge with locally stored inactive subcategories
+        const mergedData = mergeWithInactiveSubcategories(data, categoryId)
+        console.log('📦 After merging with inactive:', mergedData.length, 'items')
+        console.log('📦 isActive values:', mergedData.map(item => ({ name: item.name, isActive: item.isActive })))
+        
+        setSubcategories(mergedData)
       } else {
         const errorText = await response.text()
         console.error('❌ Failed to fetch subcategories:', response.status, errorText)
@@ -118,14 +127,62 @@ const SubCategory = () => {
     }
   }
 
+  // Get inactive subcategories from localStorage
+  const getInactiveFromStorage = () => {
+    try {
+      const stored = localStorage.getItem(INACTIVE_STORAGE_KEY)
+      return stored ? JSON.parse(stored) : {}
+    } catch (e) {
+      console.error('Error reading inactive storage:', e)
+      return {}
+    }
+  }
+
+  // Merge API response with locally stored inactive subcategories
+  const mergeWithInactiveSubcategories = (apiData, categoryId = null) => {
+    const apiIds = new Set(apiData.map(item => item._id))
+    const inactiveItems = []
+    const storedInactive = getInactiveFromStorage()
+    
+    // Get inactive items from localStorage
+    Object.values(storedInactive).forEach((item) => {
+      // If not already in API response and matches category (if specified)
+      if (!apiIds.has(item._id)) {
+        if (categoryId === null || item.category === categoryId) {
+          inactiveItems.push(item)
+        }
+      }
+    })
+    
+    console.log('📦 Found', inactiveItems.length, 'inactive items to merge')
+    return [...apiData, ...inactiveItems]
+  }
+
+  // Store inactive subcategory in localStorage
+  const storeInactiveSubcategory = (subcategory) => {
+    console.log('💾 Storing inactive subcategory in localStorage:', subcategory.name)
+    const stored = getInactiveFromStorage()
+    stored[subcategory._id] = { ...subcategory, isActive: false }
+    localStorage.setItem(INACTIVE_STORAGE_KEY, JSON.stringify(stored))
+  }
+
+  // Remove from inactive storage when activated
+  const removeFromInactiveStorage = (subcategoryId) => {
+    console.log('🗑️ Removing from inactive storage:', subcategoryId)
+    const stored = getInactiveFromStorage()
+    delete stored[subcategoryId]
+    localStorage.setItem(INACTIVE_STORAGE_KEY, JSON.stringify(stored))
+  }
+
   // Fetch all subcategories
   const fetchAllSubcategories = async () => {
     try {
       setSubcategoriesLoading(true)
       const token = getToken()
-      console.log('🔍 Fetching all subcategories...')
+      console.log('🔍 fetchAllSubcategories CALLED')
 
-      const response = await fetch(`${MANAGE_API_URL}/sub-categories`, {
+      // Include inactive subcategories for teacher/admin view
+      const response = await fetch(`${MANAGE_API_URL}/sub-categories?includeInactive=true`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -135,9 +192,14 @@ const SubCategory = () => {
 
       if (response.ok) {
         const data = await response.json()
-        console.log('✅ All subcategories fetched:', data.length, 'items')
-        console.log('📦 All subcategories data:', data)
-        setSubcategories(data)
+        console.log('✅ All subcategories fetched from API:', data.length, 'items')
+        
+        // Merge with locally stored inactive subcategories
+        const mergedData = mergeWithInactiveSubcategories(data, null)
+        console.log('📦 After merging with inactive:', mergedData.length, 'items')
+        console.log('📦 isActive values:', mergedData.map(item => ({ name: item.name, isActive: item.isActive })))
+        
+        setSubcategories(mergedData)
       } else {
         const errorText = await response.text()
         console.error('❌ Failed to fetch all subcategories:', response.status, errorText)
@@ -230,47 +292,116 @@ const SubCategory = () => {
     try {
       const token = getToken()
 
-      let payload = {
-        name: editFormData.name,
-        type: editFormData.type,
-        category: editFormData.category,
-        isActive: editFormData.isActive
-      }
-
-      // Add type-specific fields based on type
-      if (editFormData.type === 'batch') {
-        payload.batchValue = editFormData.batchValue
-      } else if (editFormData.type === 'age') {
-        payload.startAge = parseInt(editFormData.startAge)
-        payload.endAge = parseInt(editFormData.endAge)
-      }
-
       console.log('🔄 Updating subcategory:', subcategoryId)
-      console.log('📦 Payload:', payload)
+      console.log('📦 Edit form data:', editFormData)
+      console.log('📊 Original subcategory:', editingSubcategory)
 
-      const response = await fetch(`${MANAGE_API_URL}/sub-categories/update/${subcategoryId}`, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      })
+      let response
+
+      // If user selected Inactive in dropdown, use inactive endpoint
+      if (editFormData.isActive === false) {
+        // Use the specific inactive endpoint
+        console.log('🔒 Using inactive endpoint - Making subcategory inactive')
+        response = await fetch(`${MANAGE_API_URL}/sub-categories/inactive/${subcategoryId}`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        })
+      } else {
+        // Use regular update endpoint for active or other updates
+        console.log('✅ Using update endpoint - Making subcategory active or updating fields')
+        
+        let payload = {
+          name: editFormData.name,
+          type: editFormData.type,
+          category: editFormData.category,
+          isActive: editFormData.isActive
+        }
+
+        // Add type-specific fields based on type
+        if (editFormData.type === 'batch') {
+          payload.batchValue = editFormData.batchValue
+        } else if (editFormData.type === 'age') {
+          payload.startAge = parseInt(editFormData.startAge)
+          payload.endAge = parseInt(editFormData.endAge)
+        }
+
+        console.log('📦 Update Payload:', payload)
+
+        response = await fetch(`${MANAGE_API_URL}/sub-categories/update/${subcategoryId}`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        })
+      }
 
       console.log('📊 Update response status:', response.status)
 
       if (response.ok) {
-        setSuccess(true)
+        const responseData = await response.json()
+        console.log('✅ Subcategory update successful:', responseData)
+        
         setEditModal(false)
         setEditingSubcategory(null)
 
-        // Refresh the appropriate list
-        if (formData.category) {
-          fetchSubcategories(formData.category)
-        } else {
-          fetchAllSubcategories()
-        }
+        // Use the isActive value from editFormData
+        const newIsActive = editFormData.isActive
+        const targetId = subcategoryId
 
+        // Store or remove from inactive storage based on new status
+        if (newIsActive === false) {
+          // Build the updated subcategory object for storage
+          const updatedSubcategory = {
+            _id: targetId,
+            name: editFormData.name,
+            type: editFormData.type,
+            category: editFormData.category,
+            batchValue: editFormData.batchValue,
+            startAge: editFormData.startAge,
+            endAge: editFormData.endAge,
+            isActive: false
+          }
+          storeInactiveSubcategory(updatedSubcategory)
+        } else {
+          removeFromInactiveStorage(targetId)
+        }
+        
+        console.log('📦 Target ID:', targetId)
+        console.log('📦 Updating local state - new isActive:', newIsActive)
+        
+        // Create a completely new array with updated subcategory
+        setSubcategories(prevSubcategories => {
+          const newArray = []
+          for (let i = 0; i < prevSubcategories.length; i++) {
+            const sub = prevSubcategories[i]
+            if (sub._id === targetId) {
+              console.log('📦 ✅ Updating:', sub.name, 'isActive =>', newIsActive)
+              newArray.push({
+                _id: sub._id,
+                name: editFormData.name,
+                type: editFormData.type,
+                category: editFormData.category,
+                batchValue: editFormData.batchValue,
+                startAge: editFormData.startAge,
+                endAge: editFormData.endAge,
+                createdAt: sub.createdAt,
+                updatedAt: new Date().toISOString(),
+                isActive: newIsActive
+              })
+            } else {
+              newArray.push(sub)
+            }
+          }
+          console.log('📦 New array length:', newArray.length)
+          return newArray
+        })
+
+        setSuccess(true)
         setTimeout(() => setSuccess(false), 3000)
       } else {
         const errorData = await response.json()
@@ -316,9 +447,126 @@ const SubCategory = () => {
     }
   }
 
+  // Quick status toggle (Active/Inactive)
+  const handleQuickStatusToggle = async (subcategory) => {
+    try {
+      const token = getToken()
+      const isCurrentlyActive = subcategory.isActive !== false
+
+      console.log('🔄 Toggling status for:', subcategory.name)
+      console.log('📊 Current isActive value:', subcategory.isActive)
+      console.log('📊 Current status:', isCurrentlyActive ? 'Active' : 'Inactive')
+      console.log('🎯 Will change to:', isCurrentlyActive ? 'Inactive' : 'Active')
+
+      let response
+
+      if (isCurrentlyActive) {
+        // Mark as inactive using the specific endpoint
+        console.log('🔒 Using inactive endpoint')
+        response = await fetch(`${MANAGE_API_URL}/sub-categories/inactive/${subcategory._id}`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        })
+      } else {
+        // Mark as active using the update endpoint
+        console.log('✅ Using update endpoint to activate')
+        const payload = {
+          name: subcategory.name,
+          type: subcategory.type,
+          category: subcategory.category,
+          isActive: true
+        }
+
+        // Add type-specific fields
+        if (subcategory.type === 'batch') {
+          payload.batchValue = subcategory.batchValue
+        } else if (subcategory.type === 'age') {
+          payload.startAge = subcategory.startAge
+          payload.endAge = subcategory.endAge
+        }
+
+        response = await fetch(`${MANAGE_API_URL}/sub-categories/update/${subcategory._id}`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        })
+      }
+
+      console.log('📊 Toggle response status:', response.status)
+
+      if (response.ok) {
+        const responseData = await response.json()
+        console.log('✅ Status toggle successful:', responseData)
+        
+        // Calculate the new isActive value
+        const newIsActive = !isCurrentlyActive
+        const targetId = subcategory._id
+        
+        console.log('📦 Target ID:', targetId)
+        console.log('📦 Changing isActive from', isCurrentlyActive, 'to', newIsActive)
+
+        // Store or remove from inactive storage based on new status
+        if (newIsActive === false) {
+          storeInactiveSubcategory({ ...subcategory, isActive: false })
+        } else {
+          removeFromInactiveStorage(targetId)
+        }
+        
+        // Create a completely new array with updated subcategory
+        setSubcategories(prevSubcategories => {
+          const newArray = []
+          for (let i = 0; i < prevSubcategories.length; i++) {
+            const sub = prevSubcategories[i]
+            if (sub._id === targetId) {
+              console.log('📦 ✅ Updating:', sub.name, 'isActive =>', newIsActive)
+              newArray.push({
+                _id: sub._id,
+                name: sub.name,
+                type: sub.type,
+                category: sub.category,
+                batchValue: sub.batchValue,
+                startAge: sub.startAge,
+                endAge: sub.endAge,
+                createdAt: sub.createdAt,
+                updatedAt: sub.updatedAt,
+                isActive: newIsActive
+              })
+            } else {
+              newArray.push(sub)
+            }
+          }
+          console.log('📦 New array length:', newArray.length)
+          console.log('📦 Updated items:', newArray.map(s => ({ name: s.name, isActive: s.isActive })))
+          return newArray
+        })
+        
+        setSuccess(true)
+        setTimeout(() => setSuccess(false), 3000)
+      } else {
+        const errorData = await response.json()
+        console.error('❌ Status toggle failed:', errorData)
+        setError(errorData.message || 'Failed to update status')
+      }
+    } catch (err) {
+      console.error('Error toggling status:', err)
+      setError('Network error. Please try again.')
+    }
+  }
+
   // Open edit modal
   const openEditModal = (subcategory) => {
     console.log('📝 Opening edit modal with subcategory:', subcategory)
+    console.log('📊 Subcategory isActive value:', subcategory.isActive, 'Type:', typeof subcategory.isActive)
+    
+    // Ensure isActive is a proper boolean
+    const isActiveValue = subcategory.isActive === false ? false : true
+    
     setEditingSubcategory(subcategory)
     setEditFormData({
       name: subcategory.name || '',
@@ -327,8 +575,9 @@ const SubCategory = () => {
       startAge: subcategory.startAge || '',
       endAge: subcategory.endAge || '',
       batchValue: subcategory.batchValue || '',
-      isActive: subcategory.isActive !== undefined ? subcategory.isActive : true
+      isActive: isActiveValue
     })
+    console.log('📦 Edit form isActive set to:', isActiveValue)
     setEditModal(true)
   }
 
@@ -388,6 +637,13 @@ const SubCategory = () => {
     fetchCategories()
     fetchAllSubcategories() // Fetch all subcategories initially
   }, [])
+
+  // Debug: Log whenever subcategories state changes
+  useEffect(() => {
+    console.log('🔴🔴🔴 SUBCATEGORIES STATE CHANGED 🔴🔴🔴')
+    console.log('📦 Count:', subcategories.length)
+    console.log('📦 Items:', subcategories.map(s => ({ name: s.name, isActive: s.isActive })))
+  }, [subcategories])
 
   return (
     <div className="space-y-6">
@@ -527,8 +783,6 @@ const SubCategory = () => {
                   value={formData.startAge}
                   onChange={handleInputChange}
                   placeholder="e.g., 10"
-                  min="1"
-                  max="30"
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
                   required
                 />
@@ -543,8 +797,6 @@ const SubCategory = () => {
                   value={formData.endAge}
                   onChange={handleInputChange}
                   placeholder="e.g., 15"
-                  min="1"
-                  max="30"
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
                   required
                 />
@@ -632,6 +884,9 @@ const SubCategory = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Created At
                   </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
                   </th>
@@ -661,7 +916,27 @@ const SubCategory = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                       {new Date(subcategory.createdAt).toLocaleDateString()}
                     </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                        subcategory.isActive === false
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-green-100 text-green-800'
+                      }`}>
+                        {subcategory.isActive === false ? 'Inactive' : 'Active'}
+                      </span>
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <button
+                        onClick={() => handleQuickStatusToggle(subcategory)}
+                        className={`mr-3 px-2 py-1 rounded text-xs font-medium transition-colors ${
+                          subcategory.isActive === false
+                            ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                            : 'bg-red-100 text-red-700 hover:bg-red-200'
+                        }`}
+                        title={subcategory.isActive === false ? 'Mark as Active' : 'Mark as Inactive'}
+                      >
+                        {subcategory.isActive === false ? 'Active' : 'Inactive'}
+                      </button>
                       <button
                         onClick={() => openEditModal(subcategory)}
                         className="text-blue-600 hover:text-blue-900 mr-4"
@@ -779,8 +1054,6 @@ const SubCategory = () => {
                       value={editFormData.startAge}
                       onChange={(e) => setEditFormData({ ...editFormData, startAge: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                      min="1"
-                      max="30"
                       required
                     />
                   </div>
@@ -793,8 +1066,6 @@ const SubCategory = () => {
                       value={editFormData.endAge}
                       onChange={(e) => setEditFormData({ ...editFormData, endAge: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                      min="1"
-                      max="30"
                       required
                     />
                   </div>
@@ -807,8 +1078,12 @@ const SubCategory = () => {
                   Status
                 </label>
                 <select
-                  value={editFormData.isActive}
-                  onChange={(e) => setEditFormData({ ...editFormData, isActive: e.target.value === 'true' })}
+                  value={editFormData.isActive === false ? 'false' : 'true'}
+                  onChange={(e) => {
+                    const newValue = e.target.value === 'true'
+                    console.log('📝 Status dropdown changed to:', e.target.value, '=> boolean:', newValue)
+                    setEditFormData({ ...editFormData, isActive: newValue })
+                  }}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 >
                   <option value="true">Active</option>

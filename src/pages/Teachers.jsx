@@ -59,7 +59,7 @@ const Teachers = () => {
   const fetchTeacherStats = async () => {
     try {
       const token = getAuthToken()
-      const response = await fetch('https://a2.onetradebot.com/api/users/teacher-stats', {
+      const response = await fetch('https://marv.bhoomi.cloud/api/users/teacher-stats', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -90,7 +90,7 @@ const Teachers = () => {
 
       // Check if user is Manager - use different API endpoint
       if (userRole === 'manager') {
-        const response = await fetch('https://a2.onetradebot.com/api/auth/my-teachers', {
+        const response = await fetch('https://marv.bhoomi.cloud/api/auth/my-teachers', {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -162,7 +162,7 @@ const Teachers = () => {
         queryParams.append('search', filters.search)
       }
 
-      const response = await fetch(`https://a2.onetradebot.com/api/users/all-teachers?${queryParams}`, {
+      const response = await fetch(`https://marv.bhoomi.cloud/api/users/all-teachers?${queryParams}`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -352,7 +352,7 @@ const Teachers = () => {
   const handleGetTeacherDetails = async (teacherId) => {
     try {
       const token = getAuthToken()
-      const response = await fetch(`https://a2.onetradebot.com/api/users/teacher-details/${teacherId}`, {
+      const response = await fetch(`https://marv.bhoomi.cloud/api/users/teacher-details/${teacherId}`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -383,8 +383,8 @@ const Teachers = () => {
 
       // Use Manager-specific API if user is Manager
       const apiUrl = userRole === 'manager'
-        ? `https://a2.onetradebot.com/api/auth/my-teachers/${teacherId}`
-        : `https://a2.onetradebot.com/api/users/teacher-update/${teacherId}`
+        ? `https://marv.bhoomi.cloud/api/auth/my-teachers/${teacherId}`
+        : `https://marv.bhoomi.cloud/api/users/teacher-update/${teacherId}`
 
       const response = await fetch(apiUrl, {
         method: 'PUT',
@@ -446,11 +446,11 @@ const Teachers = () => {
       // Use Manager-specific API if user is Manager
       let url
       if (userRole === 'manager') {
-        url = `https://a2.onetradebot.com/api/auth/my-teachers/${teacherId}`
+        url = `https://marv.bhoomi.cloud/api/auth/my-teachers/${teacherId}`
       } else {
         url = forceDelete
-          ? `https://a2.onetradebot.com/api/users/teacher-delete/${teacherId}?forceDelete=true`
-          : `https://a2.onetradebot.com/api/users/teacher-delete/${teacherId}`
+          ? `https://marv.bhoomi.cloud/api/users/teacher-delete/${teacherId}?forceDelete=true`
+          : `https://marv.bhoomi.cloud/api/users/teacher-delete/${teacherId}`
       }
 
       const response = await fetch(url, {

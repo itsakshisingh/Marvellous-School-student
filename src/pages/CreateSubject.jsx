@@ -27,6 +27,7 @@ const CreateSubject = () => {
   })
   const [categories, setCategories] = useState([])
   const [subcategories, setSubcategories] = useState([])
+  const [allSubcategories, setAllSubcategories] = useState([])
   const [subjects, setSubjects] = useState([])
   const [allSubjects, setAllSubjects] = useState([])
   const [editingSubject, setEditingSubject] = useState(null)
@@ -50,7 +51,7 @@ const CreateSubject = () => {
   const [viewAllSubjects, setViewAllSubjects] = useState(false)
 
   // API URLs
-  const API_BASE_URL = 'https://a2.onetradebot.com/api'
+  const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
   // Get token from localStorage
   const getToken = () => localStorage.getItem('accessToken')
@@ -106,6 +107,13 @@ const CreateSubject = () => {
         console.log('✅ Subcategories loaded:', data.length, 'items')
         console.log('📦 Subcategories data:', data)
         setSubcategories(data)
+
+        // Add to allSubcategories (merge without duplicates)
+        setAllSubcategories(prev => {
+          const existingIds = prev.map(s => s._id)
+          const newSubcats = data.filter(s => !existingIds.includes(s._id))
+          return [...prev, ...newSubcats]
+        })
       } else {
         const errorText = await response.text()
         console.error('❌ Failed to fetch subcategories:', response.status, errorText)
@@ -134,6 +142,32 @@ const CreateSubject = () => {
       if (response.ok) {
         const data = await response.json()
         setAllSubjects(data)
+
+        // Fetch subcategories for all unique categories found in subjects
+        const uniqueCategoryIds = [...new Set(data.map(subject =>
+          typeof subject.category === 'object' ? subject.category._id : subject.category
+        ).filter(Boolean))]
+
+        // Fetch subcategories for each unique category
+        for (const categoryId of uniqueCategoryIds) {
+          try {
+            const subCatResponse = await fetch(`${API_BASE_URL}/sub-categories/by-category/${categoryId}`, {
+              headers: {
+                'Authorization': `Bearer ${token}`
+              }
+            })
+            if (subCatResponse.ok) {
+              const subCatData = await subCatResponse.json()
+              setAllSubcategories(prev => {
+                const existingIds = prev.map(s => s._id)
+                const newSubcats = subCatData.filter(s => !existingIds.includes(s._id))
+                return [...prev, ...newSubcats]
+              })
+            }
+          } catch (err) {
+            console.error('Error fetching subcategories for category:', categoryId, err)
+          }
+        }
       } else {
         console.error('Failed to fetch all subjects')
         setAllSubjects([])
@@ -258,6 +292,13 @@ const CreateSubject = () => {
       if (response.ok) {
         const data = await response.json()
         setEditSubcategories(data)
+
+        // Add to allSubcategories (merge without duplicates)
+        setAllSubcategories(prev => {
+          const existingIds = prev.map(s => s._id)
+          const newSubcats = data.filter(s => !existingIds.includes(s._id))
+          return [...prev, ...newSubcats]
+        })
       } else {
         setEditSubcategories([])
       }
@@ -364,6 +405,35 @@ const CreateSubject = () => {
     } finally {
       setLoading(false)
     }
+  }
+
+  // Helper function to get category name
+  const getCategoryName = (categoryId) => {
+    if (typeof categoryId === 'object' && categoryId?.name) {
+      return categoryId.name
+    }
+    const category = categories.find(cat => cat._id === categoryId)
+    return category?.name || 'Unknown'
+  }
+
+  // Helper function to get subcategory name
+  const getSubCategoryName = (subCategoryId) => {
+    if (typeof subCategoryId === 'object' && subCategoryId?.name) {
+      return subCategoryId.name
+    }
+    // Check in subcategories array first
+    const subCat = subcategories.find(sub => sub._id === subCategoryId)
+    if (subCat) return subCat.name
+
+    // Check in editSubcategories array
+    const editSubCat = editSubcategories.find(sub => sub._id === subCategoryId)
+    if (editSubCat) return editSubCat.name
+
+    // Check in allSubcategories array
+    const allSubCat = allSubcategories.find(sub => sub._id === subCategoryId)
+    if (allSubCat) return allSubCat.name
+
+    return 'Unknown'
   }
 
   // Form validation
@@ -653,9 +723,9 @@ const CreateSubject = () => {
                         <p className="text-gray-600 mt-1">{subject.description}</p>
                       )}
                       <div className="flex items-center text-sm text-gray-500 mt-2">
-                        <span>Category: {subject.category?.name || 'Unknown'}</span>
+                        <span>Category: {getCategoryName(subject.category)}</span>
                         <span className="mx-2">•</span>
-                        <span>Sub Category: {subject.subCategory?.name || 'Unknown'}</span>
+                        <span>Sub Category: {getSubCategoryName(subject.subCategory)}</span>
                       </div>
                     </div>
                     <div className="flex items-center space-x-2 ml-4">
@@ -717,9 +787,9 @@ const CreateSubject = () => {
                         <p className="text-gray-600 mt-1">{subject.description}</p>
                       )}
                       <div className="flex items-center text-sm text-gray-500 mt-2">
-                        <span>Category: {subject.category?.name || 'Unknown'}</span>
+                        <span>Category: {getCategoryName(subject.category)}</span>
                         <span className="mx-2">•</span>
-                        <span>Sub Category: {subject.subCategory?.name || 'Unknown'}</span>
+                        <span>Sub Category: {getSubCategoryName(subject.subCategory)}</span>
                       </div>
                     </div>
                     <div className="flex items-center space-x-2 ml-4">

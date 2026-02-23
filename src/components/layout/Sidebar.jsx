@@ -3,15 +3,20 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Bookmark,
+  Calendar,
   CreditCard,
   FileText,
+  Flag,
   GraduationCap,
   History,
   Layers,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Plus,
   Settings,
+  TrendingUp,
   Upload,
   User,
   UserCheck,
@@ -65,7 +70,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     } else if (user?.role === 'teacher') {
       return [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
-        { icon: FileText, label: 'Create Quiz', path: '/create-quiz' },
+        // { icon: FileText, label: 'Create Quiz', path: '/create-quiz' },
         { icon: BookOpen, label: 'My Quizzes', path: '/my-quizzes' },
         { icon: Plus, label: 'Create Category', path: '/create-category' },
         { icon: Layers, label: 'Sub Categories', path: '/sub-categories' },
@@ -73,6 +78,9 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: FileText, label: 'Questions', path: '/questions' },
         { icon: Upload, label: 'Answer Keys', path: '/answer-keys' },
         { icon: Award, label: 'Exam Results', path: '/exam-results' },
+        { icon: Calendar, label: 'Manage Batches', path: '/manage-batches' },
+        { icon: TrendingUp, label: 'Manage Levels', path: '/manage-levels' },
+        { icon: BookOpen, label: 'Manage Classes', path: '/manage-classes' },
         { icon: Bell, label: 'Notifications', path: '/notifications' },
         // { icon: BarChart3, label: 'Analytics', path: '/analytics' },
         // { icon: Clock, label: 'Schedule Exams', path: '/schedule-exams' },
@@ -86,13 +94,16 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     } else if (user?.role === 'student' || user?.role === 'user') {
       return [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
-        { icon: Layers, label: 'Categories', path: '/student-categories' },
+        { icon: Layers, label: 'My Preferences', path: '/student-categories' },
         { icon: BookOpen, label: 'Browse Quizzes', path: '/browse-quizzes' },
         // { icon: History, label: 'Exam History', path: '/exam-history' },
         { icon: Award, label: 'My Results', path: '/my-results' },
+        // { icon: BarChart3, label: 'My Analytics', path: '/exam-analysis/latest' },
+        // { icon: Bookmark, label: 'Bookmarks', path: '/bookmarks' },
         // { icon: BarChart3, label: 'Leaderboard', path: '/leaderboard' },
         { icon: CreditCard, label: 'Wallet & Transactions', path: '/reward-wallet' },
         { icon: Bell, label: 'Notifications', path: '/notifications' },
+        { icon: MessageSquare, label: 'Feedback', path: '/feedback' },
         { icon: User, label: 'Profile', path: '/profile' },
         // { icon: Settings, label: 'Settings', path: '/settings' }
       ]
@@ -100,12 +111,12 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
       return [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
         { icon: Users, label: 'Children Profiles', path: '/children-profiles' },
-        { icon: BarChart3, label: 'Progress Reports', path: '/progress-reports' },
+        // { icon: BarChart3, label: 'Progress Reports', path: '/progress-reports' },
         { icon: Award, label: 'Achievements', path: '/achievements' },
-        { icon: FileText, label: 'Activity Log', path: '/activity-log' },
-        { icon: CreditCard, label: 'Transaction History', path: '/reward-wallet' },
+        // { icon: FileText, label: 'Activity Log', path: '/activity-log' },
+        { icon: CreditCard, label: 'Transaction History', path: '/parent-reward-wallet' },
         { icon: Bell, label: 'Notifications', path: '/notifications' },
-        { icon: Settings, label: 'Settings', path: '/settings' }
+        // { icon: Settings, label: 'Settings', path: '/settings' }
       ]
     }
     return []
@@ -125,29 +136,37 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
 
       {/* Sidebar */}
       <div className={cn(
-        "fixed left-0 top-0 h-full bg-white border-r border-gray-200 z-50 transition-transform duration-300 ease-in-out",
+        "fixed left-0 top-0 h-full bg-gradient-to-b from-purple-600 via-purple-700 to-indigo-800 z-50 transition-transform duration-300 ease-in-out shadow-2xl",
         "w-64",
         isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
       )}>
         <div className="flex flex-col h-full">
           {/* Logo */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200">
-            <div className="flex items-center space-x-2">
-              <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-sm">M</span>
+          <div className="flex items-center justify-between p-6 border-b border-white/10">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-pink-400 to-orange-400 rounded-xl flex items-center justify-center shadow-lg">
+                <span className="text-white font-bold text-lg">M</span>
               </div>
-              <span className="text-xl font-bold text-gray-900">Marvellous</span>
+              <div>
+                <span className="text-xl font-bold text-white block">Marvellous</span>
+                <span className="text-xs text-purple-200">Education Platform</span>
+              </div>
             </div>
             <button
               onClick={() => setIsOpen(false)}
-              className="lg:hidden p-1 hover:bg-gray-100 rounded-md"
+              className="lg:hidden p-1 hover:bg-white/10 rounded-md text-white"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
+          {/* Main Menu Label */}
+          <div className="px-6 pt-6 pb-3">
+            <p className="text-xs font-semibold text-purple-200 uppercase tracking-wider">Main Menu</p>
+          </div>
+
           {/* Navigation */}
-          <nav className="flex-1 overflow-y-auto py-4 px-3">
+          <nav className="flex-1 overflow-y-auto py-2 px-3 sidebar-scroll">
             <ul className="space-y-1">
               {sidebarItems.map((item) => {
                 const Icon = item.icon
@@ -158,14 +177,14 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                     <Link
                       to={item.path}
                       className={cn(
-                        "flex items-center space-x-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                        "flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200",
                         isActive
-                          ? "bg-blue-50 text-blue-700 border-r-2 border-blue-700"
-                          : "text-gray-700 hover:bg-gray-100"
+                          ? "bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg scale-105"
+                          : "text-purple-100 hover:bg-white/10 hover:text-white"
                       )}
                       onClick={() => setIsOpen(false)}
                     >
-                      <Icon className={cn("w-5 h-5", isActive ? "text-blue-700" : "text-gray-500")} />
+                      <Icon className={cn("w-5 h-5", isActive ? "text-white" : "text-purple-200")} />
                       <span>{item.label}</span>
                     </Link>
                   </li>
@@ -175,24 +194,24 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
           </nav>
 
           {/* User info and logout */}
-          <div className="border-t border-gray-200 p-4">
-            <div className="flex items-center space-x-3 mb-3">
-              <div className="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center">
-                <span className="text-sm font-medium text-gray-700">
+          <div className="border-t border-white/10 p-4 bg-black/10">
+            <div className="flex items-center space-x-3 mb-3 p-2 rounded-lg bg-white/5">
+              <div className="w-10 h-10 bg-gradient-to-br from-pink-400 to-orange-400 rounded-full flex items-center justify-center shadow-md">
+                <span className="text-sm font-bold text-white">
                   {user?.name?.charAt(0) || 'U'}
                 </span>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 truncate">{user?.name}</p>
-                <p className="text-xs text-gray-500 capitalize">{user?.role?.replace('_', ' ')}</p>
+                <p className="text-sm font-semibold text-white truncate">{user?.name}</p>
+                <p className="text-xs text-purple-200 capitalize">{user?.role?.replace('_', ' ')}</p>
               </div>
             </div>
             <button
               onClick={logout}
-              className="flex items-center space-x-2 w-full px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+              className="flex items-center space-x-2 w-full px-4 py-2 text-sm text-white bg-red-500/20 hover:bg-red-500/30 rounded-lg transition-colors border border-red-400/30"
             >
               <LogOut className="w-4 h-4" />
-              <span>Logout</span>
+              <span>Log Out</span>
             </button>
           </div>
         </div>

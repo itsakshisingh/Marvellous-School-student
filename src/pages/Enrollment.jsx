@@ -19,7 +19,7 @@ import {
     LogOut
 } from 'lucide-react'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const Enrollment = () => {
     const navigate = useNavigate()

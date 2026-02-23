@@ -1,8 +1,8 @@
-import { 
-  Users, 
-  BookOpen, 
-  FileText, 
-  TrendingUp, 
+import {
+  Users,
+  BookOpen,
+  FileText,
+  TrendingUp,
   DollarSign,
   Award,
   Activity,
@@ -32,7 +32,7 @@ const SuperAdminDashboard = () => {
   const [activitiesLoading, setActivitiesLoading] = useState(false)
   const [recentUsers, setRecentUsers] = useState([])
   const [recentUsersLoading, setRecentUsersLoading] = useState(false)
-  
+
   // Function to get auth token
   const getAuthToken = () => {
     // Try to get from localStorage first (recommended for production)
@@ -40,7 +40,7 @@ const SuperAdminDashboard = () => {
     if (storedToken) {
       return storedToken
     }
-    
+
     // Fallback to your updated token (for testing)
     return 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5NjM2MzVjNzM1YWM1NGExMWVlNjQ2MyIsInJvbGUiOiJzdXBlcl9hZG1pbiIsImlhdCI6MTc2ODE5NzEyNiwiZXhwIjoxNzY4MTk4MDI2fQ.vk0ptJaN-1qIutn-0DaHi5nshjv6tyDbngFa_hBf-qg'
   }
@@ -50,8 +50,8 @@ const SuperAdminDashboard = () => {
     try {
       setActivitiesLoading(true)
       const token = getAuthToken()
-      
-      const response = await fetch('https://a2.onetradebot.com/api/activities/recent?limit=10', {
+
+      const response = await fetch('https://marv.bhoomi.cloud/api/activities/recent?limit=10', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -85,8 +85,8 @@ const SuperAdminDashboard = () => {
     try {
       setRecentUsersLoading(true)
       const token = getAuthToken()
-      
-      const response = await fetch('https://a2.onetradebot.com/api/users/recent?limit=5&days=30', {
+
+      const response = await fetch('https://marv.bhoomi.cloud/api/users/recent?limit=5&days=30', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -117,8 +117,8 @@ const SuperAdminDashboard = () => {
   const fetchRecentPayments = async () => {
     try {
       const token = getAuthToken()
-      
-      const response = await fetch('https://a2.onetradebot.com/api/payments/recent?limit=10&days=30&status=completed', {
+
+      const response = await fetch('https://marv.bhoomi.cloud/api/payments/recent?limit=10&days=30&status=completed', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -140,8 +140,8 @@ const SuperAdminDashboard = () => {
     try {
       setRevenueLoading(true)
       const token = getAuthToken()
-      
-      const response = await fetch('https://a2.onetradebot.com/api/payments/revenue-stats', {
+
+      const response = await fetch('https://marv.bhoomi.cloud/api/payments/revenue-stats', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -153,7 +153,7 @@ const SuperAdminDashboard = () => {
         const data = await response.json()
         setTotalRevenue(data.totalRevenue || 0)
         setRecentPayments(data.recentPayments || [])
-        
+
         // Transform monthly revenue data for chart
         if (data.monthlyRevenue && data.monthlyRevenue.length > 0) {
           const chartData = data.monthlyRevenue.map(item => ({
@@ -198,8 +198,8 @@ const SuperAdminDashboard = () => {
     try {
       setCategoriesLoading(true)
       const token = getAuthToken()
-      
-      const response = await fetch('https://a2.onetradebot.com/api/categories/stats', {
+
+      const response = await fetch('https://marv.bhoomi.cloud/api/categories/stats', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -209,7 +209,7 @@ const SuperAdminDashboard = () => {
 
       if (response.ok) {
         const categories = await response.json()
-        
+
         // Transform categories data for pie chart
         const colors = ['#3B82F6', '#10B981', '#8B5CF6', '#F59E0B', '#EF4444', '#06B6D4', '#F97316', '#84CC16']
         const chartData = categories.map((category, index) => ({
@@ -222,7 +222,7 @@ const SuperAdminDashboard = () => {
           examCount: category.examCount,
           questionCount: category.questionCount
         }))
-        
+
         setCategoriesData(chartData)
       } else {
         console.error('Failed to fetch categories:', response.statusText)
@@ -241,16 +241,16 @@ const SuperAdminDashboard = () => {
       setCategoriesLoading(false)
     }
   }
-  
+
   // Function to fetch users data
   const fetchUsersData = async () => {
     try {
       setLoading(true)
       setError('')
-      
+
       const token = getAuthToken()
-      
-      const response = await fetch('https://a2.onetradebot.com/api/users/list', {
+
+      const response = await fetch('https://marv.bhoomi.cloud/api/users/list', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -293,9 +293,9 @@ const SuperAdminDashboard = () => {
   // Function to refresh all data
   const refreshAllData = async () => {
     await Promise.all([
-      fetchUsersData(), 
+      fetchUsersData(),
       fetchRecentUsers(),
-      fetchRevenueData(), 
+      fetchRevenueData(),
       fetchRecentPayments(),
       fetchCategoriesData(),
       fetchRecentActivities()
@@ -311,31 +311,31 @@ const SuperAdminDashboard = () => {
   }
 
   const stats = [
-    { 
-      title: 'Total Users', 
-      value: loading ? 'Loading...' : totalUsers.toLocaleString(), 
-      change: '+12%', 
+    {
+      title: 'Total Users',
+      value: loading ? 'Loading...' : totalUsers.toLocaleString(),
+      change: '+12%',
       icon: Users,
       color: 'bg-blue-500'
     },
-    { 
-      title: 'Active Teachers', 
-      value: loading ? 'Loading...' : getActiveTeachers().toString(), 
-      change: '+8%', 
+    {
+      title: 'Active Teachers',
+      value: loading ? 'Loading...' : getActiveTeachers().toString(),
+      change: '+8%',
       icon: BookOpen,
       color: 'bg-green-500'
     },
-    { 
-      title: 'Total Students', 
-      value: loading ? 'Loading...' : getStudentCount().toString(), 
-      change: '+15%', 
+    {
+      title: 'Total Students',
+      value: loading ? 'Loading...' : getStudentCount().toString(),
+      change: '+15%',
       icon: FileText,
       color: 'bg-purple-500'
     },
-    { 
-      title: 'Revenue', 
-      value: revenueLoading ? 'Loading...' : `$${totalRevenue.toLocaleString()}`, 
-      change: '+23%', 
+    {
+      title: 'Revenue',
+      value: revenueLoading ? 'Loading...' : `$${totalRevenue.toLocaleString()}`,
+      change: '+23%',
       icon: DollarSign,
       color: 'bg-yellow-500'
     }
@@ -362,7 +362,7 @@ const SuperAdminDashboard = () => {
           )}
         </div>
         <div className="flex items-center space-x-3 mt-4 sm:mt-0">
-          <button 
+          <button
             onClick={refreshAllData}
             disabled={loading || revenueLoading || categoriesLoading || activitiesLoading || recentUsersLoading}
             className="flex items-center space-x-2 px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
@@ -374,7 +374,7 @@ const SuperAdminDashboard = () => {
             <Calendar className="w-4 h-4" />
             <span>Last 30 days</span>
           </button>
-          <button 
+          <button
             onClick={() => navigate('/analytics')}
             className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
           >
@@ -425,8 +425,8 @@ const SuperAdminDashboard = () => {
             <AreaChart data={revenueData}>
               <defs>
                 <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8}/>
-                  <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.1}/>
+                  <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8} />
+                  <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.1} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -442,7 +442,7 @@ const SuperAdminDashboard = () => {
         <div className="bg-white rounded-xl p-6 card-shadow">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-semibold text-gray-900">Quiz Categories</h3>
-            <button 
+            <button
               onClick={() => navigate('/categories')}
               className="text-blue-600 hover:text-blue-700 text-sm font-medium"
             >
@@ -495,11 +495,10 @@ const SuperAdminDashboard = () => {
                       </div>
                       {item.isActive !== undefined && (
                         <p className="text-xs text-gray-500 mt-1">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                            item.isActive 
-                              ? 'bg-green-100 text-green-800' 
-                              : 'bg-red-100 text-red-800'
-                          }`}>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${item.isActive
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-red-100 text-red-800'
+                            }`}>
                             {item.isActive ? 'Active' : 'Inactive'}
                           </span>
                         </p>
@@ -514,7 +513,7 @@ const SuperAdminDashboard = () => {
               <BookOpen className="w-12 h-12 mx-auto mb-4 text-gray-300" />
               <p>No categories found</p>
               <p className="text-sm">Create categories to see quiz distribution</p>
-              <button 
+              <button
                 onClick={() => navigate('/categories')}
                 className="mt-3 text-blue-600 hover:text-blue-700 text-sm font-medium"
               >
@@ -541,12 +540,11 @@ const SuperAdminDashboard = () => {
             <div className="space-y-4">
               {recentActivities.slice(0, 4).map((activity) => (
                 <div key={activity.id} className="flex items-start space-x-4 p-3 rounded-lg hover:bg-gray-50 transition-colors">
-                  <div className={`w-2 h-2 rounded-full mt-2 ${
-                    activity.type === 'payment' ? 'bg-green-500' :
+                  <div className={`w-2 h-2 rounded-full mt-2 ${activity.type === 'payment' ? 'bg-green-500' :
                     activity.type === 'user' ? 'bg-blue-500' :
-                    activity.type === 'quiz' ? 'bg-purple-500' :
-                    'bg-gray-500'
-                  }`}></div>
+                      activity.type === 'quiz' ? 'bg-purple-500' :
+                        'bg-gray-500'
+                    }`}></div>
                   <div className="flex-1">
                     <p className="text-sm text-gray-900">{activity.action}</p>
                     <p className="text-sm text-gray-600">{activity.user}</p>
@@ -571,7 +569,7 @@ const SuperAdminDashboard = () => {
         <div className="bg-white rounded-xl p-6 card-shadow">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-semibold text-gray-900">Recent Users</h3>
-            <button 
+            <button
               onClick={() => navigate('/manage-users')}
               className="text-blue-600 hover:text-blue-700 text-sm font-medium"
             >
@@ -597,14 +595,13 @@ const SuperAdminDashboard = () => {
                     )}
                   </div>
                   <div className="text-right">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      user.role === 'super_admin' ? 'bg-red-100 text-red-800' :
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${user.role === 'super_admin' ? 'bg-red-100 text-red-800' :
                       user.role === 'admin' ? 'bg-orange-100 text-orange-800' :
-                      user.role === 'teacher' ? 'bg-green-100 text-green-800' :
-                      user.role === 'student' ? 'bg-blue-100 text-blue-800' :
-                      user.role === 'parent' ? 'bg-purple-100 text-purple-800' :
-                      'bg-gray-100 text-gray-800'
-                    }`}>
+                        user.role === 'teacher' ? 'bg-green-100 text-green-800' :
+                          user.role === 'student' ? 'bg-blue-100 text-blue-800' :
+                            user.role === 'parent' ? 'bg-purple-100 text-purple-800' :
+                              'bg-gray-100 text-gray-800'
+                      }`}>
                       {user.role?.replace('_', ' ') || 'Unknown'}
                     </span>
                     {user.isNew && (
@@ -624,7 +621,7 @@ const SuperAdminDashboard = () => {
               <Users className="w-12 h-12 mx-auto mb-4 text-gray-300" />
               <p>No recent users found</p>
               <p className="text-sm">New user registrations will appear here</p>
-              <button 
+              <button
                 onClick={fetchRecentUsers}
                 className="mt-3 text-blue-600 hover:text-blue-700 text-sm font-medium"
               >
@@ -660,11 +657,10 @@ const SuperAdminDashboard = () => {
                     )}
                   </div>
                   <div className="text-right">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                      payment.status === 'completed' ? 'bg-green-100 text-green-800' :
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${payment.status === 'completed' ? 'bg-green-100 text-green-800' :
                       payment.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>
+                        'bg-red-100 text-red-800'
+                      }`}>
                       {payment.status}
                     </span>
                     {payment.isRecent && (
@@ -688,7 +684,7 @@ const SuperAdminDashboard = () => {
       <div className="bg-white rounded-xl p-6 card-shadow">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <button 
+          <button
             onClick={() => setShowRegisterModal(true)}
             className="flex flex-col items-center p-4 border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-colors"
           >

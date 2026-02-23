@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
-import { 
-  Users, 
-  Search, 
-  Filter, 
-  Plus, 
+import {
+  Users,
+  Search,
+  Filter,
+  Plus,
   Edit,
   Trash2,
   Eye,
@@ -48,7 +48,7 @@ const ManageParents = () => {
   const fetchParentStats = async () => {
     try {
       const token = getAuthToken()
-      const response = await fetch('https://a2.onetradebot.com/api/users/parent-stats', {
+      const response = await fetch('https://marv.bhoomi.cloud/api/users/parent-stats', {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -84,7 +84,7 @@ const ManageParents = () => {
         search: searchTerm || ''
       })
 
-      const response = await fetch(`https://a2.onetradebot.com/api/users/all-parents?${queryParams}`, {
+      const response = await fetch(`https://marv.bhoomi.cloud/api/users/all-parents?${queryParams}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -113,7 +113,7 @@ const ManageParents = () => {
   const handleViewParent = async (parentId) => {
     try {
       const token = getAuthToken()
-      const response = await fetch(`https://a2.onetradebot.com/api/users/parent-details/${parentId}`, {
+      const response = await fetch(`https://marv.bhoomi.cloud/api/users/parent-details/${parentId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -149,7 +149,7 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
     if (confirm(`Are you sure you want to ${action} this parent?`)) {
       try {
         const token = getAuthToken()
-        const response = await fetch(`https://a2.onetradebot.com/api/users/parent-status/${parentId}`, {
+        const response = await fetch(`https://marv.bhoomi.cloud/api/users/parent-status/${parentId}`, {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -178,11 +178,11 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
     if (confirm('Are you sure you want to delete this parent? This action cannot be undone.')) {
       try {
         const token = getAuthToken()
-        
+
         // Find parent for optimistic update
         const deletedParent = parents.find(p => p._id === parentId)
-        
-        const response = await fetch(`https://a2.onetradebot.com/api/users/parent-delete/${parentId}`, {
+
+        const response = await fetch(`https://marv.bhoomi.cloud/api/users/parent-delete/${parentId}`, {
           method: 'DELETE',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -193,7 +193,7 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
         if (response.ok) {
           // Immediate UI update
           setParents(prev => prev.filter(p => p._id !== parentId))
-          
+
           // Update stats
           if (deletedParent) {
             setStats(prev => ({
@@ -204,9 +204,9 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
               totalChildren: Math.max(0, prev.totalChildren - (deletedParent.totalChildren || 0))
             }))
           }
-          
+
           alert('Parent deleted successfully!')
-          
+
           // Sync with server
           setTimeout(() => {
             fetchParentStats()
@@ -245,8 +245,8 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
   }, [])
 
   const getStatusColor = (isActive) => {
-    return isActive 
-      ? 'bg-green-100 text-green-800' 
+    return isActive
+      ? 'bg-green-100 text-green-800'
       : 'bg-red-100 text-red-800'
   }
 
@@ -296,7 +296,7 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
           <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-gray-900 truncate">Manage Parents</h1>
           <p className="text-xs sm:text-sm md:text-base text-gray-600 mt-1 truncate">Oversee and manage parent accounts and their children</p>
         </div>
-        <button 
+        <button
           onClick={() => setShowAddModal(true)}
           className="flex items-center justify-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors w-full sm:w-auto shrink-0"
         >
@@ -463,19 +463,19 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center space-x-3">
-                        <button 
+                        <button
                           onClick={() => handleViewParent(parent._id)}
                           className="text-blue-600 hover:text-blue-800"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleToggleStatus(parent._id, parent.isActive)}
                           className={parent.isActive ? "text-red-400 hover:text-red-600" : "text-green-400 hover:text-green-600"}
                         >
                           {parent.isActive ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleDeleteParent(parent._id)}
                           className="text-red-400 hover:text-red-600"
                         >
@@ -509,19 +509,19 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
                     </div>
                   </div>
                   <div className="flex items-center space-x-1 shrink-0">
-                    <button 
+                    <button
                       onClick={() => handleViewParent(parent._id)}
                       className="p-1 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
                     >
                       <Eye className="w-3 h-3" />
                     </button>
-                    <button 
+                    <button
                       onClick={() => handleToggleStatus(parent._id, parent.isActive)}
                       className={`p-1 ${parent.isActive ? 'text-red-400 hover:bg-red-50' : 'text-green-400 hover:bg-green-50'} rounded-md transition-colors`}
                     >
                       {parent.isActive ? <UserX className="w-3 h-3" /> : <UserCheck className="w-3 h-3" />}
                     </button>
-                    <button 
+                    <button
                       onClick={() => handleDeleteParent(parent._id)}
                       className="p-1 text-red-400 hover:bg-red-50 rounded-md transition-colors"
                     >
@@ -580,7 +580,7 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
             Showing {parents.length} parents (Page {currentPage} of {totalPages})
           </div>
           <div className="flex items-center justify-center space-x-1 shrink-0">
-            <button 
+            <button
               onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
               disabled={currentPage === 1}
               className={`px-1.5 py-1 border border-gray-300 rounded-lg text-xs ${currentPage === 1 ? 'text-gray-300 cursor-not-allowed' : 'hover:bg-gray-50'}`}
@@ -589,14 +589,14 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
             </button>
             <span className="px-1.5 py-1 bg-blue-600 text-white rounded-lg text-xs">{currentPage}</span>
             {totalPages > currentPage && (
-              <button 
+              <button
                 onClick={() => setCurrentPage(prev => prev + 1)}
                 className="px-1.5 py-1 border border-gray-300 rounded-lg text-xs hover:bg-gray-50"
               >
                 {currentPage + 1}
               </button>
             )}
-            <button 
+            <button
               onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
               disabled={currentPage === totalPages}
               className={`px-1.5 py-1 border border-gray-300 rounded-lg text-xs ${currentPage === totalPages ? 'text-gray-300 cursor-not-allowed' : 'hover:bg-gray-50'}`}

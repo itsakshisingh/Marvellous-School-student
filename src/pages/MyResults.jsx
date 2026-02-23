@@ -18,7 +18,7 @@ import {
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import AnswerKeyViewer from '../components/AnswerKeyViewer'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api';
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const MyResults = () => {
   const [searchTerm, setSearchTerm] = useState('')
@@ -32,6 +32,10 @@ const MyResults = () => {
   const [showAnswerKeyModal, setShowAnswerKeyModal] = useState(false)
   const [selectedAnswerKey, setSelectedAnswerKey] = useState(null)
   const [certificates, setCertificates] = useState({}) // Map of examId -> certificate data
+  const [showReattemptModal, setShowReattemptModal] = useState(false)
+  const [reattemptReason, setReattemptReason] = useState('')
+  const [selectedAttemptForReattempt, setSelectedAttemptForReattempt] = useState(null)
+  const [requestingReattempt, setRequestingReattempt] = useState(false)
 
   // Check if already verified in this session
   const [isEmailVerified, setIsEmailVerified] = useState(() => {
@@ -367,7 +371,23 @@ const MyResults = () => {
       { date: 'No Data', score: 0, average: 0 }
     ];
 
-  const subjectPerformance = [];
+  // Calculate subject-wise performance from actual results
+  const subjectPerformance = results.length > 0
+    ? Object.values(
+      results.reduce((acc, result) => {
+        const subject = result.examTitle || 'Unknown'
+        if (!acc[subject]) {
+          acc[subject] = { subject, total: 0, count: 0 }
+        }
+        acc[subject].total += result.percentage || 0
+        acc[subject].count += 1
+        return acc
+      }, {})
+    ).map(item => ({
+      subject: item.subject.length > 15 ? item.subject.substring(0, 15) + '...' : item.subject,
+      average: Math.round(item.total / item.count)
+    })).slice(0, 6) // Show top 6 subjects
+    : [];
 
   const getGrade = (percentage) => {
     if (percentage >= 90) return 'A+';
@@ -378,7 +398,54 @@ const MyResults = () => {
     if (percentage >= 65) return 'B-';
     if (percentage >= 60) return 'C+';
     if (percentage >= 55) return 'C';
+    if (percentage >= 50) return 'C-';
+    if (percentage >= 40) return 'D';
     return 'F';
+  };
+
+  // Request reattempt function
+  const handleRequestReattempt = (result) => {
+    setSelectedAttemptForReattempt(result);
+    setReattemptReason('');
+    setShowReattemptModal(true);
+  };
+
+  const submitReattemptRequest = async () => {
+    if (!reattemptReason.trim()) {
+      alert('Please provide a reason for requesting reattempt');
+      return;
+    }
+
+    setRequestingReattempt(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/exam-attempts/request-reattempt`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          examId: selectedAttemptForReattempt.examId,
+          attemptId: selectedAttemptForReattempt._id,
+          reason: reattemptReason
+        })
+      });
+
+      if (response.ok) {
+        alert('✅ Reattempt request submitted successfully! The teacher will review your request.');
+        setShowReattemptModal(false);
+        setReattemptReason('');
+        setSelectedAttemptForReattempt(null);
+      } else {
+        const errorData = await response.json();
+        alert(`❌ Failed to submit request: ${errorData.message || 'Unknown error'}`);
+      }
+    } catch (err) {
+      console.error('Failed to request reattempt:', err);
+      alert('❌ Failed to submit reattempt request. Please try again.');
+    } finally {
+      setRequestingReattempt(false);
+    }
   };
 
   const getGradeColor = (grade) => {
@@ -646,163 +713,6 @@ const MyResults = () => {
     return `${secs}s`;
   };
 
-  const ResultModal = ({ result, onClose }) => {
-    if (!result) return null
-
-    const grade = getGrade(result.percentage || 0);
-
-    return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-          <div className="p-6 border-b border-gray-200">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-semibold text-gray-900">Exam Result Details</h3>
-              <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-                <XCircle className="w-6 h-6" />
-              </button>
-            </div>
-          </div>
-
-          <div className="p-6 space-y-6">
-            <div className="text-center">
-              <h4 className="text-lg font-medium text-gray-900">{result.examTitle}</h4>
-              <div className={`inline-flex px-3 py-1 rounded-full text-sm font-medium mt-2 ${getGradeColor(grade)}`}>
-                Grade: {grade}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="text-center p-4 bg-blue-50 rounded-lg">
-                <Target className="w-8 h-8 text-blue-600 mx-auto mb-2" />
-                <div className="text-2xl font-bold text-blue-600">{result.score}/{result.totalMarks}</div>
-                <div className="text-sm text-gray-600">Score</div>
-              </div>
-              <div className="text-center p-4 bg-green-50 rounded-lg">
-                <Award className="w-8 h-8 text-green-600 mx-auto mb-2" />
-                <div className="text-2xl font-bold text-green-600">{result.percentage.toFixed(1)}%</div>
-                <div className="text-sm text-gray-600">Percentage</div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-              <div>
-                <label className="font-medium text-gray-700">Correct Answers:</label>
-                <p className="text-gray-900">{result.correctCount}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Wrong Answers:</label>
-                <p className="text-gray-900">{result.wrongCount}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Accuracy:</label>
-                <p className="text-gray-900">{result.accuracy}%</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Total Questions:</label>
-                <p className="text-gray-900">{result.totalQuestions}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Attempted:</label>
-                <p className="text-gray-900">{result.attemptedQuestions || 0}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Unattempted:</label>
-                <p className="text-gray-900">{result.unattemptedQuestions || 0}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Total Time Taken:</label>
-                <p className="text-gray-900 font-semibold text-orange-600">{formatTimeTaken(result.totalTimeTaken)}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Rank:</label>
-                <p className="text-gray-900">{result.rank ? `#${result.rank}` : 'N/A'}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Total Participants:</label>
-                <p className="text-gray-900">{result.totalParticipants || 'N/A'}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Exam Start Time:</label>
-                <p className="text-gray-900">{result.startTime ? new Date(result.startTime).toLocaleString() : 'N/A'}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Submitted:</label>
-                <p className="text-gray-900">{new Date(result.submittedAt).toLocaleString()}</p>
-              </div>
-              <div>
-                <label className="font-medium text-gray-700">Status:</label>
-                <span className="inline-block px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-600">
-                  {result.status}
-                </span>
-              </div>
-            </div>
-
-            {/* Question-wise Details with Time Taken */}
-            {result.answers && result.answers.length > 0 && (
-              <div className="border-t border-gray-200 pt-4">
-                <h5 className="font-semibold text-gray-900 mb-3 flex items-center space-x-2">
-                  <Clock className="w-4 h-4 text-orange-500" />
-                  <span>Question-wise Details</span>
-                </h5>
-                <div className="space-y-3 max-h-64 overflow-y-auto">
-                  {result.answers.map((answer, index) => (
-                    <div
-                      key={answer.questionId || index}
-                      className={`p-3 rounded-lg border ${answer.isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <p className="text-sm font-medium text-gray-900 mb-1">
-                            Q{index + 1}: {answer.questionText}
-                          </p>
-                          <div className="flex flex-wrap gap-2 text-xs">
-                            <span className="text-gray-600">
-                              Your Answer: <span className={`font-medium ${answer.isCorrect ? 'text-green-700' : 'text-red-700'}`}>{answer.studentAnswer || 'Not answered'}</span>
-                            </span>
-                            <span className="text-gray-600">
-                              Marks: <span className="font-medium">{answer.marksObtained}</span>
-                            </span>
-                          </div>
-                        </div>
-                        <div className="ml-3 flex flex-col items-end">
-                          <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${answer.isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                            {answer.isCorrect ? '✓ Correct' : '✗ Wrong'}
-                          </span>
-                          <span className="mt-1 inline-flex items-center px-2 py-1 rounded bg-orange-100 text-orange-700 text-xs font-medium">
-                            <Clock className="w-3 h-3 mr-1" />
-                            {formatTimeTaken(answer.timeTaken)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="flex gap-3 pt-4">
-              {certificates[result._id] && (
-                <button
-                  onClick={() => downloadCertificate(result)}
-                  className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center justify-center space-x-2"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Certificate</span>
-                </button>
-              )}
-              <button
-                onClick={onClose}
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   // Show email verification form FIRST (before loading check)
   if (showVerificationForm && !isEmailVerified) {
     return (
@@ -936,6 +846,306 @@ const MyResults = () => {
     )
   }
 
+  const ResultModal = ({ result, onClose }) => {
+    if (!result) return null
+
+    const grade = getGrade(result.percentage || 0);
+
+    // Prepare data for performance breakdown chart (Correct vs Wrong vs Unattempted)
+    const performanceBreakdownData = [
+      {
+        name: 'Correct',
+        value: result.correctCount || 0,
+        fill: '#10B981' // green
+      },
+      {
+        name: 'Wrong',
+        value: result.wrongCount || 0,
+        fill: '#EF4444' // red
+      },
+      {
+        name: 'Unattempted',
+        value: result.unattemptedQuestions || 0,
+        fill: '#9CA3AF' // gray
+      }
+    ];
+
+    // Prepare data for time distribution per question (if answers available)
+    const timeDistributionData = result.answers && result.answers.length > 0
+      ? result.answers.map((answer, index) => ({
+          question: `Q${index + 1}`,
+          time: answer.timeTaken || 0,
+          isCorrect: answer.isCorrect,
+          fill: answer.isCorrect ? '#10B981' : '#EF4444'
+        }))
+      : [];
+
+    // Prepare accuracy comparison data
+    const accuracyComparisonData = [
+      {
+        metric: 'Your Accuracy',
+        value: result.accuracy || 0,
+        fill: '#3B82F6' // blue
+      },
+      {
+        metric: 'Target (70%)',
+        value: 70,
+        fill: '#10B981' // green
+      }
+    ];
+
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="bg-white rounded-xl max-w-6xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="p-6 border-b border-gray-200 sticky top-0 bg-white z-10">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-semibold text-gray-900">Exam Result Details</h3>
+              <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-6 space-y-6">
+            <div className="text-center">
+              <h4 className="text-lg font-medium text-gray-900">{result.examTitle}</h4>
+              <div className={`inline-flex px-3 py-1 rounded-full text-sm font-medium mt-2 ${getGradeColor(grade)}`}>
+                Grade: {grade}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="text-center p-4 bg-blue-50 rounded-lg">
+                <Target className="w-8 h-8 text-blue-600 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-blue-600">{result.score}/{result.totalMarks}</div>
+                <div className="text-sm text-gray-600">Score</div>
+              </div>
+              <div className="text-center p-4 bg-green-50 rounded-lg">
+                <Award className="w-8 h-8 text-green-600 mx-auto mb-2" />
+                <div className="text-2xl font-bold text-green-600">{result.percentage.toFixed(1)}%</div>
+                <div className="text-sm text-gray-600">Percentage</div>
+              </div>
+            </div>
+
+            {/* Performance Graphs Section */}
+            <div className="border-t border-gray-200 pt-6">
+              <h5 className="font-semibold text-gray-900 mb-4 text-lg">Performance Analytics</h5>
+              
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                {/* Performance Breakdown Bar Chart */}
+                <div className="bg-gray-50 rounded-lg p-4">
+                  <h6 className="font-medium text-gray-700 mb-3 text-center">Answer Distribution</h6>
+                  {performanceBreakdownData.some(d => d.value > 0) ? (
+                    <ResponsiveContainer width="100%" height={250}>
+                      <BarChart data={performanceBreakdownData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#6b7280" />
+                        <YAxis tick={{ fontSize: 12 }} stroke="#6b7280" />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'white',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '8px',
+                            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                          }}
+                        />
+                        <Bar dataKey="value" radius={[8, 8, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="h-64 flex items-center justify-center text-gray-400">
+                      No data available
+                    </div>
+                  )}
+                </div>
+
+                {/* Accuracy Comparison Bar Chart */}
+                <div className="bg-gray-50 rounded-lg p-4">
+                  <h6 className="font-medium text-gray-700 mb-3 text-center">Accuracy Comparison</h6>
+                  {result.accuracy > 0 ? (
+                    <ResponsiveContainer width="100%" height={250}>
+                      <BarChart data={accuracyComparisonData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                        <XAxis dataKey="metric" tick={{ fontSize: 12 }} stroke="#6b7280" />
+                        <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} stroke="#6b7280" />
+                        <Tooltip
+                          formatter={(value) => `${value}%`}
+                          contentStyle={{
+                            backgroundColor: 'white',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '8px',
+                            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                          }}
+                        />
+                        <Bar dataKey="value" radius={[8, 8, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="h-64 flex items-center justify-center text-gray-400">
+                      No data available
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Time Distribution Chart (if answers available) */}
+              {timeDistributionData.length > 0 && (
+                <div className="bg-gray-50 rounded-lg p-4">
+                  <h6 className="font-medium text-gray-700 mb-3 text-center">Time Spent Per Question</h6>
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={timeDistributionData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                      <XAxis 
+                        dataKey="question" 
+                        tick={{ fontSize: 10 }} 
+                        angle={-45}
+                        textAnchor="end"
+                        height={60}
+                        stroke="#6b7280"
+                      />
+                      <YAxis 
+                        tick={{ fontSize: 12 }} 
+                        label={{ value: 'Time (seconds)', angle: -90, position: 'insideLeft' }}
+                        stroke="#6b7280"
+                      />
+                      <Tooltip
+                        formatter={(value) => `${value}s`}
+                        contentStyle={{
+                          backgroundColor: 'white',
+                          border: '1px solid #e5e7eb',
+                          borderRadius: '8px',
+                          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                        }}
+                      />
+                      <Bar dataKey="time" radius={[8, 8, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                  <p className="text-xs text-gray-500 text-center mt-2">
+                    Green bars = Correct answers, Red bars = Wrong answers
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm border-t border-gray-200 pt-6">
+              <div>
+                <label className="font-medium text-gray-700">Correct Answers:</label>
+                <p className="text-gray-900">{result.correctCount}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Wrong Answers:</label>
+                <p className="text-gray-900">{result.wrongCount}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Accuracy:</label>
+                <p className="text-gray-900">{result.accuracy}%</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Total Questions:</label>
+                <p className="text-gray-900">{result.totalQuestions}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Attempted:</label>
+                <p className="text-gray-900">{result.attemptedQuestions || 0}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Unattempted:</label>
+                <p className="text-gray-900">{result.unattemptedQuestions || 0}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Total Time Taken:</label>
+                <p className="text-gray-900 font-semibold text-orange-600">{formatTimeTaken(result.totalTimeTaken)}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Rank:</label>
+                <p className="text-gray-900">{result.rank ? `#${result.rank}` : 'N/A'}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Total Participants:</label>
+                <p className="text-gray-900">{result.totalParticipants || 'N/A'}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Exam Start Time:</label>
+                <p className="text-gray-900">{result.startTime ? new Date(result.startTime).toLocaleString() : 'N/A'}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Submitted:</label>
+                <p className="text-gray-900">{new Date(result.submittedAt).toLocaleString()}</p>
+              </div>
+              <div>
+                <label className="font-medium text-gray-700">Status:</label>
+                <span className="inline-block px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-600">
+                  {result.status}
+                </span>
+              </div>
+            </div>
+
+            {/* Question-wise Details with Time Taken */}
+            {result.answers && result.answers.length > 0 && (
+              <div className="border-t border-gray-200 pt-4">
+                <h5 className="font-semibold text-gray-900 mb-3 flex items-center space-x-2">
+                  <Clock className="w-4 h-4 text-orange-500" />
+                  <span>Question-wise Details</span>
+                </h5>
+                <div className="space-y-3 max-h-64 overflow-y-auto">
+                  {result.answers.map((answer, index) => (
+                    <div
+                      key={answer.questionId || index}
+                      className={`p-3 rounded-lg border ${answer.isCorrect ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-gray-900 mb-1">
+                            Q{index + 1}: {answer.questionText}
+                          </p>
+                          <div className="flex flex-wrap gap-2 text-xs">
+                            <span className="text-gray-600">
+                              Your Answer: <span className={`font-medium ${answer.isCorrect ? 'text-green-700' : 'text-red-700'}`}>{answer.studentAnswer || 'Not answered'}</span>
+                            </span>
+                            <span className="text-gray-600">
+                              Marks: <span className="font-medium">{answer.marksObtained}</span>
+                            </span>
+                          </div>
+                        </div>
+                        <div className="ml-3 flex flex-col items-end">
+                          <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${answer.isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            {answer.isCorrect ? '✓ Correct' : '✗ Wrong'}
+                          </span>
+                          <span className="mt-1 inline-flex items-center px-2 py-1 rounded bg-orange-100 text-orange-700 text-xs font-medium">
+                            <Clock className="w-3 h-3 mr-1" />
+                            {formatTimeTaken(answer.timeTaken)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-3 pt-4">
+              {certificates[result._id] && (
+                <button
+                  onClick={() => downloadCertificate(result)}
+                  className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center justify-center space-x-2"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Certificate</span>
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -965,8 +1175,7 @@ const MyResults = () => {
         })}
       </div>
 
-      {/* Performance Charts - COMMENTED OUT */}
-      {/*
+      {/* Performance Charts */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl p-6 card-shadow">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Performance Trends</h3>
@@ -982,63 +1191,121 @@ const MyResults = () => {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={performanceData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis 
-                    dataKey="date" 
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis
+                    dataKey="date"
                     tick={{ fontSize: 12 }}
                     angle={-45}
                     textAnchor="end"
                     height={60}
+                    stroke="#9ca3af"
                   />
-                  <YAxis 
+                  <YAxis
                     domain={[0, 100]}
                     tick={{ fontSize: 12 }}
                     label={{ value: 'Score (%)', angle: -90, position: 'insideLeft' }}
+                    stroke="#9ca3af"
                   />
-                  <Tooltip 
+                  <Tooltip
                     formatter={(value) => `${value.toFixed(1)}%`}
                     labelStyle={{ color: '#000' }}
+                    contentStyle={{
+                      backgroundColor: 'white',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                    }}
                   />
-                  <Line 
-                    type="monotone" 
-                    dataKey="score" 
-                    stroke="#3B82F6" 
-                    strokeWidth={3} 
+                  <Line
+                    type="monotone"
+                    dataKey="score"
+                    stroke="#3B82F6"
+                    strokeWidth={3}
                     name="Your Score"
-                    dot={{ fill: '#3B82F6', r: 4 }}
-                    activeDot={{ r: 6 }}
+                    dot={{ fill: '#3B82F6', r: 5 }}
+                    activeDot={{ r: 7 }}
+                    animationDuration={1500}
+                    animationEasing="ease-in-out"
                   />
-                  <Line 
-                    type="monotone" 
-                    dataKey="average" 
-                    stroke="#10B981" 
-                    strokeWidth={2} 
-                    strokeDasharray="5 5" 
+                  <Line
+                    type="monotone"
+                    dataKey="average"
+                    stroke="#10B981"
+                    strokeWidth={2}
+                    strokeDasharray="5 5"
                     name="Average"
-                    dot={{ fill: '#10B981', r: 3 }}
+                    dot={{ fill: '#10B981', r: 4 }}
+                    activeDot={{ r: 6 }}
+                    animationDuration={1500}
+                    animationEasing="ease-in-out"
                   />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           )}
+          <div className="flex items-center justify-center space-x-6 mt-4">
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+              <span className="text-xs text-gray-600">Your Score</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 rounded-full bg-green-500"></div>
+              <span className="text-xs text-gray-600">Average</span>
+            </div>
+          </div>
         </div>
 
         <div className="bg-white rounded-xl p-6 card-shadow">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Subject Performance</h3>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={subjectPerformance}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="subject" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="average" fill="#3B82F6" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {subjectPerformance.length === 0 ? (
+            <div className="h-64 flex items-center justify-center">
+              <div className="text-center">
+                <Target className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                <p className="text-gray-500">No subject data available</p>
+                <p className="text-sm text-gray-400 mt-1">Complete exams to see subject-wise performance</p>
+              </div>
+            </div>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={subjectPerformance}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis
+                    dataKey="subject"
+                    tick={{ fontSize: 11 }}
+                    angle={-45}
+                    textAnchor="end"
+                    height={80}
+                    stroke="#9ca3af"
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={{ fontSize: 12 }}
+                    label={{ value: 'Average (%)', angle: -90, position: 'insideLeft' }}
+                    stroke="#9ca3af"
+                  />
+                  <Tooltip
+                    formatter={(value) => `${value}%`}
+                    contentStyle={{
+                      backgroundColor: 'white',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                    }}
+                  />
+                  <Bar
+                    dataKey="average"
+                    fill="#8b5cf6"
+                    radius={[8, 8, 0, 0]}
+                    animationDuration={1500}
+                    animationEasing="ease-in-out"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
       </div>
-      */}
 
       {/* Filters */}
       <div className="bg-white rounded-xl p-6 card-shadow">
@@ -1293,8 +1560,70 @@ const MyResults = () => {
           }}
         />
       )}
+
+      {/* Reattempt Request Modal */}
+      {showReattemptModal && selectedAttemptForReattempt && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 transform animate-scale-in">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Trophy className="w-8 h-8 text-blue-600" />
+              </div>
+              <h3 className="text-2xl font-bold text-gray-800 mb-2">Request Reattempt</h3>
+              <p className="text-gray-600">
+                {selectedAttemptForReattempt?.examTitle}
+              </p>
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Reason for Reattempt <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                value={reattemptReason}
+                onChange={(e) => setReattemptReason(e.target.value)}
+                placeholder="E.g., My laptop battery died and it got auto-submitted..."
+                rows={4}
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none text-gray-800 placeholder-gray-400"
+              />
+              <p className="text-xs text-gray-500 mt-2">
+                Your request will be reviewed by the teacher.
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  setShowReattemptModal(false);
+                  setReattemptReason('');
+                  setSelectedAttemptForReattempt(null);
+                }}
+                disabled={requestingReattempt}
+                className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-semibold disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={submitReattemptRequest}
+                disabled={!reattemptReason.trim() || requestingReattempt}
+                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:from-blue-700 hover:to-blue-800 shadow-lg transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+              >
+                {requestingReattempt ? (
+                  <>
+                    <Loader className="w-4 h-4 animate-spin mr-2" />
+                    Submitting...
+                  </>
+                ) : (
+                  'Submit Request'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
 export default MyResults
+

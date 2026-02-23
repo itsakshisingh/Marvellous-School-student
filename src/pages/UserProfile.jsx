@@ -25,7 +25,7 @@ import {
   Loader
 } from 'lucide-react'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const UserProfile = () => {
   const { user } = useAuth()
@@ -39,6 +39,14 @@ const UserProfile = () => {
   const [successMessage, setSuccessMessage] = useState(null)
   const [selectedPhoto, setSelectedPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
+
+  // Profile edit request state
+  const [showRequestForm, setShowRequestForm] = useState(false)
+  const [requestData, setRequestData] = useState({
+    fieldsRequested: [],
+    reason: ''
+  })
+  const [submittingRequest, setSubmittingRequest] = useState(false)
 
   const [profileData, setProfileData] = useState({
     firstName: 'John',
@@ -130,15 +138,20 @@ const UserProfile = () => {
           // Set photo preview if exists - construct full URL
           if (data.photo) {
             // Photo path from API like: src/uploads/others/filename.png
-            // Server serves files from: https://a2.onetradebot.com/uploads/others/filename.png
+            // Server serves files from: https://marv.bhoomi.cloud/uploads/others/filename.png
             let photoUrl = data.photo
             if (!photoUrl.startsWith('http')) {
               // Remove 'src/' prefix if exists
               photoUrl = photoUrl.replace(/^src\//, '')
-              photoUrl = `https://a2.onetradebot.com/${photoUrl}`
+              photoUrl = `https://marv.bhoomi.cloud/src/${photoUrl}`
             }
             console.log('Profile photo URL:', photoUrl)
             setPhotoPreview(photoUrl)
+            
+            // Dispatch event to notify Header component of photo
+            window.dispatchEvent(new CustomEvent('profilePhotoUpdated', { 
+              detail: { photoUrl } 
+            }))
           }
         }
       } catch (err) {
@@ -288,6 +301,22 @@ const UserProfile = () => {
   const handlePhotoChange = (e) => {
     const file = e.target.files?.[0]
     if (file) {
+      // Check file size (max 2MB)
+      const maxSize = 2 * 1024 * 1024 // 2MB in bytes
+      if (file.size > maxSize) {
+        alert('❌ Photo size must be less than 2MB. Please choose a smaller image.')
+        e.target.value = '' // Clear the input
+        return
+      }
+
+      // Check file type
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp']
+      if (!allowedTypes.includes(file.type)) {
+        alert('❌ Only image files (JPEG, PNG, GIF, WebP) are allowed.')
+        e.target.value = '' // Clear the input
+        return
+      }
+
       setSelectedPhoto(file)
       // Create preview
       const reader = new FileReader()
@@ -365,6 +394,20 @@ const UserProfile = () => {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}))
+
+        // Check if it's a profile edit time expired error
+        if (errorData.message && (
+          errorData.message.includes('edit time expired') ||
+          errorData.message.includes('edit window') ||
+          errorData.message.includes('request sent to admin')
+        )) {
+          // Show the request form instead of generic error
+          setIsEditing(false)
+          setShowRequestForm(true)
+          setError('EDIT_TIME_EXPIRED:' + (errorData.message || 'Profile edit time has expired. Please submit an edit request to the admin.'))
+          return
+        }
+
         throw new Error(errorData.message || `Failed to update profile: ${response.status}`)
       }
 
@@ -397,9 +440,14 @@ const UserProfile = () => {
           let photoUrl = data.photo
           if (!photoUrl.startsWith('http')) {
             photoUrl = photoUrl.replace(/^src\//, '')
-            photoUrl = `https://a2.onetradebot.com/${photoUrl}`
+            photoUrl = `https://marv.bhoomi.cloud/src/${photoUrl}`
           }
           setPhotoPreview(photoUrl)
+          
+          // Dispatch event to notify Header component of photo update
+          window.dispatchEvent(new CustomEvent('profilePhotoUpdated', { 
+            detail: { photoUrl } 
+          }))
         }
       }
 
@@ -414,6 +462,53 @@ const UserProfile = () => {
     } finally {
       setSaving(false)
     }
+  }
+
+  // Submit profile edit request
+  const submitEditRequest = async () => {
+    const token = localStorage.getItem('accessToken')
+    if (!token || requestData.fieldsRequested.length === 0 || !requestData.reason) {
+      setError('Please fill all required fields')
+      return
+    }
+
+    try {
+      setSubmittingRequest(true)
+      setError(null)
+
+      const response = await fetch('https://marv.bhoomi.cloud/api/users/profile-edit-request', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(requestData)
+      })
+
+      if (!response.ok) {
+        throw new Error(`Failed to submit request: ${response.status}`)
+      }
+
+      setSuccessMessage('Profile edit request submitted successfully!')
+      setShowRequestForm(false)
+      setRequestData({ fieldsRequested: [], reason: '' })
+      setTimeout(() => setSuccessMessage(null), 3000)
+    } catch (err) {
+      console.error('Error submitting edit request:', err)
+      setError(err.message)
+    } finally {
+      setSubmittingRequest(false)
+    }
+  }
+
+  // Toggle field in edit request
+  const toggleRequestField = (field) => {
+    setRequestData(prev => ({
+      ...prev,
+      fieldsRequested: prev.fieldsRequested.includes(field)
+        ? prev.fieldsRequested.filter(f => f !== field)
+        : [...prev.fieldsRequested, field]
+    }))
   }
 
   const PasswordModal = () => (
@@ -485,10 +580,10 @@ const UserProfile = () => {
   )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Loading State */}
       {loading && (
-        <div className="flex items-center justify-center py-12">
+        <div className="flex items-center justify-center py-8 sm:py-12">
           <Loader className="w-8 h-8 text-blue-600 animate-spin" />
           <span className="ml-3 text-gray-600">Loading your profile...</span>
         </div>
@@ -496,40 +591,82 @@ const UserProfile = () => {
 
       {/* Error State */}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-6">
+        <div className={`border rounded-xl p-6 ${error.startsWith('EDIT_TIME_EXPIRED:') ? 'bg-yellow-50 border-yellow-200' : 'bg-red-50 border-red-200'}`}>
           <div className="flex items-start space-x-3">
-            <AlertCircle className="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" />
+            <AlertCircle className={`w-6 h-6 flex-shrink-0 mt-0.5 ${error.startsWith('EDIT_TIME_EXPIRED:') ? 'text-yellow-600' : 'text-red-600'}`} />
             <div className="flex-1">
-              <h3 className="font-semibold text-red-900 text-lg">Error Loading Profile</h3>
-              <p className="text-sm text-red-800 mt-2">{error}</p>
+              <h3 className={`font-semibold text-lg ${error.startsWith('EDIT_TIME_EXPIRED:') ? 'text-yellow-900' : 'text-red-900'}`}>
+                {error.startsWith('EDIT_TIME_EXPIRED:') ? 'Profile Edit Window Expired' : 'Error Loading Profile'}
+              </h3>
+              <p className={`text-sm mt-2 ${error.startsWith('EDIT_TIME_EXPIRED:') ? 'text-yellow-800' : 'text-red-800'}`}>
+                {error.startsWith('EDIT_TIME_EXPIRED:')
+                  ? error.replace('EDIT_TIME_EXPIRED:', '')
+                  : error}
+              </p>
 
-              {(error.includes('401') || error.includes('expired') || error.includes('Session')) && (
-                <div className="mt-4 p-4 bg-red-100 rounded-lg">
-                  <p className="text-sm text-red-900 font-medium mb-2">Session Expired</p>
-                  <ul className="text-xs text-red-800 space-y-1 list-disc list-inside">
-                    <li>Your login session has expired</li>
-                    <li>Please log in again to continue</li>
-                    <li>Make sure the backend server is running on port 5000</li>
+              {error.startsWith('EDIT_TIME_EXPIRED:') ? (
+                <div className="mt-4 p-4 bg-yellow-100 rounded-lg">
+                  <p className="text-sm text-yellow-900 font-medium mb-2">What to do next?</p>
+                  <ul className="text-xs text-yellow-800 space-y-1 list-disc list-inside">
+                    <li>Your profile edit time window has now expired</li>
+                    <li>Click the "Request Edit" button below to submit a request to the admin</li>
+                    <li>The admin will review and approve your request</li>
+                    <li>Once approved, you'll be able to edit your profile again</li>
                   </ul>
                 </div>
+              ) : (
+                <>
+                  {(error.includes('401') || error.includes('expired') || error.includes('Session')) && (
+                    <div className="mt-4 p-4 bg-red-100 rounded-lg">
+                      <p className="text-sm text-red-900 font-medium mb-2">Session Expired</p>
+                      <ul className="text-xs text-red-800 space-y-1 list-disc list-inside">
+                        <li>Your login session has expired</li>
+                        <li>Please log in again to continue</li>
+                        <li>Make sure the backend server is running on port 5000</li>
+                      </ul>
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="mt-4 flex space-x-3">
-                <button
-                  onClick={() => {
-                    localStorage.clear()
-                    window.location.href = '/login'
-                  }}
-                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm"
-                >
-                  Go to Login
-                </button>
-                <button
-                  onClick={() => window.location.reload()}
-                  className="px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-100 transition-colors text-sm"
-                >
-                  Retry
-                </button>
+                {error.startsWith('EDIT_TIME_EXPIRED:') ? (
+                  <>
+                    <button
+                      onClick={() => {
+                        setError(null)
+                        setShowRequestForm(true)
+                      }}
+                      className="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors text-sm"
+                    >
+                      Request Edit Access
+                    </button>
+                    <button
+                      onClick={() => setError(null)}
+                      className="px-4 py-2 border border-yellow-300 text-yellow-700 rounded-lg hover:bg-yellow-100 transition-colors text-sm"
+                    >
+                      Dismiss
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => {
+                        localStorage.clear()
+                        window.location.href = '/login'
+                      }}
+                      className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm"
+                    >
+                      Go to Login
+                    </button>
+                    <button
+                      onClick={() => window.location.reload()}
+                      className="px-4 py-2 border border-red-300 text-red-700 rounded-lg hover:bg-red-100 transition-colors text-sm"
+                    >
+                      Retry
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -551,52 +688,65 @@ const UserProfile = () => {
           )}
 
           {/* Header */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">User Profile</h1>
-              <p className="text-gray-600 mt-1">Manage your profile information and preferences</p>
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">User Profile</h1>
+              <p className="text-sm sm:text-base text-gray-600 mt-1">Manage your profile information and preferences</p>
             </div>
-            <div className="flex space-x-3">
+            <div className="flex flex-wrap gap-2 sm:gap-3">
               {isEditing ? (
                 <>
                   <button
                     onClick={() => setIsEditing(false)}
-                    className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                    className="flex-1 sm:flex-none px-3 sm:px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm"
                   >
-                    <X className="w-4 h-4 inline mr-2" />
+                    <X className="w-4 h-4 inline mr-1 sm:mr-2" />
                     Cancel
                   </button>
                   <button
                     onClick={handleSave}
                     disabled={saving}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-blue-400 disabled:cursor-not-allowed flex items-center"
+                    className="flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-blue-400 disabled:cursor-not-allowed flex items-center justify-center text-sm"
                   >
                     {saving ? (
                       <>
-                        <Loader className="w-4 h-4 animate-spin mr-2" />
+                        <Loader className="w-4 h-4 animate-spin mr-1 sm:mr-2" />
                         Saving...
                       </>
                     ) : (
                       <>
-                        <Save className="w-4 h-4 mr-2" />
+                        <Save className="w-4 h-4 mr-1 sm:mr-2" />
                         Save Changes
                       </>
                     )}
                   </button>
                 </>
               ) : (
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                >
-                  <Edit className="w-4 h-4 inline mr-2" />
-                  Edit Profile
-                </button>
+                <>
+                  <button
+                    onClick={() => setIsEditing(true)}
+                    className="flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
+                  >
+                    <Edit className="w-4 h-4 inline mr-1 sm:mr-2" />
+                    Edit Profile
+                  </button>
+                  {/* Request Edit button - Only show for students, hide for teachers */}
+                  {user?.role !== 'teacher' && user?.role !== 'manager' && (
+                    <button
+                      onClick={() => setShowRequestForm(true)}
+                      className="flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors text-sm"
+                    >
+                      <Edit className="w-4 h-4 inline mr-1 sm:mr-2" />
+                      Request Edit
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
 
-          {/* API Profile Data Card */}
+          {/* API Profile Data Card - COMMENTED OUT */}
+          {/*
           {userProfile && (
             <div className="bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl p-6 text-white">
               <div className="flex items-start justify-between">
@@ -628,17 +778,18 @@ const UserProfile = () => {
               </div>
             </div>
           )}
+          */}
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
             {/* Profile Information */}
-            <div className="xl:col-span-2 space-y-6">
+            <div className="lg:col-span-2 space-y-4 sm:space-y-6">
               {/* Basic Information */}
-              <div className="bg-white rounded-xl p-6 card-shadow">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-lg font-semibold text-gray-900">Basic Information</h2>
+              <div className="bg-white rounded-xl p-4 sm:p-6 card-shadow">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6 gap-2">
+                  <h2 className="text-base sm:text-lg font-semibold text-gray-900">Basic Information</h2>
                 </div>
 
-                <div className="flex items-center space-x-6 mb-6">
+                <div className="flex flex-col sm:flex-row items-center sm:space-x-6 mb-4 sm:mb-6 space-y-4 sm:space-y-0">
                   <div className="relative">
                     <div className="w-24 h-24 bg-gray-300 rounded-full flex items-center justify-center overflow-hidden">
                       {photoPreview ? (
@@ -663,12 +814,20 @@ const UserProfile = () => {
                         <label
                           htmlFor="photo-upload"
                           className="absolute bottom-0 right-0 bg-blue-600 text-white p-2 rounded-full hover:bg-blue-700 transition-colors cursor-pointer"
+                          title="Upload Photo (Max 2MB)"
                         >
                           <Camera className="w-4 h-4" />
                         </label>
                       </>
                     )}
                   </div>
+                  {isEditing && (
+                    <div className="text-center sm:text-left">
+                      <p className="text-sm text-gray-600 mb-1">Upload your profile photo</p>
+                      <p className="text-xs text-gray-500">Max size: 2MB</p>
+                      <p className="text-xs text-gray-500">Formats: JPEG, PNG, WebP</p>
+                    </div>
+                  )}
                   <div>
                     <h3 className="text-xl font-semibold text-gray-900">
                       {profileData.firstName} {profileData.lastName}
@@ -686,7 +845,7 @@ const UserProfile = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">First Name</label>
                     {isEditing ? (
@@ -809,119 +968,10 @@ const UserProfile = () => {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">School Name</label>
-                    {isEditing ? (
-                      <input
-                        type="text"
-                        value={profileData.schoolName}
-                        onChange={(e) => handleInputChange('schoolName', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                      />
-                    ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-                        {profileData.schoolName || 'Not provided'}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Class</label>
-                    {isEditing ? (
-                      <input
-                        type="text"
-                        value={profileData.className}
-                        onChange={(e) => handleInputChange('className', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                      />
-                    ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-                        {profileData.className || 'Not provided'}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Competition Level</label>
-                    {isEditing ? (
-                      <select
-                        value={profileData.competitionLevel}
-                        onChange={(e) => handleInputChange('competitionLevel', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                      >
-                        <option value="">Select Level</option>
-                        <option value="District">District</option>
-                        <option value="State">State</option>
-                        <option value="National">National</option>
-                        <option value="International">International</option>
-                      </select>
-                    ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-                        {profileData.competitionLevel || 'Not provided'}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Level</label>
-                    {isEditing ? (
-                      <select
-                        value={profileData.chooseLevel}
-                        onChange={(e) => handleInputChange('chooseLevel', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                      >
-                        <option value="">Select Level</option>
-                        <option value="Level 1">Level 1</option>
-                        <option value="Level 2">Level 2</option>
-                        <option value="Level 3">Level 3</option>
-                      </select>
-                    ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-                        {profileData.chooseLevel || 'Not provided'}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Term</label>
-                    {isEditing ? (
-                      <select
-                        value={profileData.chooseTerm}
-                        onChange={(e) => handleInputChange('chooseTerm', e.target.value)}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                      >
-                        <option value="">Select Term</option>
-                        <option value="Term 1">Term 1</option>
-                        <option value="Term 2">Term 2</option>
-                        <option value="Term 3">Term 3</option>
-                      </select>
-                    ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-                        {profileData.chooseTerm || 'Not provided'}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Role</label>
                     <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg capitalize">
                       {userProfile?.role || 'Student'}
                     </p>
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Billing Address</label>
-                    {isEditing ? (
-                      <textarea
-                        value={profileData.billingAddress}
-                        onChange={(e) => handleInputChange('billingAddress', e.target.value)}
-                        rows={3}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
-                      />
-                    ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-                        {profileData.billingAddress || 'Not provided'}
-                      </p>
-                    )}
                   </div>
                 </div>
               </div>
@@ -1002,7 +1052,7 @@ const UserProfile = () => {
                       <Globe className="w-4 h-4 mr-2" />
                       Language & Region
                     </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Language</label>
                         <select
@@ -1123,6 +1173,97 @@ const UserProfile = () => {
 
           {/* Password Modal */}
           {showPasswordModal && <PasswordModal />}
+
+          {/* Profile Edit Request Modal */}
+          {showRequestForm && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-xl max-w-lg w-full p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="text-xl font-semibold text-gray-900">Request Profile Edit</h3>
+                  <button
+                    onClick={() => setShowRequestForm(false)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <label className="block text-sm font-medium text-gray-700">
+                        Fields to Edit (select one or more):
+                      </label>
+                      <button
+                        onClick={() => {
+                          const allFields = ['name', 'phone', 'email', 'username', 'gender', 'dateOfBirth', 'fatherName', 'schoolName', 'className', 'competitionLevel', 'chooseLevel', 'chooseTerm', 'billingAddress']
+                          if (requestData.fieldsRequested.length === allFields.length) {
+                            setRequestData(prev => ({ ...prev, fieldsRequested: [] }))
+                          } else {
+                            setRequestData(prev => ({ ...prev, fieldsRequested: allFields }))
+                          }
+                        }}
+                        className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                      >
+                        {requestData.fieldsRequested.length === 13 ? 'Deselect All' : 'Select All'}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto border border-gray-200 rounded-lg p-2 sm:p-3">
+                      {[
+                        { value: 'name', label: 'Name' },
+                        { value: 'phone', label: 'Phone' },
+                        { value: 'email', label: 'Email' },
+                        { value: 'username', label: 'Username' },
+                        { value: 'gender', label: 'Gender' },
+                        { value: 'dateOfBirth', label: 'Date of Birth' },
+                        { value: 'fatherName', label: "Father's Name" }
+                      ].map(field => (
+                        <label key={field.value} className="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={requestData.fieldsRequested.includes(field.value)}
+                            onChange={() => toggleRequestField(field.value)}
+                            className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                          />
+                          <span className="text-sm text-gray-700">{field.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Reason for Edit Request:
+                    </label>
+                    <textarea
+                      value={requestData.reason}
+                      onChange={(e) => setRequestData(prev => ({ ...prev, reason: e.target.value }))}
+                      rows="3"
+                      className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      placeholder="Please explain why you need to edit these fields..."
+                    />
+                  </div>
+                </div>
+
+                <div className="flex space-x-3 mt-6">
+                  <button
+                    onClick={() => setShowRequestForm(false)}
+                    className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={submitEditRequest}
+                    disabled={submittingRequest || requestData.fieldsRequested.length === 0 || !requestData.reason}
+                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center space-x-2"
+                  >
+                    {submittingRequest ? <Loader className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                    <span>{submittingRequest ? 'Submitting...' : 'Submit Request'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FileText, Download, X, AlertCircle } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api';
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
   const [answerKey, setAnswerKey] = useState(null);
@@ -70,7 +70,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
       if (questionIds.length === 0) return;
 
       const questionsData = {};
-      
+
       // Fetch all questions in parallel
       await Promise.all(
         questionIds.map(async (qId) => {
@@ -78,7 +78,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
             const res = await fetch(`${API_BASE_URL}/questions/details/${qId}`, {
               headers: token ? { Authorization: `Bearer ${token}` } : {},
             });
-            
+
             if (res.ok) {
               const questionData = await res.json();
               questionsData[qId] = questionData.question || questionData.questionText || questionData.text || qId;
@@ -97,8 +97,8 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
 
   const parseExcelFile = async (filePath) => {
     try {
-      const fileUrl = `https://a2.onetradebot.com/${filePath}`;
-      
+      const fileUrl = `https://marv.bhoomi.cloud/${filePath}`;
+
       // Try with auth token first
       const token = localStorage.getItem('accessToken');
       let response = await fetch(fileUrl, {
@@ -118,7 +118,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
       const workbook = XLSX.read(arrayBuffer, { type: 'array' });
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-      
+
       setExcelData(jsonData);
       setExcelError(false);
     } catch (err) {
@@ -129,7 +129,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
 
   const handleDownload = () => {
     if (answerKey?.file) {
-      const fileUrl = `https://a2.onetradebot.com/${answerKey.file}`;
+      const fileUrl = `https://marv.bhoomi.cloud/${answerKey.file}`;
       window.open(fileUrl, '_blank');
     }
   };
@@ -149,7 +149,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
             // Get question text from questionsMap or use the answer.question field
             const questionId = answer.question;
             const questionText = questionsMap[questionId] || answer.questionText || answer.question;
-            
+
             // Check if it's still an ID (24 char MongoDB ID) and show loading or fallback
             const isStillId = questionText && questionText.length === 24 && /^[a-f0-9]+$/i.test(questionText);
             const displayText = isStillId ? 'Loading question...' : questionText;
@@ -233,7 +233,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
     }
 
     const fileType = answerKey.fileType?.toLowerCase();
-    const fileUrl = `https://a2.onetradebot.com/${answerKey.file}`;
+    const fileUrl = `https://marv.bhoomi.cloud/${answerKey.file}`;
 
     // For Excel files
     if (fileType === 'xls' || fileType === 'xlsx') {

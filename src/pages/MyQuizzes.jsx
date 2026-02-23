@@ -19,7 +19,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const MyQuizzes = () => {
   const navigate = useNavigate()
@@ -763,12 +763,15 @@ const MyQuizzes = () => {
           <h1 className="text-2xl font-bold text-gray-900">My Quizzes</h1>
           <p className="text-gray-600 mt-1">Manage and track your quiz collection</p>
         </div>
-        {/* <div className="flex items-center space-x-3 mt-4 sm:mt-0">
-          <button className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+        <div className="flex items-center space-x-3 mt-4 sm:mt-0">
+          <button
+            onClick={() => navigate('/create-quiz')}
+            className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
             <Plus className="w-4 h-4" />
             <span>Create Quiz</span>
           </button>
-        </div> */}
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -793,7 +796,7 @@ const MyQuizzes = () => {
       </div>
 
       {/* Search and Filters */}
-      <div className="bg-white rounded-xl p-6 card-shadow">
+      {/* <div className="bg-white rounded-xl p-6 card-shadow">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0">
           <div className="flex flex-col sm:flex-row sm:items-center space-y-4 sm:space-y-0 sm:space-x-4">
             <div className="relative">
@@ -835,7 +838,7 @@ const MyQuizzes = () => {
             {filteredQuizzes.length} quiz(es) found
           </div>
         </div>
-      </div>
+      </div> */}
 
       {/* Quizzes Grid */}
       {loading ? (
@@ -894,9 +897,14 @@ const MyQuizzes = () => {
                   <Calendar className="w-3 h-3 text-gray-400" />
                   <span className="text-xs text-gray-500">
                     {(quiz.startTime || quiz.scheduledDate)
-                      ? `Scheduled: ${new Date(quiz.startTime || quiz.scheduledDate).toLocaleDateString()} ${new Date(quiz.startTime || quiz.scheduledDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                      ? `Start: ${new Date(quiz.startTime || quiz.scheduledDate).toLocaleDateString()} ${new Date(quiz.startTime || quiz.scheduledDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                       : `Created: ${new Date(quiz.createdAt).toLocaleDateString()} ${new Date(quiz.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                     }
+                    {quiz.endTime && (
+                      <span className="ml-2">
+                        | End: {new Date(quiz.endTime).toLocaleDateString()} {new Date(quiz.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    )}
                   </span>
                 </div>
                 <span className={`text-xs font-medium px-2 py-1 rounded ${quiz.isPublished
@@ -1112,22 +1120,24 @@ const MyQuizzes = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Maximum Attempts
-                  </label>
-                  <input
-                    type="number"
-                    value={editFormData.maxAttempts}
-                    onChange={(e) => setEditFormData({ ...editFormData, maxAttempts: parseInt(e.target.value) || 1 })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                    min="1"
-                    max="10"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">Max attempts allowed (1-10)</p>
-                </div>
+                {!editFormData.isMock && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Maximum Attempts
+                    </label>
+                    <input
+                      type="number"
+                      value={editFormData.maxAttempts}
+                      onChange={(e) => setEditFormData({ ...editFormData, maxAttempts: parseInt(e.target.value) || 1 })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      min="1"
+                      max="10"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Max attempts allowed (1-10)</p>
+                  </div>
+                )}
 
-                <div>
+                <div className={!editFormData.isMock ? '' : 'col-span-2'}>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Status *
                   </label>
@@ -1145,28 +1155,28 @@ const MyQuizzes = () => {
               </div>
 
               {/* Checkbox Options */}
-              <div className="grid grid-cols-2 gap-4 p-3 bg-gray-50 rounded-lg">
-                <div>
-                  <label className="flex items-center space-x-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editFormData.showInstantResult}
-                      onChange={(e) => setEditFormData({ ...editFormData, showInstantResult: e.target.checked })}
-                      className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                    />
-                    <span className="text-sm font-medium text-gray-700">Show Instant Result</span>
-                  </label>
-                </div>
+              <div className="p-3 bg-gray-50 rounded-lg">
                 <div>
                   <label className="flex items-center space-x-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={editFormData.isMock}
-                      onChange={(e) => setEditFormData({ ...editFormData, isMock: e.target.checked })}
+                      onChange={(e) => {
+                        const isMock = e.target.checked
+                        setEditFormData({ 
+                          ...editFormData, 
+                          isMock,
+                          // When isMock is true, set unlimited attempts
+                          maxAttempts: isMock ? 999 : 1
+                        })
+                      }}
                       className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                     />
                     <span className="text-sm font-medium text-gray-700">Mock Exam</span>
                   </label>
+                  {editFormData.isMock && (
+                    <p className="text-xs text-gray-500 mt-1 ml-6">Unlimited attempts enabled for mock exam</p>
+                  )}
                 </div>
               </div>
 
@@ -1337,16 +1347,54 @@ const MyQuizzes = () => {
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div className="flex-1">
-                              <div className="flex items-center space-x-2 mb-2">
-                                <span className={`px-2 py-1 rounded text-xs font-medium ${question.type === 'mcq' ? 'bg-blue-100 text-blue-800' :
-                                  question.type === 'true_false' ? 'bg-green-100 text-green-800' :
-                                    'bg-yellow-100 text-yellow-800'
+                              <div className="flex flex-wrap items-center gap-2 mb-2">
+                                <span className={`px-2 py-1 rounded text-xs font-medium ${question.type === 'mcq_multi' ? 'bg-blue-100 text-blue-800' :
+                                  question.type === 'mcq_single' ? 'bg-blue-100 text-blue-800' :
+                                    question.type === 'mcq' ? 'bg-blue-100 text-blue-800' :
+                                      question.type === 'true_false' ? 'bg-green-100 text-green-800' :
+                                        question.type === 'numerical' ? 'bg-purple-100 text-purple-800' :
+                                          question.type === 'descriptive' ? 'bg-orange-100 text-orange-800' :
+                                            'bg-yellow-100 text-yellow-800'
                                   }`}>
                                   {question.type.toUpperCase().replace('_', ' ')}
                                 </span>
-                                <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
+                                <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-medium">
                                   {question.category?.name || 'N/A'}
                                 </span>
+                                {/* Difficulty Badge */}
+                                {question.difficulty && (
+                                  <span className={`px-2 py-1 rounded text-xs font-semibold ${question.difficulty === 'easy'
+                                    ? 'bg-green-100 text-green-700'
+                                    : question.difficulty === 'medium'
+                                      ? 'bg-yellow-100 text-yellow-700'
+                                      : question.difficulty === 'hard'
+                                        ? 'bg-red-100 text-red-700'
+                                        : 'bg-gray-100 text-gray-700'
+                                    }`}>
+                                    {question.difficulty === 'easy' && '🟢 Easy'}
+                                    {question.difficulty === 'medium' && '🟡 Medium'}
+                                    {question.difficulty === 'hard' && '🔴 Hard'}
+                                    {!['easy', 'medium', 'hard'].includes(question.difficulty) && question.difficulty}
+                                  </span>
+                                )}
+                                {/* Time Limit Badge */}
+                                {question.timeLimit !== undefined && question.timeLimit !== null && (
+                                  <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold">
+                                    ⏱️ {question.timeLimit}s
+                                  </span>
+                                )}
+                                {/* Marks Badge */}
+                                {(question.marks !== undefined && question.marks !== null) && (
+                                  <span className="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs font-semibold">
+                                    ⭐ {question.marks} {question.marks === 1 ? 'Mark' : 'Marks'}
+                                  </span>
+                                )}
+                                {/* Negative Marks Badge */}
+                                {(question.negativeMarks !== undefined && question.negativeMarks !== null && question.negativeMarks > 0) && (
+                                  <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold">
+                                    ➖ {question.negativeMarks} Negative
+                                  </span>
+                                )}
                               </div>
                               <p className="text-gray-900 font-medium mb-2 line-clamp-2">
                                 {question.questionText}
@@ -1711,16 +1759,54 @@ const MyQuizzes = () => {
                         >
                           <div className="flex items-start justify-between gap-4">
                             <div className="flex-1">
-                              <div className="flex items-center space-x-2 mb-2">
-                                <span className={`px-2 py-1 rounded text-xs font-medium ${question.type === 'mcq' ? 'bg-blue-100 text-blue-800' :
-                                  question.type === 'true_false' ? 'bg-green-100 text-green-800' :
-                                    'bg-yellow-100 text-yellow-800'
+                              <div className="flex flex-wrap items-center gap-2 mb-2">
+                                <span className={`px-2 py-1 rounded text-xs font-medium ${question.type === 'mcq_multi' ? 'bg-blue-100 text-blue-800' :
+                                  question.type === 'mcq_single' ? 'bg-blue-100 text-blue-800' :
+                                    question.type === 'mcq' ? 'bg-blue-100 text-blue-800' :
+                                      question.type === 'true_false' ? 'bg-green-100 text-green-800' :
+                                        question.type === 'numerical' ? 'bg-purple-100 text-purple-800' :
+                                          question.type === 'descriptive' ? 'bg-orange-100 text-orange-800' :
+                                            'bg-yellow-100 text-yellow-800'
                                   }`}>
                                   {question.type.toUpperCase().replace('_', ' ')}
                                 </span>
-                                <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
+                                <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-medium">
                                   {question.category?.name || 'N/A'}
                                 </span>
+                                {/* Difficulty Badge */}
+                                {question.difficulty && (
+                                  <span className={`px-2 py-1 rounded text-xs font-semibold ${question.difficulty === 'easy'
+                                    ? 'bg-green-100 text-green-700'
+                                    : question.difficulty === 'medium'
+                                      ? 'bg-yellow-100 text-yellow-700'
+                                      : question.difficulty === 'hard'
+                                        ? 'bg-red-100 text-red-700'
+                                        : 'bg-gray-100 text-gray-700'
+                                    }`}>
+                                    {question.difficulty === 'easy' && '🟢 Easy'}
+                                    {question.difficulty === 'medium' && '🟡 Medium'}
+                                    {question.difficulty === 'hard' && '🔴 Hard'}
+                                    {!['easy', 'medium', 'hard'].includes(question.difficulty) && question.difficulty}
+                                  </span>
+                                )}
+                                {/* Time Limit Badge */}
+                                {question.timeLimit !== undefined && question.timeLimit !== null && (
+                                  <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-semibold">
+                                    ⏱️ {question.timeLimit}s
+                                  </span>
+                                )}
+                                {/* Marks Badge */}
+                                {(question.marks !== undefined && question.marks !== null) && (
+                                  <span className="px-2 py-1 bg-indigo-100 text-indigo-700 rounded text-xs font-semibold">
+                                    ⭐ {question.marks} {question.marks === 1 ? 'Mark' : 'Marks'}
+                                  </span>
+                                )}
+                                {/* Negative Marks Badge */}
+                                {(question.negativeMarks !== undefined && question.negativeMarks !== null && question.negativeMarks > 0) && (
+                                  <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-semibold">
+                                    ➖ {question.negativeMarks} Negative
+                                  </span>
+                                )}
                               </div>
                               <p className="text-gray-900 font-medium mb-2 line-clamp-2">
                                 {question.questionText}

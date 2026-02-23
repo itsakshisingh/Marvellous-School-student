@@ -1,7 +1,7 @@
 import { Bell, Calendar, CheckCircle, Clock, Info, X, Plus, Edit } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const TeacherNotifications = () => {
     const [notifications, setNotifications] = useState([])

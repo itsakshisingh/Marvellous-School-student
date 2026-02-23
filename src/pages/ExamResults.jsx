@@ -14,10 +14,12 @@ import {
   Trophy,
   Download,
   Calculator,
-  FileText
+  FileText,
+  Flag,
+  Bookmark
 } from 'lucide-react'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const ExamResults = () => {
   const token = localStorage.getItem('accessToken')
@@ -31,6 +33,7 @@ const ExamResults = () => {
   const [myExams, setMyExams] = useState([])
   const [selectedExam, setSelectedExam] = useState(null)
   const [examResults, setExamResults] = useState([])
+  const [rawApiData, setRawApiData] = useState(null) // Store raw API response
   const [leaderboard, setLeaderboard] = useState([])
   const [analytics, setAnalytics] = useState(null)
 
@@ -89,6 +92,9 @@ const ExamResults = () => {
         const data = await res.json()
         console.log('📊 Exam attempts summary from API:', data)
 
+        // Store raw API data for detailed view
+        setRawApiData(data)
+
         // API returns: { exam: {...}, summary: {...}, students: [...] }
         const studentsArray = data.students || []
 
@@ -107,7 +113,9 @@ const ExamResults = () => {
           rank: student.rank,
           createdAt: student.submittedAt || student.startedAt,
           submittedAt: student.submittedAt,
-          startedAt: student.startedAt
+          startedAt: student.startedAt,
+          // Store full student data for modal
+          fullData: student
         }))
 
         console.log('📋 Transformed results:', transformedResults)
@@ -115,10 +123,12 @@ const ExamResults = () => {
       } else {
         console.error('❌ API error:', res.status, res.statusText)
         setExamResults([])
+        setRawApiData(null)
       }
     } catch (err) {
       console.error('💥 Error fetching results:', err)
       setExamResults([])
+      setRawApiData(null)
     } finally {
       setLoading(false)
     }
@@ -258,13 +268,12 @@ const ExamResults = () => {
     }
 
     const csvContent = [
-      ['Student Name', 'Email', 'Score', 'Rank', 'Status', 'Submitted At'].join(','),
+      ['Student Name', 'Email', 'Score', 'Rank', 'Submitted At'].join(','),
       ...examResults.map(result => [
         result.student?.name || 'N/A',
         result.student?.email || 'N/A',
         result.score || 0,
         result.rank || 'N/A',
-        result.status || 'N/A',
         result.createdAt ? new Date(result.createdAt).toLocaleString() : 'N/A'
       ].join(','))
     ].join('\n')
@@ -456,7 +465,7 @@ const ExamResults = () => {
       */}
 
       {/* Attempts Summary Cards */}
-      {examResults.length > 0 && (
+      {/* {examResults.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
             <div className="flex items-center justify-between">
@@ -487,9 +496,24 @@ const ExamResults = () => {
               <div>
                 <p className="text-sm text-gray-600">Average Score</p>
                 <p className="text-3xl font-bold text-gray-900 mt-1">
-                  {examResults.length > 0
-                    ? ((examResults.reduce((sum, r) => sum + ((r.score / r.totalMarks) * 100), 0) / examResults.length).toFixed(1))
-                    : '0'}%
+                  {(() => {
+                    // Only consider submitted results with valid scores
+                    const submittedResults = examResults.filter(r =>
+                      r.status === 'submitted' &&
+                      r.score != null &&
+                      r.totalMarks != null &&
+                      r.totalMarks > 0
+                    );
+
+                    if (submittedResults.length === 0) return '0%';
+
+                    const avgScore = submittedResults.reduce((sum, r) => {
+                      const percentage = (r.score / r.totalMarks) * 100;
+                      return sum + (isNaN(percentage) ? 0 : percentage);
+                    }, 0) / submittedResults.length;
+
+                    return isNaN(avgScore) ? '0%' : `${avgScore.toFixed(1)}%`;
+                  })()}
                 </p>
               </div>
               <div className="p-3 bg-purple-100 rounded-lg">
@@ -498,7 +522,7 @@ const ExamResults = () => {
             </div>
           </div>
         </div>
-      )}
+      )} */}
 
       {/* Analytics Cards - Commented out
       {analytics && (
@@ -593,9 +617,6 @@ const ExamResults = () => {
                     Score
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Submitted At
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -620,12 +641,7 @@ const ExamResults = () => {
                         {result.score}/{result.totalMarks}
                       </span>
                       <span className="text-sm text-gray-500 ml-2">
-                        ({result.accuracy}%)
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadge(result.status)}`}>
-                        {result.status}
+                        ({result.totalMarks > 0 ? ((result.score / result.totalMarks) * 100).toFixed(1) : 0}%)
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -697,51 +713,227 @@ const ExamResults = () => {
       )}
 
       {/* Result Details Modal */}
-      {showModal && selectedResult && (
+      {showModal && selectedResult && selectedResult.fullData && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-              <h3 className="text-xl font-bold text-gray-800">Result Details</h3>
+          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            {/* Header */}
+            <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-4 flex items-center justify-between rounded-t-2xl">
+              <h3 className="text-xl font-bold text-white">Complete Exam Result Details</h3>
               <button
                 onClick={() => { setShowModal(false); setSelectedResult(null) }}
-                className="text-gray-500 hover:text-gray-700"
+                className="text-white hover:text-gray-200 text-2xl"
               >
                 ✕
               </button>
             </div>
-            <div className="p-6 space-y-4">
-              <div>
-                <p className="text-sm text-gray-600">Student Name</p>
-                <p className="font-semibold text-gray-900">{selectedResult.student?.name}</p>
+
+            <div className="p-6 space-y-6">
+              {/* Student Info Section */}
+              <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl p-6 border-2 border-blue-200">
+                <h4 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-blue-600" />
+                  Student Information
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm text-gray-600">Student Name</p>
+                    <p className="font-semibold text-gray-900">{selectedResult.fullData.name}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-600">Email</p>
+                    <p className="font-semibold text-gray-900">{selectedResult.fullData.email}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-600">Student ID</p>
+                    <p className="font-semibold text-gray-900 text-xs break-all">{selectedResult.fullData.studentId}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-600">Attempt ID</p>
+                    <p className="font-semibold text-gray-900 text-xs break-all">{selectedResult.fullData.attemptId}</p>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-gray-600">Email</p>
-                <p className="font-semibold text-gray-900">{selectedResult.student?.email}</p>
+
+              {/* Score & Performance Section */}
+              <div className="bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl p-6 border-2 border-green-200">
+                <h4 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-green-600" />
+                  Performance Metrics
+                </h4>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Score</p>
+                    <p className={`text-2xl font-bold ${getScoreColor((selectedResult.fullData.score / selectedResult.fullData.totalMarks) * 100)}`}>
+                      {selectedResult.fullData.score}/{selectedResult.fullData.totalMarks}
+                    </p>
+                  </div>
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Accuracy</p>
+                    <p className="text-2xl font-bold text-blue-600">{selectedResult.fullData.accuracy}%</p>
+                  </div>
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Rank</p>
+                    <p className="text-2xl font-bold text-purple-600">#{selectedResult.fullData.rank || 'N/A'}</p>
+                  </div>
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Status</p>
+                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${selectedResult.fullData.status === 'submitted' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                      {selectedResult.fullData.status}
+                    </span>
+                  </div>
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Correct</p>
+                    <p className="text-2xl font-bold text-green-600">{selectedResult.fullData.correctCount}</p>
+                  </div>
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Wrong</p>
+                    <p className="text-2xl font-bold text-red-600">{selectedResult.fullData.wrongCount}</p>
+                  </div>
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Attempt #</p>
+                    <p className="text-2xl font-bold text-orange-600">{selectedResult.fullData.attemptCount}</p>
+                  </div>
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Level</p>
+                    <p className="text-2xl font-bold text-indigo-600">{selectedResult.fullData.currentLevel}</p>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-gray-600">Score</p>
-                <p className={`text-2xl font-bold ${getScoreColor((selectedResult.score / selectedResult.totalMarks) * 100)}`}>
-                  {selectedResult.score}/{selectedResult.totalMarks}
-                </p>
-                <p className="text-sm text-gray-500 mt-1">
-                  Accuracy: {selectedResult.accuracy}%
-                </p>
+
+              {/* Timing Information */}
+              <div className="bg-gradient-to-r from-yellow-50 to-orange-50 rounded-xl p-6 border-2 border-yellow-200">
+                <h4 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                  <Clock className="w-5 h-5 text-yellow-600" />
+                  Timing Details
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-sm text-gray-600">Started At</p>
+                    <p className="font-semibold text-gray-900 text-sm">
+                      {new Date(selectedResult.fullData.startedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-600">Submitted At</p>
+                    <p className="font-semibold text-gray-900 text-sm">
+                      {new Date(selectedResult.fullData.submittedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-600">Total Time Taken</p>
+                    <p className="font-semibold text-gray-900">{selectedResult.fullData.totalTimeTaken} seconds</p>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-gray-600">Rank</p>
-                <p className="text-xl font-bold text-gray-900">#{selectedResult.rank}</p>
+
+              {/* Proctoring & Monitoring */}
+              <div className="bg-gradient-to-r from-red-50 to-pink-50 rounded-xl p-6 border-2 border-red-200">
+                <h4 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                  <Eye className="w-5 h-5 text-red-600" />
+                  Proctoring Alerts
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Tab Switches</p>
+                    <p className={`text-2xl font-bold ${selectedResult.fullData.tabSwitchCount > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                      {selectedResult.fullData.tabSwitchCount}
+                    </p>
+                  </div>
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Camera Off Count</p>
+                    <p className={`text-2xl font-bold ${selectedResult.fullData.cameraOffCount > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                      {selectedResult.fullData.cameraOffCount}
+                    </p>
+                  </div>
+                  <div className="text-center p-4 bg-white rounded-lg shadow-sm">
+                    <p className="text-sm text-gray-600 mb-1">Total Warnings</p>
+                    <p className={`text-2xl font-bold ${selectedResult.fullData.warnings > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                      {selectedResult.fullData.warnings}
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-gray-600">Status</p>
-                <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${getStatusBadge(selectedResult.status)}`}>
-                  {selectedResult.status}
-                </span>
-              </div>
-              <div>
-                <p className="text-sm text-gray-600">Submitted At</p>
-                <p className="font-semibold text-gray-900">
-                  {new Date(selectedResult.createdAt).toLocaleString()}
-                </p>
+
+              {/* Question-wise Breakdown */}
+              {selectedResult.fullData.answers && selectedResult.fullData.answers.length > 0 && (
+                <div className="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-xl p-6 border-2 border-indigo-200">
+                  <h4 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-indigo-600" />
+                    Question-wise Answer Details ({selectedResult.fullData.answers.length} Questions)
+                  </h4>
+                  <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
+                    {selectedResult.fullData.answers.map((answer, index) => (
+                      <div
+                        key={index}
+                        className={`p-4 rounded-lg border-2 ${answer.isCorrect
+                          ? 'bg-green-50 border-green-300'
+                          : 'bg-red-50 border-red-300'
+                          }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-2">
+                              <span className="font-bold text-gray-900">Q{index + 1}:</span>
+                              <span className={`px-2 py-1 rounded-full text-xs font-bold ${answer.isCorrect ? 'bg-green-200 text-green-800' : 'bg-red-200 text-red-800'}`}>
+                                {answer.isCorrect ? '✓ CORRECT' : '✗ WRONG'}
+                              </span>
+                              <span className="px-2 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
+                                <Clock className="w-3 h-3 inline mr-1" />
+                                {answer.timeTaken}s
+                              </span>
+                              <span className="px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">
+                                {answer.marksObtained} marks
+                              </span>
+                            </div>
+                            <p className="text-sm font-medium text-gray-900 mb-2">
+                              {answer.questionText}
+                            </p>
+                            <div className="space-y-1">
+                              <p className="text-sm">
+                                <span className="font-semibold text-gray-700">Student Answer:</span>{' '}
+                                <span className={`font-bold ${answer.isCorrect ? 'text-green-700' : 'text-red-700'}`}>
+                                  {answer.studentAnswer || 'Not answered'}
+                                </span>
+                              </p>
+                              {answer.options && answer.options.length > 0 && (
+                                <div className="text-xs text-gray-600 mt-2">
+                                  <span className="font-semibold">Options: </span>
+                                  {answer.options.map((opt, i) => (
+                                    <span key={i} className="inline-block mr-2">
+                                      {String.fromCharCode(65 + i)}) {opt.text}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              {answer.isBookmarked && (
+                                <span className="inline-block px-2 py-1 rounded text-xs bg-yellow-100 text-yellow-800 mt-1">
+                                  <Bookmark className="w-3 h-3 inline mr-1" />
+                                  Bookmarked
+                                </span>
+                              )}
+                              {answer.isReported && (
+                                <span className="inline-block px-2 py-1 rounded text-xs bg-red-100 text-red-800 mt-1 ml-2">
+                                  <Flag className="w-3 h-3 inline mr-1" />
+                                  Reported
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Close Button */}
+              <div className="flex justify-end pt-4">
+                <button
+                  onClick={() => { setShowModal(false); setSelectedResult(null) }}
+                  className="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 font-semibold shadow-lg"
+                >
+                  Close
+                </button>
               </div>
             </div>
           </div>

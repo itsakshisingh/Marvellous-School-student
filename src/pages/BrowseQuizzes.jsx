@@ -19,7 +19,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const BrowseQuizzes = () => {
   const { user, loading: authLoading } = useAuth()
@@ -38,6 +38,10 @@ const BrowseQuizzes = () => {
   const [cameraPermission, setCameraPermission] = useState(null)
   const [micPermission, setMicPermission] = useState(null)
   const [permissionStep, setPermissionStep] = useState('agreement') // 'agreement', 'permissions', 'starting'
+
+  // Exam details state
+  const [examDetails, setExamDetails] = useState(null)
+  const [loadingExamDetails, setLoadingExamDetails] = useState(false)
 
   const [quizzes, setQuizzes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -61,6 +65,12 @@ const BrowseQuizzes = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [paymentQuiz, setPaymentQuiz] = useState(null)
   const [paymentLoading, setPaymentLoading] = useState(false)
+
+  // Reattempt request states
+  const [showReattemptModal, setShowReattemptModal] = useState(false)
+  const [reattemptQuiz, setReattemptQuiz] = useState(null)
+  const [reattemptReason, setReattemptReason] = useState('')
+  const [requestingReattempt, setRequestingReattempt] = useState(false)
 
 
   // Fetch purchased exams
@@ -172,11 +182,52 @@ const BrowseQuizzes = () => {
           return
         }
 
-        // Single API call to get all exams for student's selected categories
-        const timestamp = new Date().getTime()
-        console.log('🔍 Fetching student exams from category-subcategory-exams API...')
+        // Check if filters were passed from StudentCategories page
+        let filters = location.state?.filters
+        let commonExams = location.state?.commonExams
 
-        const response = await fetch(`${API_BASE_URL}/exams/student/category-subcategory-exams?t=${timestamp}`, {
+        // If no filters in state, try to load from localStorage
+        if (!filters && !commonExams) {
+          const savedFilters = localStorage.getItem('studentFilters')
+          if (savedFilters) {
+            try {
+              filters = JSON.parse(savedFilters)
+              console.log('📦 Loaded saved filters from localStorage:', filters)
+            } catch (err) {
+              console.error('Error parsing saved filters:', err)
+            }
+          }
+        }
+
+        let apiUrl = `${API_BASE_URL}/exams/`
+        let fetchUrl = ''
+
+        if (commonExams) {
+          // Fetch common exams
+          console.log('🌐 Fetching common exams...')
+          fetchUrl = `${apiUrl}filter-selection?type=common`
+        } else if (filters && (filters.level || filters.class || filters.batch)) {
+          // Fetch filtered exams based on class, batch, level
+          console.log('🔍 Fetching filtered exams with:', filters)
+          
+          // For now, use the first available filter (you can enhance this to combine multiple filters)
+          if (filters.level) {
+            fetchUrl = `${apiUrl}filter-selection?levelId=${filters.level}`
+          } else if (filters.class) {
+            fetchUrl = `${apiUrl}filter-selection?type=class&classId=${filters.class}`
+          } else if (filters.batch) {
+            fetchUrl = `${apiUrl}filter-selection?type=batch&batchId=${filters.batch}`
+          }
+        } else {
+          // Default: fetch student's category-subcategory exams
+          const timestamp = new Date().getTime()
+          console.log('🔍 Fetching student exams from category-subcategory-exams API...')
+          fetchUrl = `${apiUrl}student/category-subcategory-exams?t=${timestamp}`
+        }
+
+        console.log('📡 Fetching from:', fetchUrl)
+
+        const response = await fetch(fetchUrl, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
@@ -194,14 +245,20 @@ const BrowseQuizzes = () => {
         }
 
         const examData = await response.json()
-        console.log('✅ Student exams API response:', examData)
+        console.log('✅ Exams API response:', examData)
         console.log('📊 Total exams returned:', Array.isArray(examData) ? examData.length : 0)
 
         const exams = Array.isArray(examData) ? examData : examData.exams || []
 
         if (exams.length === 0) {
           setQuizzes([])
-          setError('No quizzes available for your selected subjects. Please update your preferences in Categories.')
+          if (commonExams) {
+            setError('No common exams are currently available.')
+          } else if (filters) {
+            setError('No exams match your selected filters. Try different criteria.')
+          } else {
+            setError('No quizzes available for your selected subjects. Please update your preferences in Categories.')
+          }
           setLoading(false)
           return
         }
@@ -209,7 +266,7 @@ const BrowseQuizzes = () => {
         // Transform API response to UI format
         const now = new Date()
         const transformed = exams
-          .filter(exam => exam.status === 'published')
+          .filter(exam => exam.status === 'published' || exam.isPublished)
           .map(exam => {
             const startTime = exam.startTime ? new Date(exam.startTime) : null
             const endTime = exam.endTime ? new Date(exam.endTime) : null
@@ -229,7 +286,6 @@ const BrowseQuizzes = () => {
               duration: exam.duration || 30,
               totalMarks: exam.totalMarks || 0,
               participants: 0,
-              rating: 4.5,
               description: exam.description || `Test your knowledge in ${exam.subject?.name || 'this subject'}`,
               instructor: 'Teacher',
               createdById: exam.createdBy,
@@ -256,7 +312,8 @@ const BrowseQuizzes = () => {
               endTime: exam.endTime,
               createdAt: exam.createdAt,
               updatedAt: exam.updatedAt,
-              hasAttempted: false
+              hasAttempted: false,
+              isCommonExam: exam.isCommonExam || false
             }
           })
 
@@ -294,7 +351,7 @@ const BrowseQuizzes = () => {
         return
       }
 
-      const apiUrl = `https://a2.onetradebot.com/api/exams/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`
+      const apiUrl = `https://marv.bhoomi.cloud/api/exams/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`
       console.log('Making API call to:', apiUrl)
 
       const response = await fetch(apiUrl, {
@@ -333,7 +390,6 @@ const BrowseQuizzes = () => {
             duration: exam.duration || 30,
             totalMarks: exam.totalMarks || 0,
             participants: 0,
-            rating: 4.5,
             description: exam.description || `Test your knowledge in ${exam.subject?.name || 'this subject'}`,
             instructor: 'Teacher',
             createdById: exam.createdBy,
@@ -389,7 +445,7 @@ const BrowseQuizzes = () => {
       }
 
       const response = await fetch(
-        `https://a2.onetradebot.com/api/questions/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`,
+        `https://marv.bhoomi.cloud/api/questions/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -464,8 +520,40 @@ const BrowseQuizzes = () => {
   }
   */
 
+  // Fetch exam details including description and instructions
+  const fetchExamDetails = async (examId) => {
+    try {
+      setLoadingExamDetails(true)
+      const token = localStorage.getItem('accessToken')
+
+      const response = await fetch(`${API_BASE_URL}/exams/details/${examId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        console.log('Exam details:', data)
+        setExamDetails(data)
+      } else {
+        console.error('Failed to fetch exam details')
+        setExamDetails(null)
+      }
+    } catch (err) {
+      console.error('Error fetching exam details:', err)
+      setExamDetails(null)
+    } finally {
+      setLoadingExamDetails(false)
+    }
+  }
+
   // Handle quiz start button click - check payment first
   const handleQuizStartClick = async (quiz) => {
+    // Fetch exam details first
+    await fetchExamDetails(quiz.id)
+
     // Check if quiz is paid and not already purchased
     if (quiz.fee && quiz.fee > 0 && !isExamPurchased(quiz.id)) {
       console.log('💰 Paid quiz detected, showing payment modal...');
@@ -740,6 +828,61 @@ const BrowseQuizzes = () => {
     }
   }
 
+  // Handle request reattempt button click
+  const handleRequestReattempt = (quiz) => {
+    // Find the attempt for this quiz from exam history
+    const attempt = examHistory.find(a => (a.exam?._id || a.exam) === quiz.id);
+
+    if (!attempt) {
+      alert('No previous attempt found for this quiz. Please attempt the quiz first.');
+      return;
+    }
+
+    setReattemptQuiz({ ...quiz, attemptId: attempt.attemptId || attempt._id });
+    setReattemptReason('');
+    setShowReattemptModal(true);
+  };
+
+  // Submit reattempt request
+  const submitReattemptRequest = async () => {
+    if (!reattemptReason.trim()) {
+      alert('Please provide a reason for requesting reattempt');
+      return;
+    }
+
+    setRequestingReattempt(true);
+    try {
+      const token = localStorage.getItem('accessToken');
+      const response = await fetch(`${API_BASE_URL}/exam-attempts/request-reattempt`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          examId: reattemptQuiz.id,
+          attemptId: reattemptQuiz.attemptId,
+          reason: reattemptReason
+        })
+      });
+
+      if (response.ok) {
+        alert('✅ Reattempt request submitted successfully! The teacher will review your request.');
+        setShowReattemptModal(false);
+        setReattemptReason('');
+        setReattemptQuiz(null);
+      } else {
+        const errorData = await response.json();
+        alert(`❌ Failed to submit request: ${errorData.message || 'Unknown error'}`);
+      }
+    } catch (err) {
+      console.error('Failed to request reattempt:', err);
+      alert('❌ Failed to submit reattempt request. Please try again.');
+    } finally {
+      setRequestingReattempt(false);
+    }
+  }
+
   const categories = ['Academic', 'Science', 'Language', 'Social Studies', 'Technology', 'Arts']
 
   const getDifficultyColor = (diff) => {
@@ -825,10 +968,7 @@ const BrowseQuizzes = () => {
           <p className="text-xs text-gray-500 mt-1">by {quiz.instructor}</p>
         </div>
 
-        <div className="flex items-center space-x-1 mb-3">
-          {getRatingStars(quiz.rating)}
-          <span className="text-sm text-gray-600 ml-1">({quiz.rating})</span>
-        </div>
+
 
         <p className="text-sm text-gray-600 mb-4 line-clamp-2">{quiz.description}</p>
 
@@ -877,6 +1017,16 @@ const BrowseQuizzes = () => {
               </span>
             )}
             {(() => {
+              // If it's a mock exam, show unlimited attempts
+              if (quiz.isMock) {
+                return (
+                  <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full font-medium">
+                    Unlimited attempts
+                  </span>
+                )
+              }
+              
+              // For regular exams, show attempt count
               const usedAttempts = examAttemptCounts[quiz.id] || 0
               const remainingAttempts = quiz.maxAttempts - usedAttempts
               return (
@@ -922,6 +1072,29 @@ const BrowseQuizzes = () => {
                 hour12: true
               })}
             </p>
+            {quiz.endTime && (
+              <>
+                <div className="flex items-center space-x-2 mt-3 mb-1">
+                  <Clock className="w-4 h-4 text-red-600" />
+                  <p className="text-xs font-bold text-red-900">SCHEDULED END TIME</p>
+                </div>
+                <p className="text-red-700 font-bold text-sm">
+                  📅 {new Date(quiz.endTime).toLocaleDateString([], {
+                    weekday: 'short',
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric'
+                  })}
+                </p>
+                <p className="text-red-800 font-bold text-base">
+                  🕐 {new Date(quiz.endTime).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                  })}
+                </p>
+              </>
+            )}
           </div>
         )}
 
@@ -970,6 +1143,17 @@ const BrowseQuizzes = () => {
             )}
           </button>
         </div>
+
+        {/* Request Reattempt Button - Show only for attempted quizzes */}
+        {userAttempts[quiz.id] && (
+          <button
+            onClick={() => handleRequestReattempt(quiz)}
+            className="w-full mt-2 flex items-center justify-center px-3 py-2 bg-gradient-to-r from-orange-600 to-red-600 text-white rounded-lg hover:from-orange-700 hover:to-red-700 transition-all duration-200 shadow-md hover:shadow-lg"
+          >
+            <RefreshCw className="w-4 h-4 mr-1" />
+            Request Reattempt
+          </button>
+        )}
       </div>
     )
   }
@@ -1067,7 +1251,8 @@ const BrowseQuizzes = () => {
 
 
 
-      {error && (
+      {/* Error message - Only show for critical errors like session expired */}
+      {error && !error.includes('No quizzes available') && !error.includes('Failed to load quizzes') && (
         <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start space-x-3">
           <AlertCircle className="w-5 h-5 text-red-600 mt-0.5" />
           <div>
@@ -1198,7 +1383,7 @@ const BrowseQuizzes = () => {
                       </span>
                     )}
                     <span className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm">
-                      Max Attempts: {selectedQuiz.maxAttempts}
+                      Max Attempts: {selectedQuiz.isMock ? 'Unlimited' : selectedQuiz.maxAttempts}
                     </span>
                     {selectedQuiz.negativeMarking > 0 && (
                       <span className="px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm">
@@ -1249,56 +1434,81 @@ const BrowseQuizzes = () => {
               {/* Quiz Information */}
               <div className="bg-gray-50 p-4 rounded-lg mb-6">
                 <h3 className="font-semibold text-lg mb-2">{selectedQuiz.title}</h3>
-                <p className="text-gray-600 mb-3">{selectedQuiz.description}</p>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                  <div>
-                    <span className="text-gray-500">Questions:</span>
-                    <p className="font-medium">{selectedQuiz.questions}</p>
+                {loadingExamDetails ? (
+                  <div className="flex items-center space-x-2 text-gray-500">
+                    <Loader className="w-4 h-4 animate-spin" />
+                    <span className="text-sm">Loading exam details...</span>
                   </div>
-                  <div>
-                    <span className="text-gray-500">Duration:</span>
-                    <p className="font-medium">{selectedQuiz.duration} min</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-500">Total Marks:</span>
-                    <p className="font-medium">{selectedQuiz.totalMarks}</p>
-                  </div>
-                  <div>
-                    <span className="text-gray-500">Fee:</span>
-                    <p className="font-medium">{selectedQuiz.fee > 0 ? `₹${selectedQuiz.fee}` : 'Free'}</p>
-                  </div>
-                </div>
+                ) : (
+                  <>
+                    <p className="text-gray-600 mb-3 whitespace-pre-line">
+                      {examDetails?.description || selectedQuiz.description}
+                    </p>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                      <div>
+                        <span className="text-gray-500">Questions:</span>
+                        <p className="font-medium">{selectedQuiz.questions}</p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Duration:</span>
+                        <p className="font-medium">{selectedQuiz.duration} min</p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Total Marks:</span>
+                        <p className="font-medium">{selectedQuiz.totalMarks}</p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Fee:</span>
+                        <p className="font-medium">{selectedQuiz.fee > 0 ? `₹${selectedQuiz.fee}` : 'Free'}</p>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Step 1: Agreement */}
               {permissionStep === 'agreement' && (
                 <div className="space-y-4">
                   <h3 className="font-semibold text-lg">Quiz Instructions & Rules</h3>
-                  <div className="bg-blue-50 p-4 rounded-lg space-y-3 text-sm">
-                    <p>• Read all questions carefully before answering</p>
-                    <p>• Each question has only one correct answer</p>
-                    <p>• Once you submit, you cannot change your answer</p>
-                    {selectedQuiz.cameraRequired && (
-                      <p>• Camera monitoring is required for exam integrity</p>
-                    )}
-                    {selectedQuiz.microphoneRequired && (
-                      <p>• Microphone monitoring is required for exam integrity</p>
-                    )}
-                    {selectedQuiz.fullscreenRequired && (
-                      <p>• You must stay in fullscreen mode during the exam</p>
-                    )}
-                    {selectedQuiz.tabSwitchLimit > 0 && (
-                      <p>• Tab switching allowed only {selectedQuiz.tabSwitchLimit} times</p>
-                    )}
-                    <p>• You have {selectedQuiz.duration} minutes to complete the quiz</p>
-                    <p>• Maximum attempts allowed: {selectedQuiz.maxAttempts}</p>
-                    {selectedQuiz.negativeMarking > 0 && (
-                      <p className="text-red-600">• Negative marking: {selectedQuiz.negativeMarking}x for wrong answers</p>
-                    )}
-                    {selectedQuiz.showInstantResult && (
-                      <p className="text-green-600">• Results will be shown immediately after submission</p>
-                    )}
-                  </div>
+                  
+                  {loadingExamDetails ? (
+                    <div className="bg-blue-50 p-4 rounded-lg flex items-center justify-center">
+                      <Loader className="w-6 h-6 animate-spin text-blue-600" />
+                      <span className="ml-2 text-gray-600">Loading instructions...</span>
+                    </div>
+                  ) : (
+                    <div className="bg-blue-50 p-4 rounded-lg space-y-3 text-sm">
+                      {examDetails?.instructions ? (
+                        <div className="whitespace-pre-line">{examDetails.instructions}</div>
+                      ) : (
+                        <>
+                          <p>• Read all questions carefully before answering</p>
+                          <p>• Each question has only one correct answer</p>
+                          <p>• Once you submit, you cannot change your answer</p>
+                          {selectedQuiz.cameraRequired && (
+                            <p>• Camera monitoring is required for exam integrity</p>
+                          )}
+                          {selectedQuiz.microphoneRequired && (
+                            <p>• Microphone monitoring is required for exam integrity</p>
+                          )}
+                          {selectedQuiz.fullscreenRequired && (
+                            <p>• You must stay in fullscreen mode during the exam</p>
+                          )}
+                          {selectedQuiz.tabSwitchLimit > 0 && (
+                            <p>• Tab switching allowed only {selectedQuiz.tabSwitchLimit} times</p>
+                          )}
+                          <p>• You have {selectedQuiz.duration} minutes to complete the quiz</p>
+                          <p>• Maximum attempts allowed: {selectedQuiz.isMock ? 'Unlimited' : selectedQuiz.maxAttempts}</p>
+                          {selectedQuiz.negativeMarking > 0 && (
+                            <p className="text-red-600">• Negative marking: {selectedQuiz.negativeMarking}x for wrong answers</p>
+                          )}
+                          {selectedQuiz.showInstantResult && (
+                            <p className="text-green-600">• Results will be shown immediately after submission</p>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
 
                   <label className="flex items-center space-x-3">
                     <input
@@ -1627,6 +1837,65 @@ const BrowseQuizzes = () => {
               <p className="text-xs text-gray-500 text-center">
                 Secure payment powered by Razorpay
               </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Request Reattempt Modal */}
+      {showReattemptModal && reattemptQuiz && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 transform animate-scale-in">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <RefreshCw className="w-8 h-8 text-orange-600" />
+              </div>
+              <h3 className="text-2xl font-bold text-gray-800 mb-2">Request Reattempt</h3>
+              <p className="text-gray-600">{reattemptQuiz?.title}</p>
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Reason for Reattempt <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                value={reattemptReason}
+                onChange={(e) => setReattemptReason(e.target.value)}
+                placeholder="E.g., My laptop battery died and it got auto-submitted..."
+                rows={4}
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 resize-none text-gray-800 placeholder-gray-400"
+              />
+              <p className="text-xs text-gray-500 mt-2">
+                Your request will be reviewed by the teacher.
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  setShowReattemptModal(false);
+                  setReattemptReason('');
+                  setReattemptQuiz(null);
+                }}
+                disabled={requestingReattempt}
+                className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-semibold disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={submitReattemptRequest}
+                disabled={!reattemptReason.trim() || requestingReattempt}
+                className="flex-1 px-6 py-3 bg-gradient-to-r from-orange-600 to-red-600 text-white rounded-lg hover:from-orange-700 hover:to-red-700 shadow-lg transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+              >
+                {requestingReattempt ? (
+                  <>
+                    <Loader className="w-4 h-4 animate-spin mr-2" />
+                    Submitting...
+                  </>
+                ) : (
+                  'Submit Request'
+                )}
+              </button>
             </div>
           </div>
         </div>

@@ -1,19 +1,19 @@
 import {
-    AlertCircle,
-    Camera,
-    CheckCircle,
-    Edit,
-    Loader,
-    Mail,
-    Phone,
-    Save,
-    User,
-    X
+  AlertCircle,
+  Camera,
+  CheckCircle,
+  Edit,
+  Loader,
+  Mail,
+  Phone,
+  Save,
+  User,
+  X
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const StudentProfile = () => {
   const { user } = useAuth()
@@ -22,7 +22,7 @@ const StudentProfile = () => {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  
+
   // Form state
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState({
@@ -31,7 +31,7 @@ const StudentProfile = () => {
     email: '',
     photo: null
   })
-  
+
   // Profile edit request state
   const [showRequestForm, setShowRequestForm] = useState(false)
   const [requestData, setRequestData] = useState({
@@ -76,7 +76,7 @@ const StudentProfile = () => {
     try {
       setLoading(true)
       setError('')
-      
+
       const response = await fetch(`${API_BASE_URL}/auth/profile`, {
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -96,6 +96,18 @@ const StudentProfile = () => {
         email: data.email || '',
         photo: null
       })
+      
+      // Dispatch event to notify Header component of photo
+      if (data.photo) {
+        let photoUrl = data.photo
+        if (!photoUrl.startsWith('http')) {
+          photoUrl = photoUrl.replace(/^src\//, '')
+          photoUrl = `https://marv.bhoomi.cloud/src/${photoUrl}`
+        }
+        window.dispatchEvent(new CustomEvent('profilePhotoUpdated', { 
+          detail: { photoUrl } 
+        }))
+      }
     } catch (err) {
       console.error('Error fetching profile:', err)
       setError(err.message)
@@ -135,7 +147,7 @@ const StudentProfile = () => {
       setSaving(true)
       setError('')
       setSuccess('')
-      
+
       const formDataObj = new FormData()
       formDataObj.append('name', formData.name)
       formDataObj.append('phone', formData.phone)
@@ -159,6 +171,19 @@ const StudentProfile = () => {
       setProfile(updatedProfile)
       setIsEditing(false)
       setSuccess('Profile updated successfully!')
+      
+      // Dispatch event to notify Header component of photo update
+      if (updatedProfile.photo) {
+        let photoUrl = updatedProfile.photo
+        if (!photoUrl.startsWith('http')) {
+          photoUrl = photoUrl.replace(/^src\//, '')
+          photoUrl = `https://marv.bhoomi.cloud/src/${photoUrl}`
+        }
+        window.dispatchEvent(new CustomEvent('profilePhotoUpdated', { 
+          detail: { photoUrl } 
+        }))
+      }
+      
       setTimeout(() => setSuccess(''), 3000)
     } catch (err) {
       console.error('Error updating profile:', err)
@@ -179,8 +204,8 @@ const StudentProfile = () => {
     try {
       setSubmittingRequest(true)
       setError('')
-      
-      const response = await fetch(`${API_BASE_URL}/users/profile-edit-request`, {
+
+      const response = await fetch('https://marv.bhoomi.cloud/api/users/profile-edit-request', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -310,9 +335,13 @@ const StudentProfile = () => {
           <div className="flex flex-col items-center">
             <div className="relative w-32 h-32 rounded-full overflow-hidden bg-gray-200 mb-4">
               {profile?.photo ? (
-                <img 
-                  src={profile.photo} 
-                  alt="Profile" 
+                <img
+                  src={
+                    profile.photo.startsWith('http')
+                      ? profile.photo
+                      : `https://marv.bhoomi.cloud/src/${profile.photo.replace(/^src\//, '')}`
+                  }
+                  alt="Profile"
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -414,19 +443,38 @@ const StudentProfile = () => {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-3">
-                  Fields to Edit (select one or more):
-                </label>
-                <div className="space-y-2">
-                  {['name', 'phone', 'email'].map(field => (
-                    <label key={field} className="flex items-center space-x-3">
+                <div className="flex items-center justify-between mb-3">
+                  <label className="block text-sm font-medium text-gray-700">
+                    Fields to Edit (select one or more):
+                  </label>
+                  <button
+                    onClick={() => {
+                      const allFields = ['name', 'phone', 'email']
+                      if (requestData.fieldsRequested.length === allFields.length) {
+                        setRequestData(prev => ({ ...prev, fieldsRequested: [] }))
+                      } else {
+                        setRequestData(prev => ({ ...prev, fieldsRequested: allFields }))
+                      }
+                    }}
+                    className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                  >
+                    {requestData.fieldsRequested.length === 3 ? 'Deselect All' : 'Select All'}
+                  </button>
+                </div>
+                <div className="space-y-2 border border-gray-200 rounded-lg p-3">
+                  {[
+                    { value: 'name', label: 'Name' },
+                    { value: 'phone', label: 'Phone' },
+                    { value: 'email', label: 'Email' }
+                  ].map(field => (
+                    <label key={field.value} className="flex items-center space-x-3 p-2 hover:bg-gray-50 rounded cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={requestData.fieldsRequested.includes(field)}
-                        onChange={() => toggleRequestField(field)}
+                        checked={requestData.fieldsRequested.includes(field.value)}
+                        onChange={() => toggleRequestField(field.value)}
                         className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                       />
-                      <span className="text-sm text-gray-700 capitalize">{field}</span>
+                      <span className="text-sm text-gray-700">{field.label}</span>
                     </label>
                   ))}
                 </div>

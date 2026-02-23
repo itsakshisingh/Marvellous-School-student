@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   Check,
+  CheckCircle,
   ChevronRight,
   GraduationCap,
   Grid3X3,
@@ -13,7 +14,14 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
+const BASE_URL = 'https://marv.bhoomi.cloud'
+
+// Helper function to construct image URL
+const getImageUrl = (imagePath) => {
+  if (!imagePath) return null
+  return `${BASE_URL}/${imagePath}`
+}
 
 const StudentCategories = () => {
   const navigate = useNavigate()
@@ -43,6 +51,26 @@ const StudentCategories = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [expandedCategories, setExpandedCategories] = useState(new Set())
 
+  // New filter state for exam selection
+  const [filterType, setFilterType] = useState('') // 'custom', 'common'
+  const [selectedLevel, setSelectedLevel] = useState('')
+  const [selectedClass, setSelectedClass] = useState('')
+  const [selectedBatch, setSelectedBatch] = useState('')
+  
+  // Options for filters
+  const [levels, setLevels] = useState([])
+  const [classes, setClasses] = useState([])
+  const [batches, setBatches] = useState([])
+  const [loadingFilters, setLoadingFilters] = useState(false)
+  
+  // Filtered exams
+  const [filteredExams, setFilteredExams] = useState([])
+  const [loadingExams, setLoadingExams] = useState(false)
+  
+  // Success message state
+  const [showSuccessMessage, setShowSuccessMessage] = useState(false)
+  const [successMessage, setSuccessMessage] = useState('')
+
   // Get token with fallback
   const getToken = () => {
     let token = localStorage.getItem('accessToken')
@@ -65,6 +93,8 @@ const StudentCategories = () => {
 
   // Fetch allowed categories for student
   useEffect(() => {
+    let isMounted = true
+    
     const fetchCategories = async () => {
       const token = getToken()
       if (!token) {
@@ -94,7 +124,7 @@ const StudentCategories = () => {
             }
           })
 
-          if (fallbackResponse.ok) {
+          if (fallbackResponse.ok && isMounted) {
             const data = await fallbackResponse.json()
             setCategories(Array.isArray(data) ? data : data.categories || [])
             return
@@ -105,18 +135,24 @@ const StudentCategories = () => {
           throw new Error(`Failed to fetch categories: ${response.status}`)
         }
 
-        const data = await response.json()
-        setCategories(Array.isArray(data) ? data : data.categories || [])
+        if (isMounted) {
+          const data = await response.json()
+          setCategories(Array.isArray(data) ? data : data.categories || [])
+        }
       } catch (err) {
         console.error('Error fetching categories:', err)
-        setError(err.message)
+        if (isMounted) setError(err.message)
       } finally {
         setLoading(false)
       }
     }
 
     fetchCategories()
-  }, [user, navigate])
+    
+    return () => {
+      isMounted = false
+    }
+  }, [navigate])
 
   // Fetch subcategories for a category
   const fetchSubcategories = async (categoryId) => {
@@ -159,7 +195,7 @@ const StudentCategories = () => {
       setLoadingSubjects(prev => ({ ...prev, [key]: true }))
 
       // Try the correct endpoint for subjects by category and subcategory
-      const response = await fetch(`https://a2.onetradebot.com/api/subjects/by-category-sub/${categoryId}/${subcategoryId}`, {
+      const response = await fetch(`https://marv.bhoomi.cloud/api/subjects/by-category-sub/${categoryId}/${subcategoryId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -229,13 +265,278 @@ const StudentCategories = () => {
 
   // Fetch allowed subjects when component mounts
   useEffect(() => {
-    if (user) {
+    const token = getToken()
+    if (token) {
       fetchAllowedSubjects()
+      fetchFilterOptions()
+      
+      // Load saved filters from localStorage
+      const savedFilters = localStorage.getItem('studentFilters')
+      if (savedFilters) {
+        try {
+          const filters = JSON.parse(savedFilters)
+          console.log('Loading saved filters:', filters)
+          if (filters.class) setSelectedClass(filters.class)
+          if (filters.batch) setSelectedBatch(filters.batch)
+          if (filters.level) setSelectedLevel(filters.level)
+        } catch (err) {
+          console.error('Error loading saved filters:', err)
+        }
+      }
     }
-  }, [user])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Fetch filter options (levels, classes, batches)
+  const fetchFilterOptions = async () => {
+    const token = getToken()
+    if (!token) return
+
+    try {
+      setLoadingFilters(true)
+
+      // Fetch levels
+      const levelsRes = await fetch(`${API_BASE_URL}/levels`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+      if (levelsRes.ok) {
+        const levelsData = await levelsRes.json()
+        console.log('Levels fetched:', levelsData)
+        setLevels(Array.isArray(levelsData) ? levelsData : levelsData.levels || [])
+      }
+
+      // Fetch classes
+      const classesRes = await fetch(`${API_BASE_URL}/classes`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+      if (classesRes.ok) {
+        const classesData = await classesRes.json()
+        console.log('Classes fetched:', classesData)
+        setClasses(Array.isArray(classesData) ? classesData : classesData.classes || [])
+      }
+
+      // Fetch batches
+      const batchesRes = await fetch(`${API_BASE_URL}/batches`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+      if (batchesRes.ok) {
+        const batchesData = await batchesRes.json()
+        console.log('Batches fetched:', batchesData)
+        setBatches(Array.isArray(batchesData) ? batchesData : batchesData.batches || [])
+      }
+
+    } catch (err) {
+      console.error('Error fetching filter options:', err)
+    } finally {
+      setLoadingFilters(false)
+    }
+  }
+
+  // Fetch filtered exams based on selection
+  const fetchFilteredExams = async () => {
+    const token = getToken()
+    if (!token) return
+
+    try {
+      setLoadingExams(true)
+      
+      if (filterType === 'common') {
+        // Common exams - simple query
+        const url = `${API_BASE_URL}/exams/filter-selection?type=common`
+        console.log('Fetching common exams from:', url)
+
+        const response = await fetch(url, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          console.log('Common exams received:', data)
+          setFilteredExams(Array.isArray(data) ? data : data.exams || [])
+        } else {
+          console.error('Failed to fetch common exams:', response.status)
+          setFilteredExams([])
+        }
+      } else if (filterType === 'custom') {
+        // Custom filters - combine class, batch, and level
+        // We need to make multiple API calls and merge results
+        let allExams = []
+        const examIds = new Set()
+
+        // Fetch by class if selected
+        if (selectedClass) {
+          const classUrl = `${API_BASE_URL}/exams/filter-selection?type=class&classId=${selectedClass}`
+          console.log('Fetching exams for class:', classUrl)
+          
+          const classRes = await fetch(classUrl, {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          })
+          
+          if (classRes.ok) {
+            const classData = await classRes.json()
+            const classExams = Array.isArray(classData) ? classData : classData.exams || []
+            classExams.forEach(exam => {
+              const examId = exam._id || exam.id
+              if (!examIds.has(examId)) {
+                examIds.add(examId)
+                allExams.push(exam)
+              }
+            })
+          }
+        }
+
+        // Fetch by batch if selected
+        if (selectedBatch) {
+          const batchUrl = `${API_BASE_URL}/exams/filter-selection?type=batch&batchId=${selectedBatch}`
+          console.log('Fetching exams for batch:', batchUrl)
+          
+          const batchRes = await fetch(batchUrl, {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          })
+          
+          if (batchRes.ok) {
+            const batchData = await batchRes.json()
+            const batchExams = Array.isArray(batchData) ? batchData : batchData.exams || []
+            batchExams.forEach(exam => {
+              const examId = exam._id || exam.id
+              if (!examIds.has(examId)) {
+                examIds.add(examId)
+                allExams.push(exam)
+              }
+            })
+          }
+        }
+
+        // Fetch by level if selected
+        if (selectedLevel) {
+          const levelUrl = `${API_BASE_URL}/exams/filter-selection?levelId=${selectedLevel}`
+          console.log('Fetching exams for level:', levelUrl)
+          
+          const levelRes = await fetch(levelUrl, {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          })
+          
+          if (levelRes.ok) {
+            const levelData = await levelRes.json()
+            const levelExams = Array.isArray(levelData) ? levelData : levelData.exams || []
+            levelExams.forEach(exam => {
+              const examId = exam._id || exam.id
+              if (!examIds.has(examId)) {
+                examIds.add(examId)
+                allExams.push(exam)
+              }
+            })
+          }
+        }
+
+        console.log('Total unique exams found:', allExams.length)
+        setFilteredExams(allExams)
+      } else {
+        setFilteredExams([])
+      }
+    } catch (err) {
+      console.error('Error fetching filtered exams:', err)
+      setFilteredExams([])
+    } finally {
+      setLoadingExams(false)
+    }
+  }
+
+  // Trigger exam fetch when filter changes - REMOVED (now manual with button click)
+
+  // Save filter preferences and navigate to Browse Quizzes
+  const saveFiltersAndNavigate = async () => {
+    const token = getToken()
+    if (!token) {
+      alert('Authentication required')
+      return
+    }
+
+    if (!selectedClass && !selectedBatch && !selectedLevel) {
+      alert('Please select at least one filter (Class, Batch, or Level)')
+      return
+    }
+
+    try {
+      setSaving(true)
+
+      // Prepare the filter data to save
+      const filterData = {}
+      if (selectedClass) filterData.class = selectedClass
+      if (selectedBatch) filterData.batch = selectedBatch
+      if (selectedLevel) filterData.level = selectedLevel
+
+      console.log('Saving filter preferences:', filterData)
+
+      // Save to student preferences (you can create a new API endpoint or use existing one)
+      // For now, we'll store in localStorage and navigate
+      localStorage.setItem('studentFilters', JSON.stringify(filterData))
+
+      // Show success message
+      setSuccessMessage('✅ Your filters have been set successfully!')
+      setShowSuccessMessage(true)
+
+      // Hide success message after 2 seconds and navigate
+      setTimeout(() => {
+        setShowSuccessMessage(false)
+        // Navigate to Browse Quizzes with filter state
+        navigate('/browse-quizzes', { 
+          state: { 
+            filters: filterData,
+            refresh: Date.now() 
+          } 
+        })
+      }, 2000)
+
+    } catch (err) {
+      console.error('Error saving filters:', err)
+      alert('Failed to save filters. Please try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Handle common exams - navigate directly
+  const viewCommonExams = () => {
+    setSuccessMessage('✅ Loading common exams for you!')
+    setShowSuccessMessage(true)
+
+    setTimeout(() => {
+      setShowSuccessMessage(false)
+      navigate('/browse-quizzes', { 
+        state: { 
+          commonExams: true,
+          refresh: Date.now() 
+        } 
+      })
+    }, 1500)
+  }
 
   // Auto-fetch subjects when subcategories are selected
   useEffect(() => {
+    if (selectedSubcategories.length === 0) return
+    
     selectedSubcategories.forEach(subcategoryId => {
       const categoryId = selectedCategories.find(catId => {
         const catSubcategories = subcategories[catId] || []
@@ -250,7 +551,8 @@ const StudentCategories = () => {
         }
       }
     })
-  }, [selectedSubcategories, selectedCategories, subcategories])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSubcategories.length, selectedCategories.length])
 
   // Select/deselect category
   const handleCategorySelect = (categoryId) => {
@@ -520,8 +822,8 @@ const StudentCategories = () => {
       <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Student Categories</h1>
-            <p className="text-gray-600">Select your preferred categories, subcategories, and subjects to customize your learning experience</p>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">Student Preferences</h1>
+            <p className="text-gray-600">Customize your learning experience by selecting categories, subjects, and exam filters</p>
           </div>
           <div className="hidden md:flex items-center space-x-4">
             <div className="text-center">
@@ -567,7 +869,8 @@ const StudentCategories = () => {
           {[
             { id: 'categories', label: 'Categories', icon: Grid3X3 },
             { id: 'subcategories', label: 'Subcategories', icon: Layers },
-            { id: 'subjects', label: 'Subjects', icon: GraduationCap }
+            { id: 'subjects', label: 'Subjects', icon: GraduationCap },
+            { id: 'browse', label: 'Exam Filters', icon: Search }
           ].map(tab => {
             const Icon = tab.icon
             return (
@@ -653,7 +956,7 @@ const StudentCategories = () => {
                     }`}
                 >
                   <div className="flex items-start space-x-3">
-                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${selectedCategories.includes(category._id || category.id)
+                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 ${selectedCategories.includes(category._id || category.id)
                       ? 'border-blue-500 bg-blue-500'
                       : 'border-gray-300'
                       }`}>
@@ -661,10 +964,18 @@ const StudentCategories = () => {
                         <Check className="w-3 h-3 text-white" />
                       )}
                     </div>
-                    <div className="flex-1">
+                    {/* Show category image if available */}
+                    {category.image && (
+                      <img
+                        src={getImageUrl(category.image)}
+                        alt={category.name}
+                        className="w-12 h-12 rounded-lg object-cover border border-gray-200 flex-shrink-0"
+                      />
+                    )}
+                    <div className="flex-1 min-w-0">
                       <h3 className="font-medium text-gray-900">{category.name}</h3>
                       {category.description && (
-                        <p className="text-sm text-gray-600 mt-1">{category.description}</p>
+                        <p className="text-sm text-gray-600 mt-1 line-clamp-2">{category.description}</p>
                       )}
                     </div>
                   </div>
@@ -740,14 +1051,14 @@ const StudentCategories = () => {
                               key={subcategory._id || subcategory.id}
                               onClick={() => handleSubcategorySelect(subcategory._id || subcategory.id, categoryId)}
                               className={`p-3 border rounded cursor-pointer transition-all duration-200 ${selectedSubcategories.includes(subcategory._id || subcategory.id)
-                                  ? 'border-blue-500 bg-blue-50'
-                                  : 'border-gray-200 hover:border-blue-300'
+                                ? 'border-blue-500 bg-blue-50'
+                                : 'border-gray-200 hover:border-blue-300'
                                 }`}
                             >
                               <div className="flex items-center space-x-3">
                                 <div className={`w-4 h-4 rounded border flex items-center justify-center ${selectedSubcategories.includes(subcategory._id || subcategory.id)
-                                    ? 'border-blue-500 bg-blue-500'
-                                    : 'border-gray-300'
+                                  ? 'border-blue-500 bg-blue-500'
+                                  : 'border-gray-300'
                                   }`}>
                                   {selectedSubcategories.includes(subcategory._id || subcategory.id) && (
                                     <Check className="w-2.5 h-2.5 text-white" />
@@ -868,14 +1179,14 @@ const StudentCategories = () => {
                                   key={subject._id || subject.id}
                                   onClick={() => handleSubjectSelect(subject._id || subject.id)}
                                   className={`relative p-3 border rounded-lg cursor-pointer transition-all duration-200 ${selectedSubjects.includes(subject._id || subject.id)
-                                      ? 'border-green-500 bg-green-50'
-                                      : 'border-gray-200 hover:border-green-300'
+                                    ? 'border-green-500 bg-green-50'
+                                    : 'border-gray-200 hover:border-green-300'
                                     }`}
                                 >
                                   <div className="flex items-start space-x-3">
                                     <div className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 mt-0.5 ${selectedSubjects.includes(subject._id || subject.id)
-                                        ? 'border-green-500 bg-green-500'
-                                        : 'border-gray-300'
+                                      ? 'border-green-500 bg-green-500'
+                                      : 'border-gray-300'
                                       }`}>
                                       {selectedSubjects.includes(subject._id || subject.id) && (
                                         <Check className="w-3 h-3 text-white" />
@@ -900,6 +1211,199 @@ const StudentCategories = () => {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Browse Exams Tab - NEW */}
+      {activeTab === 'browse' && (
+        <div className="space-y-6">
+          {/* Success Message */}
+          {showSuccessMessage && (
+            <div className="bg-green-50 border-2 border-green-500 rounded-xl p-4 shadow-lg animate-bounce">
+              <div className="flex items-center justify-center space-x-3">
+                <CheckCircle className="w-6 h-6 text-green-600" />
+                <p className="text-green-800 font-semibold text-lg">{successMessage}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Filter Selection Card */}
+          <div className="bg-white rounded-xl p-6 shadow-md">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Filter Exams by Your Preferences</h2>
+            <p className="text-sm text-gray-600 mb-6">Select your class, batch, and level to find relevant exams, or browse common exams</p>
+
+            {/* Multi-Select Filters */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+              {/* Class Selection */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Select Class
+                </label>
+                <select
+                  value={selectedClass}
+                  onChange={(e) => setSelectedClass(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none"
+                  disabled={saving}
+                >
+                  <option value="">Choose a class...</option>
+                  {classes.filter(c => c.isActive).map((cls) => (
+                    <option key={cls._id || cls.id} value={cls._id || cls.id}>
+                      {cls.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Batch Selection */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Select Batch
+                </label>
+                <select
+                  value={selectedBatch}
+                  onChange={(e) => setSelectedBatch(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  disabled={saving}
+                >
+                  <option value="">Choose a batch...</option>
+                  {batches.filter(b => b.isActive).map((batch) => (
+                    <option key={batch._id || batch.id} value={batch._id || batch.id}>
+                      {batch.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Level Selection */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Select Level
+                </label>
+                <select
+                  value={selectedLevel}
+                  onChange={(e) => setSelectedLevel(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none"
+                  disabled={saving}
+                >
+                  <option value="">Choose a level...</option>
+                  {levels.filter(l => l.isActive).map((level) => (
+                    <option key={level._id || level.id} value={level._id || level.id}>
+                      {level.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex items-center justify-center gap-4">
+              <button
+                onClick={saveFiltersAndNavigate}
+                disabled={(!selectedClass && !selectedBatch && !selectedLevel) || saving}
+                className="flex items-center space-x-2 bg-blue-600 text-white px-8 py-3 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-600 font-medium"
+              >
+                {saving ? (
+                  <>
+                    <Loader className="w-5 h-5 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Search className="w-5 h-5" />
+                    <span>Submit & Browse Exams</span>
+                  </>
+                )}
+              </button>
+
+              <div className="text-gray-400 font-medium">OR</div>
+
+              <button
+                onClick={viewCommonExams}
+                disabled={saving}
+                className="flex items-center space-x-2 bg-orange-600 text-white px-8 py-3 rounded-lg hover:bg-orange-700 transition-colors font-medium disabled:opacity-50"
+              >
+                <span>🌐</span>
+                <span>View Common Exams</span>
+              </button>
+
+              {(selectedClass || selectedBatch || selectedLevel) && (
+                <button
+                  onClick={() => {
+                    setSelectedClass('')
+                    setSelectedBatch('')
+                    setSelectedLevel('')
+                    localStorage.removeItem('studentFilters')
+                    alert('Filters cleared successfully!')
+                  }}
+                  disabled={saving}
+                  className="flex items-center space-x-2 bg-red-600 text-white px-6 py-3 rounded-lg hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
+                >
+                  <X className="w-5 h-5" />
+                  <span>Clear Filters</span>
+                </button>
+              )}
+            </div>
+
+            {/* Selected Filters Display */}
+            {(selectedClass || selectedBatch || selectedLevel) && (
+              <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <div className="text-sm font-medium text-blue-900 mb-2">Selected Filters:</div>
+                <div className="flex flex-wrap gap-2">
+                  {selectedClass && (
+                    <span className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-green-100 text-green-800">
+                      Class: {classes.find(c => (c._id || c.id) === selectedClass)?.name}
+                      <button
+                        onClick={() => setSelectedClass('')}
+                        className="ml-2 hover:text-green-900"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                  {selectedBatch && (
+                    <span className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-800">
+                      Batch: {batches.find(b => (b._id || b.id) === selectedBatch)?.name}
+                      <button
+                        onClick={() => setSelectedBatch('')}
+                        className="ml-2 hover:text-blue-900"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                  {selectedLevel && (
+                    <span className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-purple-100 text-purple-800">
+                      Level: {levels.find(l => (l._id || l.id) === selectedLevel)?.name}
+                      <button
+                        onClick={() => setSelectedLevel('')}
+                        className="ml-2 hover:text-purple-900"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Info Card */}
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6 border border-blue-200">
+            <div className="flex items-start space-x-4">
+              <div className="bg-blue-100 p-3 rounded-full">
+                <AlertCircle className="w-6 h-6 text-blue-600" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-2">How it works:</h3>
+                <ul className="text-sm text-gray-700 space-y-1">
+                  <li>• Select your Class, Batch, and/or Level from the dropdowns above</li>
+                  <li>• Click "Submit & Browse Exams" to see exams matching your filters</li>
+                  <li>• Or click "View Common Exams" to see exams available to everyone</li>
+                  <li>• You'll be redirected to the Browse Quizzes page with filtered results</li>
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

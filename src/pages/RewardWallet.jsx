@@ -16,7 +16,7 @@ import {
   Award
 } from 'lucide-react'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api';
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const RewardWallet = () => {
   const [selectedTab, setSelectedTab] = useState('recharge')

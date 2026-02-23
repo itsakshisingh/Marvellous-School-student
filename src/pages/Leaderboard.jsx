@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
-import { 
-  Trophy, 
-  Medal, 
-  Crown, 
-  Star, 
-  Users, 
+import {
+  Trophy,
+  Medal,
+  Crown,
+  Star,
+  Users,
   TrendingUp,
   Calendar,
   Award,
@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api';
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const Leaderboard = () => {
   const [timeFilter, setTimeFilter] = useState('all')
@@ -40,7 +40,7 @@ const Leaderboard = () => {
     { title: 'Average Score', value: '0', change: '-', color: 'bg-purple-500', icon: Target },
     { title: 'Total Results', value: '0', change: '-', color: 'bg-orange-500', icon: Award }
   ])
-  
+
   const token = localStorage.getItem('accessToken');
 
   // Fetch published exams
@@ -51,12 +51,12 @@ const Leaderboard = () => {
         const response = await fetch(`${API_BASE_URL}/exams`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
-        
+
         if (response.ok) {
           const data = await response.json();
           const publishedExams = data.filter(exam => exam.isPublished);
           setExams(publishedExams);
-          
+
           // Auto-select first exam
           if (publishedExams.length > 0) {
             setSelectedExam(publishedExams[0]._id);
@@ -78,24 +78,24 @@ const Leaderboard = () => {
   useEffect(() => {
     const fetchLeaderboard = async () => {
       if (!selectedExam) return;
-      
+
       try {
         setLoading(true);
         const response = await fetch(`${API_BASE_URL}/results/leaderboard/${selectedExam}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
-        
+
         if (response.ok) {
           const data = await response.json();
           setLeaderboardData(data);
-          
+
           // Calculate stats
           const totalParticipants = data.length;
           const topScore = data.length > 0 ? Math.max(...data.map(r => r.score || 0)) : 0;
-          const avgScore = data.length > 0 
+          const avgScore = data.length > 0
             ? (data.reduce((acc, r) => acc + (r.score || 0), 0) / data.length).toFixed(1)
             : 0;
-          
+
           setStats([
             { title: 'Total Participants', value: totalParticipants.toString(), change: `${totalParticipants} students`, color: 'bg-blue-500', icon: Users },
             { title: 'Top Score', value: topScore.toString(), change: 'Best performance', color: 'bg-green-500', icon: Trophy },
@@ -165,7 +165,7 @@ const Leaderboard = () => {
               <option key={exam._id} value={exam._id}>{exam.title}</option>
             ))}
           </select>
-          <button 
+          <button
             onClick={() => window.location.reload()}
             className="flex items-center justify-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
           >

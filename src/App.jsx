@@ -35,11 +35,16 @@ import SuperAdminDashboard from './pages/SuperAdminDashboard'
 import TeacherDashboard from './pages/TeacherDashboard'
 import Teachers from './pages/Teachers'
 import AddTeacher from './pages/AddTeacher'
+import AllTeachers from './pages/AllTeachers'
+import AllStudents from './pages/AllStudents'
+import AllParents from './pages/AllParents'
+import AllTransactions from './pages/AllTransactions'
 import UserActivity from './pages/UserActivity'
 import UserDashboard from './pages/UserDashboard'
 // User Panel Pages
 import BrowseQuizzes from './pages/BrowseQuizzes'
 import MyResults from './pages/MyResults'
+import ExamAnalysis from './pages/ExamAnalysis'
 import RewardWallet from './pages/RewardWallet'
 import TakeQuiz from './pages/TakeQuiz'
 import UserProfile from './pages/UserProfile'
@@ -59,6 +64,15 @@ import Notifications from './pages/Notifications'
 import TeacherNotifications from './pages/TeacherNotifications'
 // Enrollment Page
 import Enrollment from './pages/Enrollment'
+// Feedback Page
+import Feedback from './pages/Feedback'
+// Bookmarks and Reports Pages
+import Bookmarks from './pages/Bookmarks'
+import ReportedQuestions from './pages/ReportedQuestions'
+// Batch, Level, Class Management Pages
+import ManageBatches from './pages/ManageBatches'
+import ManageLevels from './pages/ManageLevels'
+import ManageClasses from './pages/ManageClasses'
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -97,8 +111,15 @@ function DashboardRoute() {
 }
 
 // Enrollment Protected Route - Redirects non-enrolled students to enrollment page
+// TEMPORARILY DISABLED FOR PRODUCTION - Direct access without enrollment check
 function EnrollmentProtectedRoute({ children }) {
   const { user } = useAuth()
+
+  // ENROLLMENT CHECK DISABLED - Always allow access
+  // Students can directly access dashboard without enrollment verification
+  return children
+
+  /* ORIGINAL ENROLLMENT CHECK LOGIC - COMMENTED OUT FOR PRODUCTION
   const [checking, setChecking] = React.useState(true)
   const [isEnrolled, setIsEnrolled] = React.useState(false)
 
@@ -114,7 +135,7 @@ function EnrollmentProtectedRoute({ children }) {
       // Always verify from API for students - don't trust localStorage
       try {
         const token = localStorage.getItem('accessToken')
-        const response = await fetch('https://a2.onetradebot.com/api/enrollment-plans', {
+        const response = await fetch('https://marv.bhoomi.cloud/api/enrollment-plans', {
           headers: { 'Authorization': `Bearer ${token}` }
         })
 
@@ -180,6 +201,7 @@ function EnrollmentProtectedRoute({ children }) {
   }
 
   return children
+  */
 }
 
 // Notifications Route Component
@@ -227,6 +249,11 @@ function App() {
               <Route path="create-subject" element={<CreateSubject />} />
               <Route path="subjects" element={<Subjects />} />
               <Route path="exam-types" element={<ExamTypes />} />
+              
+              {/* Batch, Level, Class Management Routes */}
+              <Route path="manage-batches" element={<ManageBatches />} />
+              <Route path="manage-levels" element={<ManageLevels />} />
+              <Route path="manage-classes" element={<ManageClasses />} />
               <Route path="pricing" element={<Pricing />} />
               <Route path="rewards" element={<Rewards />} />
               <Route path="payments" element={<Payments />} />
@@ -244,6 +271,10 @@ function App() {
               <Route path="exam-results" element={<ExamResults />} />
               <Route path="exam-submissions/:examId" element={<ExamSubmissions />} />
               <Route path="answer-keys" element={<AnswerKeys />} />
+              <Route path="all-teachers" element={<AllTeachers />} />
+              <Route path="all-students" element={<AllStudents />} />
+              <Route path="all-parents" element={<AllParents />} />
+              <Route path="all-transactions" element={<AllTransactions />} />
 
               {/* Manager Routes */}
               <Route path="add-teacher" element={<AddTeacher />} />
@@ -254,9 +285,15 @@ function App() {
               <Route path="browse-quizzes" element={<BrowseQuizzes />} />
               <Route path="take-quiz/:examId" element={<TakeQuiz />} />
               <Route path="my-results" element={<MyResults />} />
+              <Route path="exam-analysis/:attemptId" element={<ExamAnalysis />} />
               <Route path="reward-wallet" element={<RewardWallet />} />
               <Route path="profile" element={<UserProfile />} />
               <Route path="exam-history" element={<ExamHistory />} />
+              <Route path="feedback" element={<Feedback />} />
+              <Route path="bookmarks" element={<Bookmarks />} />
+
+              {/* Teacher/Admin Routes */}
+              <Route path="reported-questions" element={<ReportedQuestions />} />
 
               {/* Parents Panel Routes */}
               <Route path="children-profiles" element={<ChildrenProfiles />} />

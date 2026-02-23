@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
-import { 
-  Search, 
-  Filter, 
-  Plus, 
-  Eye, 
-  Edit, 
-  Trash2, 
+import {
+  Search,
+  Filter,
+  Plus,
+  Eye,
+  Edit,
+  Trash2,
   MoreHorizontal,
   UserCheck,
   UserX,
@@ -53,8 +53,8 @@ const ManageUsers = () => {
     try {
       const token = getAuthToken()
       console.log('Fetching student stats...')
-      
-      const response = await fetch('https://a2.onetradebot.com/api/users/student-stats', {
+
+      const response = await fetch('https://marv.bhoomi.cloud/api/users/student-stats', {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -93,8 +93,8 @@ const ManageUsers = () => {
       })
 
       console.log('Fetching students with params:', queryParams.toString())
-      
-      const response = await fetch(`https://a2.onetradebot.com/api/users/all-students?${queryParams}`, {
+
+      const response = await fetch(`https://marv.bhoomi.cloud/api/users/all-students?${queryParams}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -124,8 +124,8 @@ const ManageUsers = () => {
     try {
       const token = getAuthToken()
       console.log('Fetching student details for:', userId)
-      
-      const response = await fetch(`https://a2.onetradebot.com/api/users/student-details/${userId}`, {
+
+      const response = await fetch(`https://marv.bhoomi.cloud/api/users/student-details/${userId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -163,12 +163,12 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
       // Determine action based on current status
       const action = currentStatus === 'active' ? 'deactivate' : 'activate'
       const actionText = currentStatus === 'active' ? 'deactivate' : 'activate'
-      
+
       if (confirm(`Are you sure you want to ${actionText} this student?`)) {
         const token = getAuthToken()
         console.log(`${actionText}ing student:`, userId)
-        
-        const response = await fetch(`https://a2.onetradebot.com/api/users/student-status/${userId}`, {
+
+        const response = await fetch(`https://marv.bhoomi.cloud/api/users/student-status/${userId}`, {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -201,8 +201,8 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
       if (confirm('Are you sure you want to delete this student? This action cannot be undone.')) {
         const token = getAuthToken()
         console.log('Deleting student:', userId)
-        
-        const response = await fetch(`https://a2.onetradebot.com/api/users/student-delete/${userId}`, {
+
+        const response = await fetch(`https://marv.bhoomi.cloud/api/users/student-delete/${userId}`, {
           method: 'DELETE',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -244,8 +244,8 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
     try {
       const token = getAuthToken()
       console.log('Updating user:', editingUser._id)
-      
-      const response = await fetch(`https://a2.onetradebot.com/api/users/update/${editingUser._id}`, {
+
+      const response = await fetch(`https://marv.bhoomi.cloud/api/users/update/${editingUser._id}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -430,7 +430,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
               <option value="inactive">Inactive</option>
             </select>
           </div>
-          
+
           <div className="w-full min-w-0 flex flex-col space-y-2 sm:w-auto sm:flex-row sm:items-center sm:space-y-0 sm:space-x-2">
             <button className="flex items-center justify-center space-x-1 px-2 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-xs sm:text-sm">
               <Filter className="w-3 h-3 sm:w-4 sm:h-4" />
@@ -511,14 +511,14 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                   </td>
                   <td className="py-4 px-6">
                     <div className="flex items-center space-x-2">
-                      <button 
+                      <button
                         onClick={() => handleViewUser(user._id)}
                         className="p-1 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
                         title="View Details"
                       >
                         <Eye className="w-4 h-4" />
                       </button>
-                      <button 
+                      <button
                         onClick={() => handleEditUser(user)}
                         className="p-1 text-gray-600 hover:bg-gray-50 rounded-md transition-colors"
                         title="Edit User"
@@ -526,7 +526,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                         <Edit className="w-4 h-4" />
                       </button>
                       {(user.status === 'pending' || !user.isActive) && (
-                        <button 
+                        <button
                           onClick={() => handleToggleStatus(user._id, user.isActive ? 'active' : 'inactive')}
                           className="p-1 text-green-600 hover:bg-green-50 rounded-md transition-colors"
                           title="Approve/Activate User"
@@ -535,7 +535,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                         </button>
                       )}
                       {user.isActive && (
-                        <button 
+                        <button
                           onClick={() => handleToggleStatus(user._id, 'active')}
                           className="p-1 text-red-600 hover:bg-red-50 rounded-md transition-colors"
                           title="Deactivate User"
@@ -543,7 +543,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                           <UserX className="w-4 h-4" />
                         </button>
                       )}
-                      <button 
+                      <button
                         onClick={() => handleDeleteUser(user._id)}
                         className="p-1 text-red-600 hover:bg-red-50 rounded-md transition-colors"
                         title="Delete User"
@@ -579,14 +579,14 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                   </div>
                 </div>
                 <div className="flex items-center space-x-1 shrink-0">
-                  <button 
+                  <button
                     onClick={() => handleViewUser(user._id)}
                     className="p-1 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
                     title="View Details"
                   >
                     <Eye className="w-3 h-3" />
                   </button>
-                  <button 
+                  <button
                     onClick={() => handleEditUser(user)}
                     className="p-1 text-gray-600 hover:bg-gray-50 rounded-md transition-colors"
                     title="Edit User"
@@ -594,7 +594,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                     <Edit className="w-3 h-3" />
                   </button>
                   {(user.status === 'pending' || !user.isActive) && (
-                    <button 
+                    <button
                       onClick={() => handleToggleStatus(user._id, user.isActive ? 'active' : 'inactive')}
                       className="p-1 text-green-600 hover:bg-green-50 rounded-md transition-colors"
                       title="Approve/Activate User"
@@ -603,7 +603,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                     </button>
                   )}
                   {user.isActive && (
-                    <button 
+                    <button
                       onClick={() => handleToggleStatus(user._id, 'active')}
                       className="p-1 text-red-600 hover:bg-red-50 rounded-md transition-colors"
                       title="Deactivate User"
@@ -611,7 +611,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                       <UserX className="w-3 h-3" />
                     </button>
                   )}
-                  <button 
+                  <button
                     onClick={() => handleDeleteUser(user._id)}
                     className="p-1 text-red-600 hover:bg-red-50 rounded-md transition-colors"
                     title="Delete User"
@@ -620,7 +620,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                   </button>
                 </div>
               </div>
-              
+
               <div className="w-full min-w-0 grid grid-cols-2 gap-2 text-xs">
                 <div className="min-w-0">
                   <span className="text-gray-500 text-xs">Role:</span>
@@ -653,7 +653,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                   </div>
                 </div>
               </div>
-              
+
               <div className="w-full min-w-0 flex justify-between items-center text-xs border-t pt-2">
                 <div className="text-gray-500 flex items-center min-w-0 flex-1 pr-2">
                   <Calendar className="w-2.5 h-2.5 mr-1 shrink-0" />
@@ -666,7 +666,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
             </div>
           ))}
         </div>
-        
+
         {/* Pagination */}
         <div className="w-full min-w-0 bg-white px-2 sm:px-3 py-2 border-t border-gray-200">
           <div className="w-full min-w-0 flex flex-col space-y-2 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
@@ -675,14 +675,13 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
               <span className="font-medium">{users.length}</span> results
             </div>
             <div className="flex items-center justify-center space-x-1 shrink-0">
-              <button 
+              <button
                 onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                 disabled={currentPage === 1}
-                className={`px-1.5 py-1 border border-gray-300 rounded-md text-xs transition-colors ${
-                  currentPage === 1 
-                    ? 'text-gray-300 cursor-not-allowed' 
-                    : 'text-gray-500 hover:bg-gray-50'
-                }`}
+                className={`px-1.5 py-1 border border-gray-300 rounded-md text-xs transition-colors ${currentPage === 1
+                  ? 'text-gray-300 cursor-not-allowed'
+                  : 'text-gray-500 hover:bg-gray-50'
+                  }`}
               >
                 Prev
               </button>
@@ -690,21 +689,20 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                 {currentPage}
               </button>
               {totalPages > currentPage && (
-                <button 
+                <button
                   onClick={() => setCurrentPage(prev => prev + 1)}
                   className="px-1.5 py-1 border border-gray-300 rounded-md text-xs text-gray-500 hover:bg-gray-50 transition-colors"
                 >
                   {currentPage + 1}
                 </button>
               )}
-              <button 
+              <button
                 onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                 disabled={currentPage === totalPages}
-                className={`px-1.5 py-1 border border-gray-300 rounded-md text-xs transition-colors ${
-                  currentPage === totalPages 
-                    ? 'text-gray-300 cursor-not-allowed' 
-                    : 'text-gray-500 hover:bg-gray-50'
-                }`}
+                className={`px-1.5 py-1 border border-gray-300 rounded-md text-xs transition-colors ${currentPage === totalPages
+                  ? 'text-gray-300 cursor-not-allowed'
+                  : 'text-gray-500 hover:bg-gray-50'
+                  }`}
               >
                 Next
               </button>
@@ -738,7 +736,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                 <input
                   type="text"
                   value={editFormData.name}
-                  onChange={(e) => setEditFormData(prev => ({...prev, name: e.target.value}))}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, name: e.target.value }))}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter full name"
                 />
@@ -752,7 +750,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                 <input
                   type="email"
                   value={editFormData.email}
-                  onChange={(e) => setEditFormData(prev => ({...prev, email: e.target.value}))}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, email: e.target.value }))}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   placeholder="Enter email address"
                 />
@@ -765,7 +763,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                 </label>
                 <select
                   value={editFormData.role}
-                  onChange={(e) => setEditFormData(prev => ({...prev, role: e.target.value}))}
+                  onChange={(e) => setEditFormData(prev => ({ ...prev, role: e.target.value }))}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 >
                   <option value="user">User</option>
@@ -786,7 +784,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                       type="radio"
                       name="isActive"
                       checked={editFormData.isActive === true}
-                      onChange={() => setEditFormData(prev => ({...prev, isActive: true}))}
+                      onChange={() => setEditFormData(prev => ({ ...prev, isActive: true }))}
                       className="mr-2"
                     />
                     <span className="text-sm">Active</span>
@@ -796,7 +794,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
                       type="radio"
                       name="isActive"
                       checked={editFormData.isActive === false}
-                      onChange={() => setEditFormData(prev => ({...prev, isActive: false}))}
+                      onChange={() => setEditFormData(prev => ({ ...prev, isActive: false }))}
                       className="mr-2"
                     />
                     <span className="text-sm">Inactive</span>

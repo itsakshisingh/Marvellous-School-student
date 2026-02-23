@@ -15,7 +15,7 @@ const SuperAdminRegister = ({ onClose }) => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  
+
   const navigate = useNavigate()
 
   const handleSubmit = async (e) => {
@@ -39,7 +39,7 @@ const SuperAdminRegister = ({ onClose }) => {
 
     try {
       // API call to backend
-      const response = await fetch('https://a2.onetradebot.com/api/auth/register', {
+      const response = await fetch('https://marv.bhoomi.cloud/api/auth/register', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -92,7 +92,7 @@ const SuperAdminRegister = ({ onClose }) => {
               </div>
             </div>
             {onClose && (
-              <button 
+              <button
                 onClick={onClose}
                 className="text-gray-400 hover:text-gray-600 transition-colors"
               >
@@ -265,7 +265,7 @@ const SuperAdminRegister = ({ onClose }) => {
               <div>
                 <h4 className="text-sm font-medium text-blue-900 mb-1">API Integration</h4>
                 <p className="text-xs text-blue-700">
-                  Connected to: <code className="bg-blue-100 px-1 rounded">https://a2.onetradebot.com/api/auth/register</code>
+                  Connected to: <code className="bg-blue-100 px-1 rounded">https://marv.bhoomi.cloud/api/auth/register</code>
                 </p>
                 <p className="text-xs text-blue-600 mt-1">
                   Make sure your backend server is running on port 5000

@@ -2,7 +2,7 @@ import { CheckCircle, Clock, Edit, Loader, Save, Trash2, Upload, Users, X } from
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const CreateQuiz = () => {
   const navigate = useNavigate()
@@ -26,6 +26,9 @@ const CreateQuiz = () => {
   const [categories, setCategories] = useState([])
   const [subjects, setSubjects] = useState([])
   const [subCategories, setSubCategories] = useState([])
+  const [batches, setBatches] = useState([])
+  const [levels, setLevels] = useState([])
+  const [classes, setClasses] = useState([])
   const [createdExamId, setCreatedExamId] = useState(null)
   const [showSuccessModal, setShowSuccessModal] = useState(false)
 
@@ -45,15 +48,24 @@ const CreateQuiz = () => {
     category: '',
     subCategory: '',
     subject: '',
-    duration: 60,
-    totalMarks: 30,
-    negativeMarking: 0.25,
-    fee: 50,
+    duration: '',
+    totalMarks: '',
+    negativeMarking: '',
+    fee: '',
     isMock: true,
-    maxAttempts: 5,
+    maxAttempts: '',
     showInstantResult: false,
     levelsEnabled: true,
-    totalLevels: 3
+    totalLevels: '',
+    startTime: '',
+    endTime: '',
+    // New eligibility fields
+    minAge: '',
+    maxAge: '',
+    allowedClasses: [],
+    batches: [],
+    level: '',
+    isCommonExam: false
   })
 
   const [questions, setQuestions] = useState([
@@ -76,6 +88,9 @@ const CreateQuiz = () => {
   useEffect(() => {
     fetchCategories()
     fetchSubjects()
+    fetchBatches()
+    fetchLevels()
+    fetchClasses()
   }, [])
 
   // Fetch subcategories when category changes
@@ -131,6 +146,48 @@ const CreateQuiz = () => {
 
     } catch (error) {
       console.error('❌ Error initializing subjects:', error)
+    }
+  }
+
+  const fetchBatches = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/batches`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setBatches(data)
+      }
+    } catch (err) {
+      console.error('Error fetching batches:', err)
+    }
+  }
+
+  const fetchLevels = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/levels`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setLevels(data)
+      }
+    } catch (err) {
+      console.error('Error fetching levels:', err)
+    }
+  }
+
+  const fetchClasses = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/classes`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setClasses(data)
+      }
+    } catch (err) {
+      console.error('Error fetching classes:', err)
     }
   }
 
@@ -587,13 +644,23 @@ const CreateQuiz = () => {
           category: quizData.category,
           subject: quizData.subject,
           subCategory: quizData.subCategory,
-          duration: quizData.duration,
-          fee: quizData.fee,
-          negativeMarking: quizData.negativeMarking,
-          maxAttempts: quizData.maxAttempts,
-          totalMarks: quizData.totalMarks,
+          duration: parseInt(quizData.duration) || 0,
+          fee: parseFloat(quizData.fee) || 0,
+          negativeMarking: parseFloat(quizData.negativeMarking) || 0,
+          maxAttempts: parseInt(quizData.maxAttempts) || 1,
+          totalMarks: parseInt(quizData.totalMarks) || 0,
+          isMock: quizData.isMock,
           levelsEnabled: quizData.levelsEnabled,
-          totalLevels: quizData.totalLevels
+          totalLevels: parseInt(quizData.totalLevels) || 0,
+          startTime: quizData.startTime,
+          endTime: quizData.endTime,
+          // New eligibility fields
+          minAge: quizData.minAge ? parseInt(quizData.minAge) : undefined,
+          maxAge: quizData.maxAge ? parseInt(quizData.maxAge) : undefined,
+          allowedClasses: quizData.allowedClasses.length > 0 ? quizData.allowedClasses : undefined,
+          batches: quizData.batches.length > 0 ? quizData.batches : undefined,
+          level: quizData.level || undefined,
+          isCommonExam: quizData.isCommonExam
         })
       })
 
@@ -990,10 +1057,11 @@ const CreateQuiz = () => {
               <input
                 type="number"
                 value={quizData.duration}
-                onChange={(e) => setQuizData({ ...quizData, duration: parseInt(e.target.value) || 0 })}
+                onChange={(e) => setQuizData({ ...quizData, duration: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 min="5"
                 max="300"
+                placeholder="Enter duration in minutes"
                 required
               />
             </div>
@@ -1005,9 +1073,10 @@ const CreateQuiz = () => {
               <input
                 type="number"
                 value={quizData.fee}
-                onChange={(e) => setQuizData({ ...quizData, fee: parseInt(e.target.value) || 0 })}
+                onChange={(e) => setQuizData({ ...quizData, fee: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 min="0"
+                placeholder="Enter fee amount"
               />
             </div>
 
@@ -1018,10 +1087,11 @@ const CreateQuiz = () => {
               <input
                 type="number"
                 value={quizData.negativeMarking}
-                onChange={(e) => setQuizData({ ...quizData, negativeMarking: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => setQuizData({ ...quizData, negativeMarking: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 min="0"
                 step="0.25"
+                placeholder="Enter negative marks"
               />
             </div>
 
@@ -1032,10 +1102,10 @@ const CreateQuiz = () => {
               <input
                 type="number"
                 value={quizData.maxAttempts}
-                onChange={(e) => setQuizData({ ...quizData, maxAttempts: parseInt(e.target.value) || 1 })}
+                onChange={(e) => setQuizData({ ...quizData, maxAttempts: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 min="1"
-                max="10"
+                placeholder="Enter maximum attempts"
               />
               <p className="text-xs text-gray-500 mt-1">Number of times a student can attempt this exam</p>
             </div>
@@ -1047,16 +1117,17 @@ const CreateQuiz = () => {
               <input
                 type="number"
                 value={quizData.totalMarks}
-                onChange={(e) => setQuizData({ ...quizData, totalMarks: parseInt(e.target.value) || 0 })}
+                onChange={(e) => setQuizData({ ...quizData, totalMarks: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                 min="0"
+                placeholder="Enter total marks"
               />
               <p className="text-xs text-gray-500 mt-1">Total marks for this exam</p>
             </div>
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Schedule Date & Time (Optional)
+                Start Date & Time (Optional)
               </label>
               <input
                 type="datetime-local"
@@ -1065,6 +1136,226 @@ const CreateQuiz = () => {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
               />
             </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                End Date & Time (Optional)
+              </label>
+              <input
+                type="datetime-local"
+                value={quizData.endTime}
+                onChange={(e) => setQuizData({ ...quizData, endTime: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Eligibility Section */}
+          <div className="bg-white rounded-xl p-6 border-2 border-purple-100 shadow-sm">
+            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-purple-100">
+              <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-blue-500 rounded-lg flex items-center justify-center">
+                <Users className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Eligibility & Visibility Settings
+                </h3>
+                <p className="text-sm text-gray-500">Control who can see and attempt this exam</p>
+              </div>
+            </div>
+            
+            {/* Common Exam Toggle - Prominent */}
+            <div className="mb-6 p-4 bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg border border-purple-200">
+              <label className="flex items-start space-x-3 cursor-pointer group">
+                <div className="flex items-center h-6">
+                  <input
+                    type="checkbox"
+                    checked={quizData.isCommonExam}
+                    onChange={(e) => setQuizData({ ...quizData, isCommonExam: e.target.checked })}
+                    className="w-5 h-5 text-purple-600 border-gray-300 rounded focus:ring-purple-500 focus:ring-2"
+                  />
+                </div>
+                <div className="flex-1">
+                  <span className="text-sm font-semibold text-gray-900 group-hover:text-purple-600 transition-colors">
+                    🌐 Common Exam (Visible to All Students)
+                  </span>
+                  <p className="text-xs text-gray-600 mt-1">
+                    When enabled, this exam will be visible to all students regardless of age, class, batch, or level filters below
+                  </p>
+                </div>
+              </label>
+            </div>
+
+            {/* Show filters only when Common Exam is NOT checked */}
+            {!quizData.isCommonExam && (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Age Range Section */}
+                  <div className="md:col-span-2">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                        <span className="text-blue-600 text-sm font-bold">📅</span>
+                      </div>
+                      <h4 className="text-sm font-semibold text-gray-700">Age Range Filter</h4>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Minimum Age
+                        </label>
+                        <input
+                          type="number"
+                          value={quizData.minAge}
+                          onChange={(e) => setQuizData({ ...quizData, minAge: e.target.value })}
+                          className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                          min="5"
+                          max="100"
+                          placeholder="e.g., 12"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Maximum Age
+                        </label>
+                        <input
+                          type="number"
+                          value={quizData.maxAge}
+                          onChange={(e) => setQuizData({ ...quizData, maxAge: e.target.value })}
+                          className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                          min="5"
+                          max="100"
+                          placeholder="e.g., 16"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Allowed Classes */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                        <span className="text-green-600 text-sm font-bold">📚</span>
+                      </div>
+                      <h4 className="text-sm font-semibold text-gray-700">Allowed Classes</h4>
+                    </div>
+                    <select
+                      multiple
+                      value={quizData.allowedClasses}
+                      onChange={(e) => {
+                        const selected = Array.from(e.target.selectedOptions, option => option.value)
+                        setQuizData({ ...quizData, allowedClasses: selected })
+                      }}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                      size="5"
+                    >
+                      {classes.length === 0 ? (
+                        <option disabled>No classes available</option>
+                      ) : (
+                        classes.map(cls => (
+                          <option key={cls._id} value={cls._id} className="py-2">
+                            {cls.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                    <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                      <span className="font-medium">💡 Tip:</span> Hold Ctrl (Windows) or Cmd (Mac) to select multiple
+                    </p>
+                  </div>
+
+                  {/* Batches */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
+                        <span className="text-orange-600 text-sm font-bold">📦</span>
+                      </div>
+                      <h4 className="text-sm font-semibold text-gray-700">Batches</h4>
+                    </div>
+                    <select
+                      multiple
+                      value={quizData.batches}
+                      onChange={(e) => {
+                        const selected = Array.from(e.target.selectedOptions, option => option.value)
+                        setQuizData({ ...quizData, batches: selected })
+                      }}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                      size="5"
+                    >
+                      {batches.length === 0 ? (
+                        <option disabled>No batches available</option>
+                      ) : (
+                        batches.map(batch => (
+                          <option key={batch._id} value={batch._id} className="py-2">
+                            {batch.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                    <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                      <span className="font-medium">💡 Tip:</span> Hold Ctrl (Windows) or Cmd (Mac) to select multiple
+                    </p>
+                  </div>
+
+                  {/* Level */}
+                  <div className="md:col-span-2">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
+                        <span className="text-purple-600 text-sm font-bold">📊</span>
+                      </div>
+                      <h4 className="text-sm font-semibold text-gray-700">Difficulty Level</h4>
+                    </div>
+                    <select
+                      value={quizData.level}
+                      onChange={(e) => setQuizData({ ...quizData, level: e.target.value })}
+                      className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition-all"
+                    >
+                      <option value="">Select Level (Optional)</option>
+                      {levels.map(level => (
+                        <option key={level._id} value={level._id}>
+                          {level.name}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-gray-500 mt-2">
+                      Choose the difficulty level for this exam (Beginner, Intermediate, Advanced, etc.)
+                    </p>
+                  </div>
+                </div>
+
+                {/* Summary Info */}
+                {(quizData.allowedClasses.length > 0 || quizData.batches.length > 0 || quizData.level || quizData.minAge || quizData.maxAge) && (
+                  <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                    <p className="text-sm font-medium text-blue-900 mb-2">📋 Eligibility Summary:</p>
+                    <ul className="text-xs text-blue-700 space-y-1">
+                      {quizData.minAge && <li>✓ Minimum age: {quizData.minAge} years</li>}
+                      {quizData.maxAge && <li>✓ Maximum age: {quizData.maxAge} years</li>}
+                      {quizData.allowedClasses.length > 0 && <li>✓ {quizData.allowedClasses.length} class(es) selected</li>}
+                      {quizData.batches.length > 0 && <li>✓ {quizData.batches.length} batch(es) selected</li>}
+                      {quizData.level && <li>✓ Difficulty level set</li>}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Show message when Common Exam is checked */}
+            {quizData.isCommonExam && (
+              <div className="p-6 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border-2 border-green-200 text-center">
+                <div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <span className="text-3xl">✓</span>
+                </div>
+                <h4 className="text-lg font-semibold text-green-900 mb-2">
+                  Common Exam Mode Enabled
+                </h4>
+                <p className="text-sm text-green-700">
+                  This exam will be visible to all students. No additional filters are needed.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
@@ -1091,20 +1382,20 @@ const CreateQuiz = () => {
                 <input
                   type="number"
                   value={quizData.totalLevels}
-                  onChange={(e) => setQuizData({ ...quizData, totalLevels: parseInt(e.target.value) || 1 })}
+                  onChange={(e) => setQuizData({ ...quizData, totalLevels: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                   min="1"
-                  max="10"
+                  placeholder="Enter total levels"
                   required={quizData.levelsEnabled}
                 />
-                <p className="text-xs text-gray-500 mt-1">Number of levels in this quiz (1-10)</p>
+                <p className="text-xs text-gray-500 mt-1">Number of levels in this quiz</p>
               </div>
             )}
           </div>
         </div>
 
         {/* Summary */}
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 sm:p-6 card-shadow border border-blue-100">
+        {/* <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 sm:p-6 card-shadow border border-blue-100">
           <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4 flex items-center gap-2">
             <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600" />
             Quiz Summary
@@ -1132,7 +1423,7 @@ const CreateQuiz = () => {
               <p className="text-xs sm:text-sm text-gray-600">Entry Fee</p>
             </div>
           </div>
-        </div>
+        </div> */}
       </form>
 
       {/* Success Modal */}

@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { 
+import {
   ArrowLeft,
-  Search, 
-  Filter, 
-  Download, 
+  Search,
+  Filter,
+  Download,
   RefreshCw,
   Eye,
   Users,
@@ -19,13 +19,13 @@ import {
   FileQuestion
 } from 'lucide-react'
 
-const API_BASE_URL = 'https://a2.onetradebot.com/api'
+const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const ExamSubmissions = () => {
   const { examId } = useParams()
   const navigate = useNavigate()
   const token = localStorage.getItem('accessToken')
-  
+
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -64,7 +64,7 @@ const ExamSubmissions = () => {
       const res = await fetch(`${API_BASE_URL}/exam/by-exam/${examId}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      
+
       if (res.ok) {
         const data = await res.json()
         setSubmissions(data)
@@ -106,48 +106,48 @@ const ExamSubmissions = () => {
 
   const filteredSubmissions = submissions.filter(submission => {
     const matchesSearch = submission.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         submission.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
+      submission.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesStatus = statusFilter === 'all' || submission.status === statusFilter
     return matchesSearch && matchesStatus
   })
 
   const stats = [
-    { 
-      title: 'Total Submissions', 
-      value: submissions.length.toString(), 
-      change: `${submissions.length} students`, 
-      color: 'bg-blue-500', 
-      icon: Users 
+    {
+      title: 'Total Submissions',
+      value: submissions.length.toString(),
+      change: `${submissions.length} students`,
+      color: 'bg-blue-500',
+      icon: Users
     },
-    { 
-      title: 'Completed', 
-      value: submissions.filter(s => s.status === 'submitted').length.toString(), 
-      change: `${submissions.length > 0 ? Math.round((submissions.filter(s => s.status === 'submitted').length / submissions.length) * 100) : 0}% submitted`, 
-      color: 'bg-green-500', 
-      icon: CheckCircle 
+    {
+      title: 'Completed',
+      value: submissions.filter(s => s.status === 'submitted').length.toString(),
+      change: `${submissions.length > 0 ? Math.round((submissions.filter(s => s.status === 'submitted').length / submissions.length) * 100) : 0}% submitted`,
+      color: 'bg-green-500',
+      icon: CheckCircle
     },
-    { 
-      title: 'Total Questions', 
-      value: examDetails?.questions?.length?.toString() || '0', 
-      change: `${examDetails?.questions?.length || 0} questions`, 
-      color: 'bg-yellow-500', 
-      icon: Clock 
+    {
+      title: 'Total Questions',
+      value: examDetails?.questions?.length?.toString() || '0',
+      change: `${examDetails?.questions?.length || 0} questions`,
+      color: 'bg-yellow-500',
+      icon: Clock
     },
-    { 
-      title: 'Average Score', 
-      value: submissions.length > 0 
+    {
+      title: 'Average Score',
+      value: submissions.length > 0
         ? Math.round(
-            submissions.reduce((sum, s) => {
-              const correctCount = s.answers?.filter(answer => 
-                answer.answer === answer.question?.correctAnswer
-              ).length || 0
-              return sum + correctCount
-            }, 0) / submissions.length
-          ).toString() 
-        : '0', 
-      change: `Out of ${submissions.length > 0 && submissions[0]?.answers?.length ? submissions[0].answers.length : examDetails?.questions?.length || 0}`, 
-      color: 'bg-purple-500', 
-      icon: Award 
+          submissions.reduce((sum, s) => {
+            const correctCount = s.answers?.filter(answer =>
+              answer.answer === answer.question?.correctAnswer
+            ).length || 0
+            return sum + correctCount
+          }, 0) / submissions.length
+        ).toString()
+        : '0',
+      change: `Out of ${submissions.length > 0 && submissions[0]?.answers?.length ? submissions[0].answers.length : examDetails?.questions?.length || 0}`,
+      color: 'bg-purple-500',
+      icon: Award
     }
   ]
 
@@ -155,13 +155,13 @@ const ExamSubmissions = () => {
     if (!submission) return null
 
     // Calculate correct answers dynamically
-    const correctAnswersCount = submission.answers?.filter(answer => 
+    const correctAnswersCount = submission.answers?.filter(answer =>
       answer.answer === answer.question?.correctAnswer
     ).length || 0
-    
+
     const totalQuestions = submission.answers?.length || 0
-    const percentage = totalQuestions > 0 
-      ? Math.round((correctAnswersCount / totalQuestions) * 100) 
+    const percentage = totalQuestions > 0
+      ? Math.round((correctAnswersCount / totalQuestions) * 100)
       : 0
     const gradeInfo = getGradeBadge(percentage)
 
@@ -179,7 +179,7 @@ const ExamSubmissions = () => {
               </button>
             </div>
           </div>
-          
+
           <div className="p-6 space-y-6">
             {/* Student Info */}
             <div className="bg-gray-50 rounded-lg p-4">
@@ -256,7 +256,7 @@ const ExamSubmissions = () => {
             )}
 
             <div className="flex space-x-3 pt-4 border-t border-gray-200">
-              <button 
+              <button
                 onClick={onClose}
                 className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
               >
@@ -288,7 +288,7 @@ const ExamSubmissions = () => {
           </p>
         </div>
         <div className="flex flex-col space-y-2 sm:flex-row sm:space-y-0 sm:space-x-3">
-          <button 
+          <button
             onClick={() => fetchSubmissions()}
             disabled={loading}
             className="flex items-center justify-center space-x-2 px-3 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors text-sm disabled:opacity-50"
@@ -402,16 +402,16 @@ const ExamSubmissions = () => {
               <tbody className="divide-y divide-gray-200">
                 {filteredSubmissions.map((submission) => {
                   // Calculate correct answers from answers array
-                  const correctAnswersCount = submission.answers?.filter(answer => 
+                  const correctAnswersCount = submission.answers?.filter(answer =>
                     answer.answer === answer.question?.correctAnswer
                   ).length || 0
-                  
+
                   const totalQuestions = submission.answers?.length || 0
-                  const percentage = totalQuestions > 0 
-                    ? Math.round((correctAnswersCount / totalQuestions) * 100) 
+                  const percentage = totalQuestions > 0
+                    ? Math.round((correctAnswersCount / totalQuestions) * 100)
                     : 0
                   const gradeInfo = getGradeBadge(percentage)
-                  
+
                   return (
                     <tr key={submission._id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-4 py-3">
@@ -478,9 +478,9 @@ const ExamSubmissions = () => {
 
       {/* Submission Details Modal */}
       {showModal && (
-        <SubmissionDetailsModal 
-          submission={selectedSubmission} 
-          onClose={() => { setShowModal(false); setSelectedSubmission(null); }} 
+        <SubmissionDetailsModal
+          submission={selectedSubmission}
+          onClose={() => { setShowModal(false); setSelectedSubmission(null); }}
         />
       )}
 
@@ -494,15 +494,15 @@ const ExamSubmissions = () => {
                   <h3 className="text-xl font-semibold text-gray-900">Attempted Questions</h3>
                   <p className="text-sm text-gray-600 mt-1">{selectedAnswers.user?.name} - {selectedAnswers.user?.email}</p>
                 </div>
-                <button 
-                  onClick={() => { setShowQuestionsModal(false); setSelectedAnswers(null); }} 
+                <button
+                  onClick={() => { setShowQuestionsModal(false); setSelectedAnswers(null); }}
                   className="text-gray-400 hover:text-gray-600"
                 >
                   <XCircle className="w-6 h-6" />
                 </button>
               </div>
             </div>
-            
+
             <div className="p-6">
               {/* Stats Summary */}
               <div className="grid grid-cols-3 gap-4 mb-6">
@@ -514,7 +514,7 @@ const ExamSubmissions = () => {
                 <div className="bg-green-50 rounded-lg p-4 text-center">
                   <Award className="w-6 h-6 text-green-600 mx-auto mb-2" />
                   <p className="text-2xl font-bold text-gray-900">
-                    {selectedAnswers.answers?.filter(answer => 
+                    {selectedAnswers.answers?.filter(answer =>
                       answer.answer === answer.question?.correctAnswer
                     ).length || 0}
                   </p>
@@ -536,7 +536,7 @@ const ExamSubmissions = () => {
                   selectedAnswers.answers.map((answer, index) => {
                     // Check if answer is correct
                     const isCorrect = answer.answer === answer.question?.correctAnswer
-                    
+
                     return (
                       <div key={answer._id || index} className="border border-gray-200 rounded-lg p-4 hover:border-blue-300 transition-colors">
                         <div className="flex items-start space-x-3">
@@ -558,13 +558,12 @@ const ExamSubmissions = () => {
                                 <p className="text-sm font-medium text-gray-500 mb-2">Options:</p>
                                 <div className="space-y-1">
                                   {answer.question.options.map((option, optIndex) => (
-                                    <div 
-                                      key={optIndex} 
-                                      className={`p-2 rounded-lg border ${
-                                        option === answer.answer 
-                                          ? 'border-blue-500 bg-blue-50' 
-                                          : 'border-gray-200 bg-white'
-                                      }`}
+                                    <div
+                                      key={optIndex}
+                                      className={`p-2 rounded-lg border ${option === answer.answer
+                                        ? 'border-blue-500 bg-blue-50'
+                                        : 'border-gray-200 bg-white'
+                                        }`}
                                     >
                                       <span className="text-sm text-gray-700">{option}</span>
                                     </div>
@@ -623,7 +622,7 @@ const ExamSubmissions = () => {
 
               {/* Close Button */}
               <div className="mt-6 pt-4 border-t border-gray-200">
-                <button 
+                <button
                   onClick={() => { setShowQuestionsModal(false); setSelectedAnswers(null); }}
                   className="w-full px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors font-medium"
                 >

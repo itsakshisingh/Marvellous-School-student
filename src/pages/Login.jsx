@@ -22,7 +22,7 @@ const Login = () => {
     setError('')
 
     try {
-      const response = await fetch('https://a2.onetradebot.com/api/auth/login', {
+      const response = await fetch('https://marv.bhoomi.cloud/api/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -74,10 +74,17 @@ const Login = () => {
           console.log('Manager logged in, navigating to add-teacher')
           navigate('/add-teacher')
         } else if (userData.role === 'student' || userData.role === 'user') {
+          // TEMPORARILY COMMENTED OUT - Enrollment check disabled for production
+          // Directly navigate to dashboard without enrollment check
+          console.log('Student logged in, navigating directly to dashboard')
+          localStorage.setItem('isEnrolled', 'true')
+          navigate('/dashboard')
+          
+          /* ENROLLMENT CHECK - COMMENTED OUT FOR PRODUCTION
           // Check if student is already enrolled before redirecting
           console.log('Student logged in, checking enrollment status...')
           try {
-            const enrollmentResponse = await fetch('https://a2.onetradebot.com/api/enrollment-plans', {
+            const enrollmentResponse = await fetch('https://marv.bhoomi.cloud/api/enrollment-plans', {
               headers: {
                 'Authorization': `Bearer ${data.accessToken}`
               }
@@ -113,6 +120,7 @@ const Login = () => {
             console.error('Error checking enrollment:', enrollErr)
             navigate('/enrollment')
           }
+          */
         } else {
           console.log('User logged in, navigating to dashboard')
           navigate('/dashboard')
