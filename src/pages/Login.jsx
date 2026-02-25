@@ -74,11 +74,53 @@ const Login = () => {
           console.log('Manager logged in, navigating to add-teacher')
           navigate('/add-teacher')
         } else if (userData.role === 'student' || userData.role === 'user') {
+          // Check if student has set preferences
+          console.log('Student logged in, checking preferences...')
+          try {
+            const preferencesResponse = await fetch('https://marv.bhoomi.cloud/api/students/preferences', {
+              headers: {
+                'Authorization': `Bearer ${data.accessToken}`
+              }
+            })
+
+            if (preferencesResponse.ok) {
+              const preferencesData = await preferencesResponse.json()
+              
+              // Check if preferences exist and have at least one selection
+              const hasPreferences = preferencesData && (
+                (preferencesData.categories && preferencesData.categories.length > 0) ||
+                (preferencesData.subCategories && preferencesData.subCategories.length > 0) ||
+                (preferencesData.subjects && preferencesData.subjects.length > 0)
+              )
+
+              if (hasPreferences) {
+                console.log('✅ Student has preferences, navigating to dashboard')
+                localStorage.setItem('hasPreferences', 'true')
+                navigate('/dashboard')
+              } else {
+                console.log('❌ Student has no preferences, navigating to preferences setup')
+                localStorage.setItem('hasPreferences', 'false')
+                navigate('/preferences-setup')
+              }
+            } else {
+              // If preferences don't exist, go to setup
+              console.log('No preferences found, navigating to preferences setup')
+              localStorage.setItem('hasPreferences', 'false')
+              navigate('/preferences-setup')
+            }
+          } catch (prefErr) {
+            console.error('Error checking preferences:', prefErr)
+            // On error, go to preferences setup as fallback
+            navigate('/preferences-setup')
+          }
+          
+          /* OLD CODE - ENROLLMENT CHECK
           // TEMPORARILY COMMENTED OUT - Enrollment check disabled for production
           // Directly navigate to dashboard without enrollment check
           console.log('Student logged in, navigating directly to dashboard')
           localStorage.setItem('isEnrolled', 'true')
           navigate('/dashboard')
+          */
           
           /* ENROLLMENT CHECK - COMMENTED OUT FOR PRODUCTION
           // Check if student is already enrolled before redirecting

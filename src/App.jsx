@@ -26,6 +26,7 @@ import QuestionBank from './pages/QuestionBank'
 import Questions from './pages/Questions'
 import QuizApprovals from './pages/QuizApprovals'
 import Register from './pages/Register'
+import PreferencesSetup from './pages/PreferencesSetup'
 import Results from './pages/Results'
 import Rewards from './pages/Rewards'
 import Settings from './pages/Settings'
@@ -69,10 +70,11 @@ import Feedback from './pages/Feedback'
 // Bookmarks and Reports Pages
 import Bookmarks from './pages/Bookmarks'
 import ReportedQuestions from './pages/ReportedQuestions'
-// Batch, Level, Class Management Pages
+// Batch, Level, Class, Course Management Pages
 import ManageBatches from './pages/ManageBatches'
 import ManageLevels from './pages/ManageLevels'
 import ManageClasses from './pages/ManageClasses'
+import ManageCourses from './pages/ManageCourses'
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -228,6 +230,7 @@ function App() {
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/preferences-setup" element={<ProtectedRoute><PreferencesSetup /></ProtectedRoute>} />
 
             {/* Enrollment Route - Protected but no Layout */}
             <Route path="/enrollment" element={<ProtectedRoute><Enrollment /></ProtectedRoute>} />
@@ -250,10 +253,11 @@ function App() {
               <Route path="subjects" element={<Subjects />} />
               <Route path="exam-types" element={<ExamTypes />} />
               
-              {/* Batch, Level, Class Management Routes */}
+              {/* Batch, Level, Class, Course Management Routes */}
               <Route path="manage-batches" element={<ManageBatches />} />
               <Route path="manage-levels" element={<ManageLevels />} />
               <Route path="manage-classes" element={<ManageClasses />} />
+              <Route path="manage-courses" element={<ManageCourses />} />
               <Route path="pricing" element={<Pricing />} />
               <Route path="rewards" element={<Rewards />} />
               <Route path="payments" element={<Payments />} />

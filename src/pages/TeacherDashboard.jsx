@@ -8,6 +8,7 @@ import {
   DollarSign,
   Eye,
   FileText,
+  GraduationCap,
   Layers,
   Plus,
   RefreshCw,
@@ -378,6 +379,20 @@ const TeacherDashboard = () => {
         console.error('Error fetching classes count:', err)
       }
 
+      // Fetch Courses Count
+      let coursesCount = 0
+      try {
+        const coursesRes = await fetch(`${API_BASE_URL}/courses`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (coursesRes.ok) {
+          const coursesData = await coursesRes.json()
+          coursesCount = Array.isArray(coursesData) ? coursesData.length : 0
+        }
+      } catch (err) {
+        console.error('Error fetching courses count:', err)
+      }
+
       // Update counts with all data
       setDashboardCounts({
         teachers: teachersCount,
@@ -386,7 +401,8 @@ const TeacherDashboard = () => {
         categories: categoriesCount,
         batches: batchesCount,
         levels: levelsCount,
-        classes: classesCount
+        classes: classesCount,
+        courses: coursesCount
       })
 
       // Set recent quizzes and upcoming exams
@@ -988,10 +1004,10 @@ const TeacherDashboard = () => {
         </div>
       </div>
 
-      {/* Quick Actions - Batch, Level, Class Management */}
+      {/* Quick Actions - Batch, Level, Class, Course Management */}
       <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-100">
         <h3 className="text-lg font-semibold text-gray-900 mb-6">Quick Management</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <button
             onClick={() => navigate('/manage-batches')}
             className="p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl hover:shadow-md transition-all text-left group"
@@ -1032,6 +1048,20 @@ const TeacherDashboard = () => {
             </div>
             <h4 className="font-semibold text-gray-900 mb-1">Manage Classes</h4>
             <p className="text-sm text-gray-600">Organize academic classes and grades</p>
+          </button>
+
+          <button
+            onClick={() => navigate('/manage-courses')}
+            className="p-4 bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl hover:shadow-md transition-all text-left group"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="w-12 h-12 bg-orange-500 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                <GraduationCap className="w-6 h-6 text-white" />
+              </div>
+              <span className="text-2xl font-bold text-orange-600">{dashboardCounts.courses || 0}</span>
+            </div>
+            <h4 className="font-semibold text-gray-900 mb-1">Manage Courses</h4>
+            <p className="text-sm text-gray-600">Create courses with categories</p>
           </button>
         </div>
       </div>

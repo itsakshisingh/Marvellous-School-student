@@ -45,6 +45,7 @@ const CreateQuiz = () => {
   const [quizData, setQuizData] = useState({
     title: '',
     description: '',
+    instructions: '',
     category: '',
     subCategory: '',
     subject: '',
@@ -55,17 +56,22 @@ const CreateQuiz = () => {
     isMock: true,
     maxAttempts: '',
     showInstantResult: false,
-    levelsEnabled: true,
-    totalLevels: '',
+    freeAttempts: '',
+    attemptFee: '',
     startTime: '',
     endTime: '',
+    levelsEnabled: false,
+    totalLevels: 1,
     // New eligibility fields
     minAge: '',
     maxAge: '',
     allowedClasses: [],
     batches: [],
     level: '',
-    isCommonExam: false
+    isCommonExam: false,
+    // Proctoring fields
+    cameraRequired: false,
+    microphoneRequired: false
   })
 
   const [questions, setQuestions] = useState([
@@ -650,17 +656,23 @@ const CreateQuiz = () => {
           maxAttempts: parseInt(quizData.maxAttempts) || 1,
           totalMarks: parseInt(quizData.totalMarks) || 0,
           isMock: quizData.isMock,
-          levelsEnabled: quizData.levelsEnabled,
-          totalLevels: parseInt(quizData.totalLevels) || 0,
+          freeAttempts: parseInt(quizData.freeAttempts) || 0,
+          attemptFee: parseFloat(quizData.attemptFee) || 0,
           startTime: quizData.startTime,
           endTime: quizData.endTime,
+          instructions: quizData.instructions || undefined,
+          levelsEnabled: quizData.levelsEnabled,
+          totalLevels: quizData.levelsEnabled ? parseInt(quizData.totalLevels) || 1 : undefined,
           // New eligibility fields
           minAge: quizData.minAge ? parseInt(quizData.minAge) : undefined,
           maxAge: quizData.maxAge ? parseInt(quizData.maxAge) : undefined,
           allowedClasses: quizData.allowedClasses.length > 0 ? quizData.allowedClasses : undefined,
           batches: quizData.batches.length > 0 ? quizData.batches : undefined,
           level: quizData.level || undefined,
-          isCommonExam: quizData.isCommonExam
+          isCommonExam: quizData.isCommonExam,
+          // Proctoring fields
+          cameraRequired: quizData.cameraRequired,
+          microphoneRequired: quizData.microphoneRequired
         })
       })
 
@@ -782,9 +794,7 @@ const CreateQuiz = () => {
   }
 
   // Save as Draft
-  const handleSaveDraft = async (e) => {
-    e.preventDefault()
-
+  const handleSaveDraft = async () => {
     if (!quizData.title || !quizData.category) {
       alert('Please fill in at least Title and Category')
       return
@@ -827,9 +837,7 @@ const CreateQuiz = () => {
   }
 
   // Publish Quiz
-  const handlePublish = async (e) => {
-    e.preventDefault()
-
+  const handlePublish = async () => {
     // Validation
     if (!quizData.title || !quizData.category || !quizData.subCategory || !quizData.subject) {
       alert('Please fill in all required fields (Title, Category, SubCategory, Subject)')
@@ -943,28 +951,39 @@ const CreateQuiz = () => {
         </div>
       </div>
 
-      <form onSubmit={(e) => e.preventDefault()} className="space-y-6">{/* Quiz Settings */}
-        <div className="bg-white rounded-xl p-6 card-shadow">
-          <h2 className="text-lg font-semibold text-gray-900 mb-6">Quiz Settings</h2>
+      <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
+        {/* Basic Exam Details Section */}
+        <div className="bg-white rounded-xl p-6 card-shadow border-2 border-blue-100">
+          <div className="flex items-center gap-3 mb-6 pb-4 border-b border-blue-100">
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-lg flex items-center justify-center">
+              <Edit className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">Basic Exam Details</h2>
+              <p className="text-sm text-gray-500">Enter the fundamental information about your exam</p>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Quiz Title - Full Width */}
             <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Quiz Title *
+              <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                📝 Quiz Title *
               </label>
               <input
                 type="text"
                 value={quizData.title}
                 onChange={(e) => setQuizData({ ...quizData, title: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                placeholder="Enter quiz title"
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
+                placeholder="e.g., Mathematics Final Exam 2024"
                 required
               />
             </div>
 
+            {/* Category */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Category *
+              <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                📚 Category *
               </label>
               <select
                 value={quizData.category}
@@ -973,13 +992,12 @@ const CreateQuiz = () => {
                   setQuizData({ ...quizData, category: categoryId, subCategory: '', subject: '' })
                   setSubjects([])
                   if (categoryId) {
-                    // Fetch subcategories for this category
                     fetchSubCategoriesByCategory(categoryId)
                   } else {
                     setSubCategories([])
                   }
                 }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all bg-white"
                 required
               >
                 <option value="">Select category</option>
@@ -989,12 +1007,11 @@ const CreateQuiz = () => {
               </select>
             </div>
 
-            {/* SubCategory Field */}
+            {/* SubCategory */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                SubCategory * {!quizData.category && <span className="text-xs text-gray-500">(Select category first)</span>}
-                {quizData.category && subCategories.length === 0 && <span className="text-xs text-orange-500">(No subcategories available)</span>}
-                {subCategories.length > 0 && <span className="text-xs text-green-600">({subCategories.length} available)</span>}
+              <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                📂 SubCategory *
+                {!quizData.category && <span className="text-xs text-gray-500 font-normal">(Select category first)</span>}
               </label>
               <select
                 value={quizData.subCategory}
@@ -1007,7 +1024,9 @@ const CreateQuiz = () => {
                     setSubjects([])
                   }
                 }}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className={`w-full px-4 py-3 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all ${
+                  !quizData.category ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'
+                }`}
                 required
                 disabled={!quizData.category}
               >
@@ -1022,18 +1041,23 @@ const CreateQuiz = () => {
                   <option key={subCat._id} value={subCat._id}>{subCat.name}</option>
                 ))}
               </select>
+              {quizData.category && subCategories.length > 0 && (
+                <p className="text-xs text-green-600 mt-1">✓ {subCategories.length} subcategories available</p>
+              )}
             </div>
 
+            {/* Subject */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Subject * {(!quizData.category || !quizData.subCategory) && <span className="text-xs text-gray-500">(Select category and subcategory first)</span>}
-                {quizData.category && quizData.subCategory && subjects.length === 0 && <span className="text-xs text-orange-500">(No subjects available)</span>}
-                {subjects.length > 0 && <span className="text-xs text-green-600">({subjects.length} available)</span>}
+              <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                📖 Subject *
+                {(!quizData.category || !quizData.subCategory) && <span className="text-xs text-gray-500 font-normal">(Select category & subcategory first)</span>}
               </label>
               <select
                 value={quizData.subject}
                 onChange={(e) => setQuizData({ ...quizData, subject: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className={`w-full px-4 py-3 border-2 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all ${
+                  !quizData.category || !quizData.subCategory ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'
+                }`}
                 required
                 disabled={!quizData.category || !quizData.subCategory}
               >
@@ -1048,107 +1072,245 @@ const CreateQuiz = () => {
                   <option key={sub._id} value={sub._id}>{sub.name}</option>
                 ))}
               </select>
+              {quizData.category && quizData.subCategory && subjects.length > 0 && (
+                <p className="text-xs text-green-600 mt-1">✓ {subjects.length} subjects available</p>
+              )}
             </div>
 
+            {/* Duration */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Duration (minutes) *
+              <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                ⏱️ Duration (minutes) *
               </label>
               <input
                 type="number"
                 value={quizData.duration}
                 onChange={(e) => setQuizData({ ...quizData, duration: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
                 min="5"
                 max="300"
-                placeholder="Enter duration in minutes"
+                placeholder="e.g., 60"
                 required
               />
+              <p className="text-xs text-gray-500 mt-1">Recommended: 30-120 minutes</p>
             </div>
 
+            {/* Negative Marking */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Fee (₹)
-              </label>
-              <input
-                type="number"
-                value={quizData.fee}
-                onChange={(e) => setQuizData({ ...quizData, fee: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                min="0"
-                placeholder="Enter fee amount"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Negative Marking
+              <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                ➖ Negative Marking
               </label>
               <input
                 type="number"
                 value={quizData.negativeMarking}
                 onChange={(e) => setQuizData({ ...quizData, negativeMarking: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
                 min="0"
                 step="0.25"
-                placeholder="Enter negative marks"
+                placeholder="e.g., 0.25"
               />
+              <p className="text-xs text-gray-500 mt-1">Marks deducted for wrong answers (0 = no penalty)</p>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Maximum Attempts
+            {/* Exam Instructions - Full Width */}
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                📋 Exam Instructions
               </label>
-              <input
-                type="number"
-                value={quizData.maxAttempts}
-                onChange={(e) => setQuizData({ ...quizData, maxAttempts: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                min="1"
-                placeholder="Enter maximum attempts"
+              <textarea
+                value={quizData.instructions}
+                onChange={(e) => setQuizData({ ...quizData, instructions: e.target.value })}
+                className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-none"
+                rows="5"
+                placeholder="Enter exam instructions (optional - leave empty to use default instructions)"
               />
-              <p className="text-xs text-gray-500 mt-1">Number of times a student can attempt this exam</p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Total Marks
-              </label>
-              <input
-                type="number"
-                value={quizData.totalMarks}
-                onChange={(e) => setQuizData({ ...quizData, totalMarks: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                min="0"
-                placeholder="Enter total marks"
-              />
-              <p className="text-xs text-gray-500 mt-1">Total marks for this exam</p>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Start Date & Time (Optional)
-              </label>
-              <input
-                type="datetime-local"
-                value={quizData.startTime}
-                onChange={(e) => setQuizData({ ...quizData, startTime: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                End Date & Time (Optional)
-              </label>
-              <input
-                type="datetime-local"
-                value={quizData.endTime}
-                onChange={(e) => setQuizData({ ...quizData, endTime: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-              />
+              <p className="text-xs text-gray-500 mt-1">
+                💡 Optional - If left empty, default instructions will be used automatically
+              </p>
             </div>
           </div>
+        </div>
+
+            {/* Payment Model Selection */}
+            <div className="col-span-2 border-2 border-dashed border-gray-300 rounded-xl p-6 bg-gradient-to-br from-blue-50 to-purple-50">
+              <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                💳 Payment Configuration
+              </h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Choose one payment model for this exam:
+              </p>
+
+              {/* Option 1: One-time Fee */}
+              {(!quizData.maxAttempts || quizData.maxAttempts === '0' || quizData.maxAttempts === '1') && 
+               (!quizData.freeAttempts || quizData.freeAttempts === '0') && 
+               (!quizData.attemptFee || quizData.attemptFee === '0') && (
+                <div className="bg-white rounded-lg p-4 border-2 border-blue-300 shadow-sm">
+                  <div className="flex items-start gap-3 mb-3">
+                    <div className="w-8 h-8 bg-blue-500 text-white rounded-full flex items-center justify-center flex-shrink-0 font-bold">
+                      1
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-semibold text-gray-900 mb-1">One-Time Exam Fee</h4>
+                      <p className="text-xs text-gray-600 mb-3">
+                        Student pays once to access the exam (regardless of attempts)
+                      </p>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Exam Fee (₹)
+                        </label>
+                        <input
+                          type="number"
+                          value={quizData.fee}
+                          onChange={(e) => setQuizData({ ...quizData, fee: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          min="0"
+                          placeholder="Enter one-time fee (e.g., 100)"
+                        />
+                        <p className="text-xs text-gray-500 mt-1">💡 Leave as 0 for free exam</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="bg-blue-50 rounded p-2 text-xs text-blue-700">
+                    <strong>Example:</strong> Fee = ₹100 → Student pays ₹100 once, can attempt as per max attempts setting
+                  </div>
+                </div>
+              )}
+
+              {/* Option 2: Per-Attempt Fee Model */}
+              {(!quizData.fee || quizData.fee === '0') && (
+                <div className="bg-white rounded-lg p-4 border-2 border-green-300 shadow-sm">
+                  <div className="flex items-start gap-3 mb-3">
+                    <div className="w-8 h-8 bg-green-500 text-white rounded-full flex items-center justify-center flex-shrink-0 font-bold">
+                      2
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-semibold text-gray-900 mb-1">Per-Attempt Payment Model</h4>
+                      <p className="text-xs text-gray-600 mb-3">
+                        Flexible pricing: offer free attempts, then charge per attempt
+                      </p>
+                      
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Maximum Attempts
+                          </label>
+                          <input
+                            type="number"
+                            value={quizData.maxAttempts}
+                            onChange={(e) => setQuizData({ ...quizData, maxAttempts: e.target.value })}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none"
+                            min="1"
+                            placeholder="Enter maximum attempts (999 for unlimited)"
+                          />
+                          <p className="text-xs text-gray-500 mt-1">Total attempts allowed (999 = unlimited)</p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                              🎁 Free Attempts
+                            </label>
+                            <input
+                              type="number"
+                              value={quizData.freeAttempts}
+                              onChange={(e) => setQuizData({ ...quizData, freeAttempts: e.target.value })}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none"
+                              min="0"
+                              placeholder="e.g., 3"
+                            />
+                            <p className="text-xs text-gray-500 mt-1">Free attempts count</p>
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                              💵 Attempt Fee (₹)
+                            </label>
+                            <input
+                              type="number"
+                              value={quizData.attemptFee}
+                              onChange={(e) => setQuizData({ ...quizData, attemptFee: e.target.value })}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none"
+                              min="0"
+                              placeholder="e.g., 50"
+                            />
+                            <p className="text-xs text-gray-500 mt-1">Fee per paid attempt</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="bg-green-50 rounded p-2 text-xs text-green-700 space-y-1">
+                    <div><strong>Example 1:</strong> Free=3, Fee=₹50, Max=999 → First 3 free, then ₹50 per attempt</div>
+                    <div><strong>Example 2:</strong> Free=0, Fee=₹100, Max=999 → All attempts cost ₹100 each</div>
+                    <div><strong>Example 3:</strong> Free=5, Fee=₹0, Max=5 → 5 free attempts, no more allowed</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Info message when switching */}
+              {quizData.fee && quizData.fee !== '0' && (
+                <div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-xs text-yellow-800">
+                  ℹ️ <strong>One-time fee model active.</strong> To use per-attempt pricing, set fee to 0 first.
+                </div>
+              )}
+              {(quizData.maxAttempts && quizData.maxAttempts !== '0' && quizData.maxAttempts !== '1') || 
+               (quizData.freeAttempts && quizData.freeAttempts !== '0') || 
+               (quizData.attemptFee && quizData.attemptFee !== '0') ? (
+                <div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-xs text-yellow-800">
+                  ℹ️ <strong>Per-attempt model active.</strong> To use one-time fee, clear all attempt fields first.
+                </div>
+              ) : null}
+            </div>
+
+            {/* Exam Configuration Section */}
+            <div className="col-span-2 border-2 border-indigo-100 rounded-xl p-5 bg-gradient-to-br from-indigo-50 to-blue-50">
+              <h3 className="text-base font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                ⚙️ Exam Configuration
+              </h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    📊 Total Marks
+                  </label>
+                  <input
+                    type="number"
+                    value={quizData.totalMarks}
+                    onChange={(e) => setQuizData({ ...quizData, totalMarks: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none bg-white"
+                    min="0"
+                    placeholder="e.g., 100"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Total marks for this exam</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    📅 Start Date & Time
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={quizData.startTime}
+                    onChange={(e) => setQuizData({ ...quizData, startTime: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none bg-white"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">When exam becomes available (optional)</p>
+                </div>
+
+                <div className="col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    🏁 End Date & Time
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={quizData.endTime}
+                    onChange={(e) => setQuizData({ ...quizData, endTime: e.target.value })}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none bg-white"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">When exam closes (optional)</p>
+                </div>
+              </div>
+            </div>
 
           {/* Eligibility Section */}
           <div className="bg-white rounded-xl p-6 border-2 border-purple-100 shadow-sm">
@@ -1163,7 +1325,6 @@ const CreateQuiz = () => {
                 <p className="text-sm text-gray-500">Control who can see and attempt this exam</p>
               </div>
             </div>
-            
             {/* Common Exam Toggle - Prominent */}
             <div className="mb-6 p-4 bg-gradient-to-r from-purple-50 to-blue-50 rounded-lg border border-purple-200">
               <label className="flex items-start space-x-3 cursor-pointer group">
@@ -1171,7 +1332,16 @@ const CreateQuiz = () => {
                   <input
                     type="checkbox"
                     checked={quizData.isCommonExam}
-                    onChange={(e) => setQuizData({ ...quizData, isCommonExam: e.target.checked })}
+                    onChange={(e) => {
+                      const isChecked = e.target.checked
+                      setQuizData({ 
+                        ...quizData, 
+                        isCommonExam: isChecked,
+                        // Disable camera and mic when common exam is enabled
+                        cameraRequired: isChecked ? false : quizData.cameraRequired,
+                        microphoneRequired: isChecked ? false : quizData.microphoneRequired
+                      })
+                    }}
                     className="w-5 h-5 text-purple-600 border-gray-300 rounded focus:ring-purple-500 focus:ring-2"
                   />
                 </div>
@@ -1355,44 +1525,64 @@ const CreateQuiz = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
-                Enable Levels
-              </label>
-              <div className="flex items-center space-x-3">
-                <label className="flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={quizData.levelsEnabled}
-                    onChange={(e) => setQuizData({ ...quizData, levelsEnabled: e.target.checked })}
-                    className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
-                  />
-                  <span className="ml-2 text-sm text-gray-700">Enable multi-level quiz</span>
-                </label>
+          {/* Proctoring Settings - Only show when NOT Common Exam */}
+          {!quizData.isCommonExam && (
+            <div className="bg-gradient-to-r from-red-50 to-orange-50 rounded-xl p-6 border-2 border-red-200">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 bg-red-500 rounded-lg flex items-center justify-center">
+                  <span className="text-white text-xl">🎥</span>
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900">Proctoring Settings</h3>
+                  <p className="text-sm text-gray-600">Enable camera and microphone monitoring during exam</p>
+                </div>
               </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-white rounded-lg p-4 border border-red-200">
+                  <label className="flex items-start cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={quizData.cameraRequired}
+                      onChange={(e) => setQuizData({ ...quizData, cameraRequired: e.target.checked })}
+                      className="w-5 h-5 text-red-600 border-gray-300 rounded focus:ring-2 focus:ring-red-500 mt-0.5"
+                    />
+                    <div className="ml-3">
+                      <span className="text-sm font-semibold text-gray-900">Camera Required</span>
+                      <p className="text-xs text-gray-600 mt-1">Students must enable camera during exam</p>
+                    </div>
+                  </label>
+                </div>
+
+                <div className="bg-white rounded-lg p-4 border border-red-200">
+                  <label className="flex items-start cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={quizData.microphoneRequired}
+                      onChange={(e) => setQuizData({ ...quizData, microphoneRequired: e.target.checked })}
+                      className="w-5 h-5 text-red-600 border-gray-300 rounded focus:ring-2 focus:ring-red-500 mt-0.5"
+                    />
+                    <div className="ml-3">
+                      <span className="text-sm font-semibold text-gray-900">Microphone Required</span>
+                      <p className="text-xs text-gray-600 mt-1">Students must enable microphone during exam</p>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {(quizData.cameraRequired || quizData.microphoneRequired) && (
+                <div className="mt-4 p-3 bg-yellow-50 rounded-lg border border-yellow-200">
+                  <p className="text-xs text-yellow-800 flex items-start gap-2">
+                    <span className="text-base">⚠️</span>
+                    <span>
+                      <strong>Note:</strong> Proctoring will be enabled for this exam. Students will need to grant camera
+                      {quizData.microphoneRequired && ' and microphone'} permissions to take this exam.
+                    </span>
+                  </p>
+                </div>
+              )}
             </div>
-
-            {quizData.levelsEnabled && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Total Levels *
-                </label>
-                <input
-                  type="number"
-                  value={quizData.totalLevels}
-                  onChange={(e) => setQuizData({ ...quizData, totalLevels: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                  min="1"
-                  placeholder="Enter total levels"
-                  required={quizData.levelsEnabled}
-                />
-                <p className="text-xs text-gray-500 mt-1">Number of levels in this quiz</p>
-              </div>
-            )}
-          </div>
-        </div>
+          )}
 
         {/* Summary */}
         {/* <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4 sm:p-6 card-shadow border border-blue-100">

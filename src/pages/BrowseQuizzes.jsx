@@ -191,8 +191,24 @@ const BrowseQuizzes = () => {
           const savedFilters = localStorage.getItem('studentFilters')
           if (savedFilters) {
             try {
-              filters = JSON.parse(savedFilters)
-              console.log('📦 Loaded saved filters from localStorage:', filters)
+              const parsedFilters = JSON.parse(savedFilters)
+              console.log('📦 Loaded saved filters from localStorage:', parsedFilters)
+              
+              // Separate commonExams from other filters
+              if (parsedFilters.commonExams) {
+                commonExams = true
+                console.log('🌐 Common exams preference detected')
+              }
+              
+              // Check if there are other filters too
+              if (parsedFilters.level || parsedFilters.class || parsedFilters.batch) {
+                filters = {
+                  level: parsedFilters.level,
+                  class: parsedFilters.class,
+                  batch: parsedFilters.batch
+                }
+                console.log('🔍 Additional filters detected:', filters)
+              }
             } catch (err) {
               console.error('Error parsing saved filters:', err)
             }
@@ -200,55 +216,205 @@ const BrowseQuizzes = () => {
         }
 
         let apiUrl = `${API_BASE_URL}/exams/`
-        let fetchUrl = ''
+        let allExams = []
+        const fetchPromises = []
 
+        // Fetch common exams if selected
         if (commonExams) {
-          // Fetch common exams
           console.log('🌐 Fetching common exams...')
-          fetchUrl = `${apiUrl}filter-selection?type=common`
-        } else if (filters && (filters.level || filters.class || filters.batch)) {
-          // Fetch filtered exams based on class, batch, level
+          const commonUrl = `${apiUrl}filter-selection?type=common`
+          console.log('📡 Fetching from:', commonUrl)
+          fetchPromises.push(
+            fetch(commonUrl, {
+              headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              }
+            }).then(async r => {
+              if (r.ok) {
+                const data = await r.json()
+                return Array.isArray(data) ? data : data.exams || []
+              }
+              return []
+            })
+          )
+        }
+
+        // Fetch filtered exams if filters are present
+        if (filters && (filters.level || filters.class || filters.batch)) {
           console.log('🔍 Fetching filtered exams with:', filters)
           
-          // For now, use the first available filter (you can enhance this to combine multiple filters)
+          // Fetch by Level
           if (filters.level) {
-            fetchUrl = `${apiUrl}filter-selection?levelId=${filters.level}`
-          } else if (filters.class) {
-            fetchUrl = `${apiUrl}filter-selection?type=class&classId=${filters.class}`
-          } else if (filters.batch) {
-            fetchUrl = `${apiUrl}filter-selection?type=batch&batchId=${filters.batch}`
+            const levelUrl = `${apiUrl}filter-selection?levelId=${filters.level}`
+            console.log('📡 Fetching level exams:', levelUrl)
+            fetchPromises.push(
+              fetch(levelUrl, {
+                headers: {
+                  'Authorization': `Bearer ${token}`,
+                  'Content-Type': 'application/json'
+                }
+              }).then(async r => {
+                if (r.ok) {
+                  const data = await r.json()
+                  return Array.isArray(data) ? data : data.exams || []
+                }
+                return []
+              })
+            )
           }
+          
+          // Fetch by Class
+          if (filters.class) {
+            const classUrl = `${apiUrl}filter-selection?type=class&classId=${filters.class}`
+            console.log('📡 Fetching class exams:', classUrl)
+            fetchPromises.push(
+              fetch(classUrl, {
+                headers: {
+                  'Authorization': `Bearer ${token}`,
+                  'Content-Type': 'application/json'
+                }
+              }).then(async r => {
+                if (r.ok) {
+                  const data = await r.json()
+                  return Array.isArray(data) ? data : data.exams || []
+                }
+                return []
+              })
+            )
+          }
+          
+          // Fetch by Batch
+          if (filters.batch) {
+            const batchUrl = `${apiUrl}filter-selection?type=batch&batchId=${filters.batch}`
+            console.log('📡 Fetching batch exams:', batchUrl)
+            fetchPromises.push(
+              fetch(batchUrl, {
+                headers: {
+                  'Authorization': `Bearer ${token}`,
+                  'Content-Type': 'application/json'
+                }
+              }).then(async r => {
+                if (r.ok) {
+                  const data = await r.json()
+                  return Array.isArray(data) ? data : data.exams || []
+                }
+                return []
+              })
+            )
+          }
+        }
+
+        // If we have any API calls to make
+        if (fetchPromises.length > 0) {
+          // Wait for all API calls to complete
+          const results = await Promise.all(fetchPromises)
+          console.log('📡 All API responses received:', results.map(r => r.length))
+          
+          // Combine all results
+          const combinedExams = []
+          results.forEach(examArray => {
+            if (Array.isArray(examArray)) {
+              combinedExams.push(...examArray)
+            }
+          })
+          
+          console.log('📊 Combined exams count:', combinedExams.length)
+          
+          // If we have both common exams and filters:
+          // - If commonExams is selected WITH filters, we want UNION (show both)
+          // - If only filters (no commonExams), we want INTERSECTION (must match all)
+          
+          if (commonExams && filters && (filters.level || filters.class || filters.batch)) {
+            // UNION: Show both common exams AND filtered exams
+            console.log('📊 Using UNION logic (common exams + filtered exams)')
+            const uniqueExams = new Map()
+            combinedExams.forEach(exam => {
+              const examId = exam._id || exam.id
+              if (!uniqueExams.has(examId)) {
+                uniqueExams.set(examId, exam)
+              }
+            })
+            allExams = Array.from(uniqueExams.values())
+            console.log('📊 Total unique exams (UNION):', allExams.length)
+            
+          } else if (filters && (filters.level || filters.class || filters.batch) && !commonExams) {
+            // INTERSECTION: Show only exams that match ALL selected filters
+            console.log('📊 Using INTERSECTION logic (must match ALL filters)')
+            
+            // Count how many filters we have
+            const filterCount = [filters.level, filters.class, filters.batch].filter(Boolean).length
+            console.log('📊 Number of active filters:', filterCount)
+            
+            // Count occurrences of each exam ID
+            const examOccurrences = {}
+            combinedExams.forEach(exam => {
+              const examId = exam._id || exam.id
+              examOccurrences[examId] = (examOccurrences[examId] || 0) + 1
+            })
+            
+            // Keep only exams that appear in ALL filter results
+            const filteredExamIds = Object.keys(examOccurrences).filter(
+              examId => examOccurrences[examId] >= filterCount
+            )
+            
+            console.log('📊 Exams matching ALL filters:', filteredExamIds.length)
+            
+            // Get unique exams that match all filters
+            const uniqueExams = new Map()
+            combinedExams.forEach(exam => {
+              const examId = exam._id || exam.id
+              if (filteredExamIds.includes(examId) && !uniqueExams.has(examId)) {
+                uniqueExams.set(examId, exam)
+              }
+            })
+            
+            allExams = Array.from(uniqueExams.values())
+            console.log('📊 Final exams after INTERSECTION:', allExams.length)
+            
+          } else if (commonExams && !filters) {
+            // Only common exams selected
+            console.log('📊 Showing only common exams')
+            const uniqueExams = new Map()
+            combinedExams.forEach(exam => {
+              const examId = exam._id || exam.id
+              if (!uniqueExams.has(examId)) {
+                uniqueExams.set(examId, exam)
+              }
+            })
+            allExams = Array.from(uniqueExams.values())
+          }
+          
         } else {
           // Default: fetch student's category-subcategory exams
           const timestamp = new Date().getTime()
           console.log('🔍 Fetching student exams from category-subcategory-exams API...')
-          fetchUrl = `${apiUrl}student/category-subcategory-exams?t=${timestamp}`
+          const fetchUrl = `${apiUrl}student/category-subcategory-exams?t=${timestamp}`
+          console.log('📡 Fetching from:', fetchUrl)
+
+          const response = await fetch(fetchUrl, {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          })
+
+          if (!response.ok) {
+            if (response.status === 401) {
+              localStorage.clear()
+              setError('Session expired. Please login again.')
+              setTimeout(() => window.location.href = '/login', 2000)
+              return
+            }
+            throw new Error(`Failed to fetch exams: ${response.status}`)
+          }
+
+          const examData = await response.json()
+          allExams = Array.isArray(examData) ? examData : examData.exams || []
         }
 
-        console.log('📡 Fetching from:', fetchUrl)
-
-        const response = await fetch(fetchUrl, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        })
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            localStorage.clear()
-            setError('Session expired. Please login again.')
-            setTimeout(() => window.location.href = '/login', 2000)
-            return
-          }
-          throw new Error(`Failed to fetch exams: ${response.status}`)
-        }
-
-        const examData = await response.json()
-        console.log('✅ Exams API response:', examData)
-        console.log('📊 Total exams returned:', Array.isArray(examData) ? examData.length : 0)
-
-        const exams = Array.isArray(examData) ? examData : examData.exams || []
+        console.log('✅ Final exams to display:', allExams.length)
+        const exams = allExams
 
         if (exams.length === 0) {
           setQuizzes([])
@@ -1017,8 +1183,42 @@ const BrowseQuizzes = () => {
               </span>
             )}
             {(() => {
-              // If it's a mock exam, show unlimited attempts
-              if (quiz.isMock) {
+              // Check if payment model is active (freeAttempts or attemptFee set)
+              const hasPaymentModel = (quiz.freeAttempts > 0 || quiz.attemptFee > 0)
+              
+              if (hasPaymentModel) {
+                // Payment model active
+                if (quiz.freeAttempts > 0 && quiz.attemptFee > 0) {
+                  // Free attempts + paid attempts
+                  return (
+                    <>
+                      <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full font-medium">
+                        {quiz.freeAttempts} free attempt{quiz.freeAttempts > 1 ? 's' : ''}
+                      </span>
+                      <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full font-medium">
+                        ₹{quiz.attemptFee}/attempt after
+                      </span>
+                    </>
+                  )
+                } else if (quiz.freeAttempts > 0 && !quiz.attemptFee) {
+                  // Only free attempts, no more allowed
+                  return (
+                    <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full font-medium">
+                      {quiz.freeAttempts} free attempt{quiz.freeAttempts > 1 ? 's' : ''} only
+                    </span>
+                  )
+                } else if (quiz.attemptFee > 0) {
+                  // All attempts are paid
+                  return (
+                    <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full font-medium">
+                      ₹{quiz.attemptFee} per attempt
+                    </span>
+                  )
+                }
+              }
+              
+              // If it's a mock exam or maxAttempts is 999+, show unlimited
+              if (quiz.isMock || quiz.maxAttempts >= 999) {
                 return (
                   <span className="px-2 py-1 bg-green-100 text-green-700 rounded-full font-medium">
                     Unlimited attempts
@@ -1026,7 +1226,7 @@ const BrowseQuizzes = () => {
                 )
               }
               
-              // For regular exams, show attempt count
+              // For regular exams with limited attempts, show attempt count
               const usedAttempts = examAttemptCounts[quiz.id] || 0
               const remainingAttempts = quiz.maxAttempts - usedAttempts
               return (

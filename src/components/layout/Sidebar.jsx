@@ -81,6 +81,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         { icon: Calendar, label: 'Manage Batches', path: '/manage-batches' },
         { icon: TrendingUp, label: 'Manage Levels', path: '/manage-levels' },
         { icon: BookOpen, label: 'Manage Classes', path: '/manage-classes' },
+        { icon: GraduationCap, label: 'Manage Courses', path: '/manage-courses' },
         { icon: Bell, label: 'Notifications', path: '/notifications' },
         // { icon: BarChart3, label: 'Analytics', path: '/analytics' },
         // { icon: Clock, label: 'Schedule Exams', path: '/schedule-exams' },
@@ -94,7 +95,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
     } else if (user?.role === 'student' || user?.role === 'user') {
       return [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
-        { icon: Layers, label: 'My Preferences', path: '/student-categories' },
+        // { icon: Layers, label: 'My Preferences', path: '/student-categories' },
         { icon: BookOpen, label: 'Browse Quizzes', path: '/browse-quizzes' },
         // { icon: History, label: 'Exam History', path: '/exam-history' },
         { icon: Award, label: 'My Results', path: '/my-results' },

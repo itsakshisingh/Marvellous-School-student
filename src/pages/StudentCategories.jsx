@@ -11,7 +11,7 @@ import {
   X
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
@@ -25,7 +25,11 @@ const getImageUrl = (imagePath) => {
 
 const StudentCategories = () => {
   const navigate = useNavigate()
+  const location = useLocation()
   const { user } = useAuth()
+  
+  // Check if this is first-time setup after registration
+  const firstTimeSetup = location.state?.firstTimeSetup || false
 
   // Categories state
   const [categories, setCategories] = useState([])
@@ -494,19 +498,27 @@ const StudentCategories = () => {
       localStorage.setItem('studentFilters', JSON.stringify(filterData))
 
       // Show success message
-      setSuccessMessage('✅ Your filters have been set successfully!')
+      if (firstTimeSetup) {
+        setSuccessMessage('✅ Preferences saved! Redirecting to login...')
+      } else {
+        setSuccessMessage('✅ Your filters have been set successfully!')
+      }
       setShowSuccessMessage(true)
 
       // Hide success message after 2 seconds and navigate
       setTimeout(() => {
         setShowSuccessMessage(false)
-        // Navigate to Browse Quizzes with filter state
-        navigate('/browse-quizzes', { 
-          state: { 
-            filters: filterData,
-            refresh: Date.now() 
-          } 
-        })
+        // If first-time setup, redirect to login. Otherwise, go to Browse Quizzes
+        if (firstTimeSetup) {
+          navigate('/login')
+        } else {
+          navigate('/browse-quizzes', { 
+            state: { 
+              filters: filterData,
+              refresh: Date.now() 
+            } 
+          })
+        }
       }, 2000)
 
     } catch (err) {
@@ -822,8 +834,15 @@ const StudentCategories = () => {
       <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Student Preferences</h1>
-            <p className="text-gray-600">Customize your learning experience by selecting categories, subjects, and exam filters</p>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">
+              {firstTimeSetup ? 'Welcome! Set Your Preferences' : 'Student Preferences'}
+            </h1>
+            <p className="text-gray-600">
+              {firstTimeSetup 
+                ? 'Select your exam preferences to see personalized quizzes. You can update these anytime.' 
+                : 'Customize your learning experience by selecting categories, subjects, and exam filters'
+              }
+            </p>
           </div>
           <div className="hidden md:flex items-center space-x-4">
             <div className="text-center">

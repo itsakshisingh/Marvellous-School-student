@@ -32,6 +32,8 @@ const TakeQuiz = () => {
   const [showViolationWarning, setShowViolationWarning] = useState(false);
   const [questionStartTime, setQuestionStartTime] = useState(Date.now());
   const [timerInitialized, setTimerInitialized] = useState(false);
+  const [tabSwitchingEnabled, setTabSwitchingEnabled] = useState(false); // Enable after 10 seconds
+  const [examStartTime, setExamStartTime] = useState(null); // Track when exam actually started
 
   // Bookmark and Report states
   const [bookmarkedQuestions, setBookmarkedQuestions] = useState(new Set());
@@ -126,6 +128,11 @@ const TakeQuiz = () => {
         
         // Store attempt data and set current level from API
         setAttemptData(attemptData)
+        console.log('✅ Attempt data stored:', {
+          attemptId: attemptData._id,
+          status: attemptData.status,
+          currentLevel: attemptData.currentLevel
+        })
         if (attemptData.currentLevel) {
           setCurrentLevel(attemptData.currentLevel)
           console.log('📍 Current Level from API:', attemptData.currentLevel)
@@ -159,7 +166,9 @@ const TakeQuiz = () => {
           console.log('🔍 Exam Details:', {
             levelsEnabled: examDetails.levelsEnabled,
             totalLevels: examDetails.totalLevels,
-            totalQuestions: questionsList.length
+            totalQuestions: questionsList.length,
+            cameraRequired: examDetails.cameraRequired,
+            microphoneRequired: examDetails.microphoneRequired
           })
           
           // ALWAYS calculate questionsPerLevel if totalLevels exists
@@ -179,22 +188,40 @@ const TakeQuiz = () => {
             const endTime = new Date(attemptData.endTime).getTime();
             const now = Date.now();
             const remainingSeconds = Math.floor((endTime - now) / 1000);
-            const timeToSet = Math.max(0, remainingSeconds);
             
-            setTimeLeft(timeToSet);
+            console.log('⏰ Time calculation:', {
+              endTime: new Date(attemptData.endTime).toISOString(),
+              now: new Date(now).toISOString(),
+              remainingSeconds,
+              duration: examDetails.duration
+            });
+            
+            // If time is already expired or less than 10 seconds, use full duration
+            if (remainingSeconds < 10) {
+              console.log('⚠️ Time already expired or too low, using full duration');
+              const timeToSet = (examDetails.duration || 30) * 60;
+              setTimeLeft(timeToSet);
+            } else {
+              setTimeLeft(remainingSeconds);
+            }
             setTimerInitialized(true);
           } else {
             const timeToSet = (examDetails.duration || 30) * 60;
+            console.log('⏰ No endTime, using duration:', timeToSet, 'seconds');
             setTimeLeft(timeToSet);
             setTimerInitialized(true);
           }
+
+          // Auto-start Agora proctoring when exam starts - Pass examDetails directly
+          startAgoraProctoring(examDetails);
+          
+          // Set exam start time
+          setExamStartTime(Date.now());
         } else {
           setTimeLeft(1800); // 30 minutes default
           setTimerInitialized(true);
+          setExamStartTime(Date.now());
         }
-
-        // Auto-start Agora proctoring when exam starts
-        startAgoraProctoring();
 
       } catch (err) {
         setError(err.message);
@@ -272,10 +299,18 @@ const TakeQuiz = () => {
   // Tab switching detection
   useEffect(() => {
     const handleVisibilityChange = async () => {
+      // Only detect tab switching if enabled (after Agora initialization or 5 seconds for non-proctored)
+      if (!tabSwitchingEnabled) {
+        console.log('⏳ Tab switching detection not yet enabled, ignoring...');
+        return;
+      }
+
       if (document.hidden && !submitting) {
         // Student switched tab/window
         const newCount = tabSwitchCount + 1;
         setTabSwitchCount(newCount);
+        
+        console.log(`⚠️ Tab switch detected! Count: ${newCount}`);
         
         // Log violation to backend
         try {
@@ -314,7 +349,7 @@ const TakeQuiz = () => {
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [tabSwitchCount, examId, token, submitting]);
+  }, [tabSwitchCount, examId, token, submitting, tabSwitchingEnabled]);
 
   // Format time
   const formatTime = (seconds) => {
@@ -576,8 +611,44 @@ const TakeQuiz = () => {
   };
 
   // Start Agora proctoring
-  const startAgoraProctoring = async () => {
+  const startAgoraProctoring = async (examDetails = null) => {
     try {
+      // Use passed examDetails or fallback to state
+      const exam = examDetails || examData;
+      
+      if (!exam) {
+        console.log("⚠️ Exam details not available yet");
+        return;
+      }
+
+      console.log("🔍 Checking proctoring requirements:", {
+        isCommonExam: exam.isCommonExam,
+        cameraRequired: exam.cameraRequired,
+        microphoneRequired: exam.microphoneRequired
+      });
+
+      // Skip proctoring for common exams
+      if (exam.isCommonExam) {
+        console.log("⏭️ Skipping proctoring - This is a common exam");
+        // Enable tab switching after 5 seconds for non-proctored exams
+        setTimeout(() => {
+          setTabSwitchingEnabled(true);
+          console.log("✅ Tab switching detection enabled (no proctoring)");
+        }, 5000);
+        return;
+      }
+
+      // ✅ NEW: Skip proctoring if camera and microphone are NOT required
+      if (!exam.cameraRequired && !exam.microphoneRequired) {
+        console.log("⏭️ Skipping proctoring - Camera and Microphone not required for this exam");
+        // Enable tab switching after 5 seconds for non-proctored exams
+        setTimeout(() => {
+          setTabSwitchingEnabled(true);
+          console.log("✅ Tab switching detection enabled (no proctoring)");
+        }, 5000);
+        return;
+      }
+
       // Prevent duplicate initialization
       if (joined || agoraClient) {
         console.log("⚠️ Agora already initialized, skipping...");
@@ -590,8 +661,15 @@ const TakeQuiz = () => {
       
       if (!agoraAppId || agoraAppId === 'your_actual_agora_app_id') {
         console.warn("⚠️ Agora App ID not configured. Skipping proctoring.");
+        // Enable tab switching after 5 seconds even if Agora not configured
+        setTimeout(() => {
+          setTabSwitchingEnabled(true);
+          console.log("✅ Tab switching detection enabled (Agora not configured)");
+        }, 5000);
         return; // Skip proctoring silently if not configured
       }
+
+      console.log("🎥 Starting proctoring - Camera:", exam.cameraRequired, "Mic:", exam.microphoneRequired);
 
       const channelName = `exam_${examId}`;
       console.log("📺 Channel Name:", channelName);
@@ -693,6 +771,12 @@ const TakeQuiz = () => {
         } else {
           console.error("❌ local-video element not found!");
         }
+        
+        // Enable tab switching detection after Agora is fully initialized
+        setTimeout(() => {
+          setTabSwitchingEnabled(true);
+          console.log("✅ Tab switching detection enabled after Agora initialization");
+        }, 2000); // Additional 2 seconds after video starts playing
       }, 500); // Wait 500ms for React to render the component
       
       console.log("✅✅✅ Agora proctoring started successfully!");
@@ -701,6 +785,12 @@ const TakeQuiz = () => {
       console.error("Error name:", error.name);
       console.error("Error code:", error.code);
       console.error("Error message:", error.message);
+      
+      // Enable tab switching even if Agora fails (after delay)
+      setTimeout(() => {
+        setTabSwitchingEnabled(true);
+        console.log("✅ Tab switching detection enabled (Agora failed)");
+      }, 5000);
       
       // Better error messages
       if (error.name === 'NotAllowedError' || error.code === 'PERMISSION_DENIED') {
@@ -857,20 +947,28 @@ const TakeQuiz = () => {
 
   // Final submit
   const handleFinalSubmit = useCallback(async (auto = false) => {
-    if (submitting) return;
+    if (submitting) {
+      console.log('⚠️ Already submitting, ignoring duplicate call');
+      return;
+    }
 
     if (!auto) {
       setShowConfirmModal(true);
       return;
     }
 
+    console.log('📤 Starting exam submission...');
     setSubmitting(true);
 
     try {
       // Stop Agora proctoring before submitting
       await stopAgora();
 
-      const res = await fetch(`${API_BASE_URL}/exam-attempts/submit/${examId}`, {
+      // Use attemptData._id if available, otherwise use examId
+      const submitId = attemptData?._id || examId;
+      console.log('📡 Calling submit API with ID:', submitId, '(type:', attemptData?._id ? 'attemptId' : 'examId', ')');
+      
+      const res = await fetch(`${API_BASE_URL}/exam-attempts/submit/${submitId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -879,40 +977,66 @@ const TakeQuiz = () => {
       });
 
       const result = await res.json();
+      console.log('📊 Submit Response:', { status: res.status, result });
 
-      if (!res.ok) throw new Error(result.message || "Submission failed");
-      
-      console.log('📊 Submit Response:', result)
+      if (!res.ok) {
+        // Check if already submitted
+        if (result.message && (result.message.includes('No active attempt') || result.message.includes('already submitted'))) {
+          console.log('⚠️ No active attempt found - may be already submitted');
+          
+          // For unlimited attempts, allow re-attempt
+          if (examData?.maxAttempts === 0 || examData?.maxAttempts > 100) {
+            alert('⚠️ Previous attempt was submitted. Please start a new attempt from the exam list.');
+            navigate('/browse-quizzes');
+          } else {
+            alert('⚠️ This exam has already been submitted or the attempt has expired.');
+            navigate('/my-results');
+          }
+          return;
+        }
+        throw new Error(result.message || "Submission failed");
+      }
       
       // Get the attempt ID from the result
       const attemptId = result.attemptId || result._id || result.data?._id || result.data?.attemptId;
       
       console.log('🎯 Attempt ID for redirect:', attemptId)
       
-      // Show success message
-      alert('✅ Exam submitted successfully!');
-
-      // ALWAYS redirect to analysis page - it will fetch the latest attempt
+      // IMMEDIATELY redirect to analysis page (don't wait for alert)
       console.log('✅ Redirecting to exam analysis')
       if (attemptId) {
-        navigate(`/exam-analysis/${attemptId}`);
+        navigate(`/exam-analysis/${attemptId}`, { replace: true });
       } else {
         // Even without attemptId, go to analysis page - it will find the latest attempt
-        navigate(`/exam-analysis/latest`);
+        navigate(`/exam-analysis/latest`, { replace: true });
       }
+      
+      // Show success message after navigation starts
+      setTimeout(() => {
+        alert('✅ Exam submitted successfully!');
+      }, 100);
 
     } catch (err) {
+      console.error('❌ Submit error:', err);
       alert("❌ Error: " + err.message);
       setSubmitting(false);
     }
-  }, [submitting, examId, token, navigate, examData, localTracks, agoraClient]);
+  }, [submitting, examId, token, navigate, localTracks, agoraClient, attemptData]);
 
   // Auto-submit when time runs out
   useEffect(() => {
-    if (timeLeft === 0 && !submitting) {
+    if (timeLeft === 0 && !submitting && examStartTime) {
+      // Check if at least 10 seconds have passed since exam started
+      const timeElapsed = Date.now() - examStartTime;
+      if (timeElapsed < 10000) {
+        console.log('⏳ Ignoring auto-submit - Exam just started (elapsed:', timeElapsed, 'ms)');
+        return;
+      }
+      
+      console.log('⏰ Time is up! Auto-submitting exam...');
       handleFinalSubmit(true);
     }
-  }, [timeLeft, submitting, handleFinalSubmit]);
+  }, [timeLeft, submitting, handleFinalSubmit, examStartTime]);
 
   const confirmSubmit = () => {
     setShowConfirmModal(false);
@@ -922,43 +1046,7 @@ const TakeQuiz = () => {
   // Navigation
   const goToNext = () => {
     if (currentIndex < questions.length - 1) {
-      const nextIndex = currentIndex + 1
-      
-      // Check if moving to next level
-      if (examData?.levelsEnabled && examData?.totalLevels > 1 && questionsPerLevel > 0) {
-        const currentQuestionLevel = Math.floor(currentIndex / questionsPerLevel) + 1
-        const nextQuestionLevel = Math.floor(nextIndex / questionsPerLevel) + 1
-        
-        // If moving to next level
-        if (nextQuestionLevel > currentQuestionLevel) {
-          const currentLevelStart = (currentQuestionLevel - 1) * questionsPerLevel
-          const currentLevelEnd = currentQuestionLevel * questionsPerLevel
-          const currentLevelQuestions = questions.slice(currentLevelStart, currentLevelEnd)
-          
-          // Check if all questions in current level are answered
-          const allAnswered = currentLevelQuestions.every(q => answers[q._id])
-          
-          if (!allAnswered) {
-            alert(`⚠️ Please complete all questions in Level ${currentQuestionLevel} before moving to Level ${nextQuestionLevel}`)
-            return
-          }
-          
-          // Update current level on backend
-          updateCurrentLevelOnBackend(nextQuestionLevel)
-          
-          // Level completed, show modal
-          setCurrentLevel(nextQuestionLevel)
-          setShowLevelCompleteModal(true)
-          // Move to next question after modal closes
-          setTimeout(() => {
-            setCurrentIndex(nextIndex)
-            setShowLevelCompleteModal(false)
-          }, 3000)
-          return
-        }
-      }
-      
-      setCurrentIndex(nextIndex);
+      setCurrentIndex(currentIndex + 1);
     }
   };
   
@@ -1069,11 +1157,6 @@ const TakeQuiz = () => {
                   <p className="text-sm text-gray-600 font-medium">
                     📚 {examData?.subject?.name || examData?.category?.name || 'Exam'}
                   </p>
-                  {examData?.levelsEnabled && examData?.totalLevels > 1 && (
-                    <span className="px-3 py-1 bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-xs font-bold rounded-full shadow-md">
-                      Level {currentLevel} of {examData.totalLevels}
-                    </span>
-                  )}
                 </div>
               </div>
             </div>
@@ -1167,106 +1250,28 @@ const TakeQuiz = () => {
               </div>
               
               <div className="space-y-4 max-h-[60vh] overflow-y-auto mb-4 p-1">
-                {console.log('🎯 Sidebar Render Check:', { 
-                  levelsEnabled: examData?.levelsEnabled, 
-                  totalLevels: examData?.totalLevels,
-                  questionsPerLevel,
-                  currentLevel,
-                  condition: examData?.levelsEnabled && examData?.totalLevels > 1
-                })}
-                {examData?.levelsEnabled && examData?.totalLevels > 1 ? (
-                  // Level-wise grouping
-                  <>
-                    {console.log('✅ Showing levels:', { levelsEnabled: examData.levelsEnabled, totalLevels: examData.totalLevels, questionsPerLevel, currentLevel })}
-                    {Array.from({ length: examData.totalLevels }, (_, levelIdx) => {
-                      const levelNum = levelIdx + 1
-                      const startIdx = levelIdx * questionsPerLevel
-                      const endIdx = Math.min(startIdx + questionsPerLevel, questions.length)
-                      const levelQuestions = questions.slice(startIdx, endIdx)
-                      
-                      // Check if this level is unlocked (based on currentLevel from API)
-                      const isLevelUnlocked = levelNum <= currentLevel
-                      
-                      return (
-                        <div key={levelNum} className="mb-4">
-                          <div className={`text-xs font-bold mb-2 px-2 py-1 rounded flex items-center justify-between ${
-                            isLevelUnlocked 
-                              ? levelNum === currentLevel
-                                ? 'bg-gradient-to-r from-purple-500 to-indigo-500 text-white'
-                                : 'bg-purple-100 text-purple-700'
-                              : 'bg-gray-100 text-gray-400'
-                          }`}>
-                            <span>Level {levelNum}</span>
-                            {!isLevelUnlocked && (
-                              <span className="text-xs">🔒</span>
-                            )}
-                            {levelNum === currentLevel && (
-                              <span className="text-xs animate-pulse">● Active</span>
-                            )}
-                          </div>
-                          <div className="grid grid-cols-5 gap-2">
-                            {levelQuestions.map((q, idx) => {
-                              const globalIdx = startIdx + idx
-                              const isAnswered = answers[q._id]
-                              const isCurrent = globalIdx === currentIndex
-                              const isDisabled = !isLevelUnlocked
-                              
-                              return (
-                                <button
-                                  key={q._id}
-                                  onClick={() => !isDisabled && setCurrentIndex(globalIdx)}
-                                  disabled={isDisabled}
-                                  className={`w-10 h-10 rounded-lg font-bold text-sm transition-all transform hover:scale-110 shadow-sm ${
-                                    isDisabled
-                                      ? 'bg-gray-200 text-gray-400 cursor-not-allowed opacity-50'
-                                      : isCurrent 
-                                      ? 'ring-2 ring-blue-500 ring-offset-2 bg-blue-600 text-white' 
-                                      : isAnswered 
-                                      ? 'bg-gradient-to-br from-green-500 to-green-600 text-white shadow-md hover:shadow-lg' 
-                                      : 'bg-white text-gray-900 hover:bg-gray-50 border-2 border-gray-400'
-                                  }`}
-                                >
-                                  {globalIdx + 1}
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </>
-                ) : (
-                  // No levels - show all questions
-                  <>
-                    {console.log('❌ No levels - showing all questions:', { 
-                      levelsEnabled: examData?.levelsEnabled, 
-                      totalLevels: examData?.totalLevels,
-                      questionsPerLevel,
-                      reason: !examData?.levelsEnabled ? 'levelsEnabled is false' : 'questionsPerLevel is 0'
-                    })}
-                    <div className="grid grid-cols-5 gap-2">
-                      {questions.map((q, idx) => {
-                        const isAnswered = answers[q._id];
-                        const isCurrent = idx === currentIndex;
-                        return (
-                          <button
-                            key={q._id}
-                            onClick={() => setCurrentIndex(idx)}
-                            className={`w-10 h-10 rounded-lg font-bold text-sm transition-all transform hover:scale-110 shadow-sm ${
-                              isCurrent 
-                                ? 'ring-2 ring-blue-500 ring-offset-2 bg-blue-600 text-white' 
-                                : isAnswered 
-                                ? 'bg-gradient-to-br from-green-500 to-green-600 text-white shadow-md hover:shadow-lg' 
-                                : 'bg-white text-gray-900 hover:bg-gray-50 border-2 border-gray-400'
-                            }`}
-                          >
-                            {idx + 1}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
+                {/* Simple question grid - No levels */}
+                <div className="grid grid-cols-5 gap-2">
+                  {questions.map((q, idx) => {
+                    const isAnswered = answers[q._id];
+                    const isCurrent = idx === currentIndex;
+                    return (
+                      <button
+                        key={q._id}
+                        onClick={() => setCurrentIndex(idx)}
+                        className={`w-10 h-10 rounded-lg font-bold text-sm transition-all transform hover:scale-110 shadow-sm ${
+                          isCurrent 
+                            ? 'ring-2 ring-blue-500 ring-offset-2 bg-blue-600 text-white' 
+                            : isAnswered 
+                            ? 'bg-gradient-to-br from-green-500 to-green-600 text-white shadow-md hover:shadow-lg' 
+                            : 'bg-white text-gray-900 hover:bg-gray-50 border-2 border-gray-400'
+                        }`}
+                      >
+                        {idx + 1}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="pt-4 border-t border-gray-200 space-y-3">
@@ -1631,8 +1636,13 @@ const TakeQuiz = () => {
                 ) : (
                   <button
                     onClick={() => handleFinalSubmit(false)}
-                    disabled={submitting}
-                    className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 shadow-lg disabled:opacity-50 transition-all font-bold"
+                    disabled={submitting || answeredCount < questions.length}
+                    className={`flex items-center gap-2 px-8 py-3 rounded-lg shadow-lg transition-all font-bold ${
+                      answeredCount < questions.length
+                        ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-green-600 to-emerald-600 text-white hover:from-green-700 hover:to-emerald-700'
+                    } disabled:opacity-50`}
+                    title={answeredCount < questions.length ? 'Please answer all questions before submitting' : 'Submit your exam'}
                   >
                     {submitting ? (
                       <>
@@ -1666,7 +1676,13 @@ const TakeQuiz = () => {
               </p>
               {unansweredCount > 0 && (
                 <p className="text-red-600 mt-2 font-medium">
-                  {unansweredCount} question{unansweredCount > 1 ? 's' : ''} remain unanswered!
+                  ⚠️ {unansweredCount} question{unansweredCount > 1 ? 's' : ''} remain unanswered!
+                </p>
+              )}
+              {answeredCount === questions.length && (
+                <p className="text-green-600 mt-2 font-medium flex items-center justify-center gap-2">
+                  <CheckCircle2 size={20} />
+                  All questions answered! Ready to submit.
                 </p>
               )}
             </div>
@@ -1674,13 +1690,13 @@ const TakeQuiz = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowConfirmModal(false)}
-                className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition"
+                className="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium"
               >
                 Review Again
               </button>
               <button
                 onClick={confirmSubmit}
-                className="flex-1 px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 shadow-lg transition"
+                className="flex-1 px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 shadow-lg transition font-medium"
               >
                 Yes, Submit
               </button>
@@ -1935,7 +1951,8 @@ const TakeQuiz = () => {
       )}
 
       {/* Camera & Microphone Monitor - Agora Live Video */}
-      {joined && (
+      {/* Only show for non-common exams */}
+      {joined && !examData?.isCommonExam && (
         <div className="fixed bottom-4 right-4 z-50">
           {!isVideoHidden ? (
             // Full Video Window

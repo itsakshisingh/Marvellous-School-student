@@ -60,16 +60,20 @@ const MyQuizzes = () => {
     fee: '',
     negativeMarking: '',
     maxAttempts: 1,
+    freeAttempts: 0,
+    attemptFee: 0,
     showInstantResult: false,
     isMock: false,
+    levelsEnabled: false,
+    totalLevels: 1,
     category: '',
     subcategory: '',
     subject: '',
     status: '',
     scheduledDate: '',
     scheduledTime: '',
-    levelsEnabled: false,
-    totalLevels: 1
+    cameraRequired: false,
+    microphoneRequired: false
   })
 
   // Get current user ID from token
@@ -551,21 +555,26 @@ const MyQuizzes = () => {
     setEditFormData({
       title: quiz.title || '',
       description: quiz.description || '',
+      instructions: quiz.instructions || '',
       duration: quiz.duration || '',
       totalMarks: quiz.totalMarks || 0,
       fee: quiz.fee || 0,
       negativeMarking: quiz.negativeMarking || 0,
       maxAttempts: quiz.maxAttempts || 1,
+      freeAttempts: quiz.freeAttempts || 0,
+      attemptFee: quiz.attemptFee || 0,
       showInstantResult: quiz.showInstantResult || false,
       isMock: quiz.isMock || false,
+      levelsEnabled: quiz.levelsEnabled || false,
+      totalLevels: quiz.totalLevels || 1,
       subject: quiz.subject?._id || quiz.subject || '',
       category: categoryId,
       subcategory: subcategoryId,
       status: examStatus,
       scheduledDate: schedDate,
       scheduledTime: schedTime,
-      levelsEnabled: quiz.levelsEnabled || false,
-      totalLevels: quiz.totalLevels || 1
+      cameraRequired: quiz.cameraRequired || false,
+      microphoneRequired: quiz.microphoneRequired || false
     })
     setShowEditModal(true)
 
@@ -943,6 +952,7 @@ const MyQuizzes = () => {
                   Edit
                 </button>
               </div>
+              
               <button
                 onClick={() => handleDelete(quiz._id)}
                 className="w-full mt-2 flex items-center justify-center px-2 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-xs font-medium"
@@ -1064,7 +1074,7 @@ const MyQuizzes = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Duration (minutes) *
+                    ⏱️ Duration (minutes) *
                   </label>
                   <input
                     type="number"
@@ -1078,7 +1088,7 @@ const MyQuizzes = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Total Marks
+                    📊 Total Marks
                   </label>
                   <input
                     type="number"
@@ -1093,20 +1103,7 @@ const MyQuizzes = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Fee (₹)
-                  </label>
-                  <input
-                    type="number"
-                    value={editFormData.fee}
-                    onChange={(e) => setEditFormData({ ...editFormData, fee: parseInt(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                    min="0"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Negative Marking
+                    ➖ Negative Marking
                   </label>
                   <input
                     type="number"
@@ -1119,25 +1116,120 @@ const MyQuizzes = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                {!editFormData.isMock && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Maximum Attempts
-                    </label>
-                    <input
-                      type="number"
-                      value={editFormData.maxAttempts}
-                      onChange={(e) => setEditFormData({ ...editFormData, maxAttempts: parseInt(e.target.value) || 1 })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                      min="1"
-                      max="10"
-                    />
-                    <p className="text-xs text-gray-500 mt-1">Max attempts allowed (1-10)</p>
+              {/* Payment Model Selection */}
+              <div className="border-2 border-dashed border-gray-300 rounded-xl p-5 bg-gradient-to-br from-blue-50 to-purple-50">
+                <h3 className="text-base font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                  💳 Payment Configuration
+                </h3>
+                <p className="text-xs text-gray-600 mb-3">
+                  Choose one payment model for this exam:
+                </p>
+
+                {/* Option 1: One-time Fee */}
+                {(!editFormData.maxAttempts || editFormData.maxAttempts === 0 || editFormData.maxAttempts === 1) && 
+                 (!editFormData.freeAttempts || editFormData.freeAttempts === 0) && 
+                 (!editFormData.attemptFee || editFormData.attemptFee === 0) && (
+                  <div className="bg-white rounded-lg p-3 border-2 border-blue-300 shadow-sm">
+                    <div className="flex items-start gap-2 mb-2">
+                      <div className="w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold">
+                        1
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-sm text-gray-900 mb-1">One-Time Exam Fee</h4>
+                        <p className="text-xs text-gray-600 mb-2">
+                          Student pays once to access the exam
+                        </p>
+                        <div>
+                          <label className="block text-xs font-medium text-gray-700 mb-1">
+                            Exam Fee (₹)
+                          </label>
+                          <input
+                            type="number"
+                            value={editFormData.fee}
+                            onChange={(e) => setEditFormData({ ...editFormData, fee: parseInt(e.target.value) || 0 })}
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm"
+                            min="0"
+                            placeholder="e.g., 100"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="bg-blue-50 rounded p-2 text-xs text-blue-700">
+                      <strong>Example:</strong> Fee = ₹100 → Pay once, attempt as per max attempts
+                    </div>
                   </div>
                 )}
 
-                <div className={!editFormData.isMock ? '' : 'col-span-2'}>
+                {/* Option 2: Per-Attempt Fee Model */}
+                {(!editFormData.fee || editFormData.fee === 0) && (
+                  <div className="bg-white rounded-lg p-3 border-2 border-green-300 shadow-sm">
+                    <div className="flex items-start gap-2 mb-2">
+                      <div className="w-6 h-6 bg-green-500 text-white rounded-full flex items-center justify-center flex-shrink-0 text-xs font-bold">
+                        2
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-sm text-gray-900 mb-1">Per-Attempt Payment Model</h4>
+                        <p className="text-xs text-gray-600 mb-2">
+                          Offer free attempts, then charge per attempt
+                        </p>
+                        
+                        <div className="space-y-2">
+                          {!editFormData.isMock && (
+                            <div>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                Maximum Attempts
+                              </label>
+                              <input
+                                type="number"
+                                value={editFormData.maxAttempts}
+                                onChange={(e) => setEditFormData({ ...editFormData, maxAttempts: parseInt(e.target.value) || 1 })}
+                                className="w-full px-2 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none text-sm"
+                                min="1"
+                                placeholder="999 for unlimited"
+                              />
+                            </div>
+                          )}
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                🎁 Free Attempts
+                              </label>
+                              <input
+                                type="number"
+                                value={editFormData.freeAttempts}
+                                onChange={(e) => setEditFormData({ ...editFormData, freeAttempts: parseInt(e.target.value) || 0 })}
+                                className="w-full px-2 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none text-sm"
+                                min="0"
+                                placeholder="e.g., 3"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-medium text-gray-700 mb-1">
+                                💵 Fee (₹)
+                              </label>
+                              <input
+                                type="number"
+                                value={editFormData.attemptFee}
+                                onChange={(e) => setEditFormData({ ...editFormData, attemptFee: parseInt(e.target.value) || 0 })}
+                                className="w-full px-2 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none text-sm"
+                                min="0"
+                                placeholder="e.g., 50"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="bg-green-50 rounded p-2 text-xs text-green-700">
+                      <strong>Example:</strong> Free=3, Fee=₹50 → First 3 free, then ₹50/attempt
+                    </div>
+                  </div>
+                )}
+
+                {/* Status field moved here */}
+                <div className="mt-3">
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Status *
                   </label>
@@ -1178,6 +1270,40 @@ const MyQuizzes = () => {
                     <p className="text-xs text-gray-500 mt-1 ml-6">Unlimited attempts enabled for mock exam</p>
                   )}
                 </div>
+
+                {/* Level System */}
+                <div className="border-t border-gray-200 pt-3 mt-3">
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editFormData.levelsEnabled}
+                      onChange={(e) => setEditFormData({ ...editFormData, levelsEnabled: e.target.checked })}
+                      className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700">📊 Enable Level System</span>
+                  </label>
+                  <p className="text-xs text-gray-500 mt-1 ml-6">
+                    Divide exam into multiple levels
+                  </p>
+                  
+                  {editFormData.levelsEnabled && (
+                    <div className="ml-6 mt-3">
+                      <label className="block text-xs font-medium text-gray-700 mb-1">
+                        Total Levels
+                      </label>
+                      <input
+                        type="number"
+                        value={editFormData.totalLevels}
+                        onChange={(e) => setEditFormData({ ...editFormData, totalLevels: parseInt(e.target.value) || 1 })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
+                        min="1"
+                        max="10"
+                        placeholder="e.g., 3"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Number of levels (1-10)</p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {editFormData.status === 'scheduled' && (
@@ -1210,35 +1336,33 @@ const MyQuizzes = () => {
                 </>
               )}
 
-              <div>
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={editFormData.levelsEnabled}
-                    onChange={(e) => setEditFormData({ ...editFormData, levelsEnabled: e.target.checked })}
-                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                  />
-                  <span className="text-sm font-medium text-gray-700">Enable Levels</span>
-                </label>
-              </div>
-
-              {editFormData.levelsEnabled && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Total Levels *
+              {/* Proctoring Settings */}
+              <div className="border-t border-gray-200 pt-4">
+                <h4 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                  <span className="text-lg">🎥</span>
+                  Proctoring Settings
+                </h4>
+                <div className="space-y-3">
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editFormData.cameraRequired || false}
+                      onChange={(e) => setEditFormData({ ...editFormData, cameraRequired: e.target.checked })}
+                      className="w-4 h-4 text-red-600 border-gray-300 rounded focus:ring-red-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700">Camera Required</span>
                   </label>
-                  <input
-                    type="number"
-                    value={editFormData.totalLevels}
-                    onChange={(e) => setEditFormData({ ...editFormData, totalLevels: parseInt(e.target.value) || 1 })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                    min="1"
-                    max="10"
-                    required
-                  />
-                  <p className="text-xs text-gray-500 mt-1">Number of levels (1-10)</p>
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editFormData.microphoneRequired || false}
+                      onChange={(e) => setEditFormData({ ...editFormData, microphoneRequired: e.target.checked })}
+                      className="w-4 h-4 text-red-600 border-gray-300 rounded focus:ring-red-500"
+                    />
+                    <span className="text-sm font-medium text-gray-700">Microphone Required</span>
+                  </label>
                 </div>
-              )}
+              </div>
 
               <div className="flex space-x-3 pt-4">
                 <button

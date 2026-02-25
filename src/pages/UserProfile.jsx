@@ -53,6 +53,8 @@ const UserProfile = () => {
     lastName: 'Doe',
     email: 'john.doe@example.com',
     phone: '',
+    whatsappNumber: '',
+    designation: '',
     dateOfBirth: '',
     gender: '',
     address: '',
@@ -124,6 +126,8 @@ const UserProfile = () => {
             lastName: nameParts.slice(1).join(' ') || '',
             email: data.email || prev.email,
             phone: data.phone || '',
+            whatsappNumber: data.whatsappNumber || '',
+            designation: data.designation || '',
             username: data.username || '',
             gender: data.gender || '',
             dateOfBirth: data.dob ? data.dob.split('T')[0] : '',
@@ -351,6 +355,8 @@ const UserProfile = () => {
 
       // Add all student fields
       if (profileData.phone) formData.append('phone', profileData.phone)
+      if (profileData.whatsappNumber) formData.append('whatsappNumber', profileData.whatsappNumber)
+      if (profileData.designation) formData.append('designation', profileData.designation)
       if (profileData.username) formData.append('username', profileData.username)
       if (profileData.gender) formData.append('gender', profileData.gender)
       if (profileData.dateOfBirth) formData.append('dob', profileData.dateOfBirth)
@@ -911,6 +917,40 @@ const UserProfile = () => {
                     ) : (
                       <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
                         {profileData.phone || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">WhatsApp Number</label>
+                    {isEditing ? (
+                      <input
+                        type="tel"
+                        value={profileData.whatsappNumber}
+                        onChange={(e) => handleInputChange('whatsappNumber', e.target.value)}
+                        placeholder="Enter your WhatsApp number"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.whatsappNumber || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Designation</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={profileData.designation}
+                        onChange={(e) => handleInputChange('designation', e.target.value)}
+                        placeholder="Enter your designation (e.g., Teacher, Student, Manager)"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                        {profileData.designation || 'Not provided'}
                       </p>
                     )}
                   </div>
