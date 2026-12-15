@@ -13,8 +13,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const AnswerKeys = () => {
   const navigate = useNavigate()
@@ -128,7 +128,11 @@ const AnswerKeys = () => {
   const handleViewAnswerKey = (answerKey) => {
     if (answerKey.file) {
       // Open file in new tab
-      const fileUrl = `${API_BASE_URL.replace('/api', '')}/${answerKey.file}`
+      let cleanFile = String(answerKey.file || '').replace(/\\/g, '/').replace(/^\/+/, '')
+      if (cleanFile.startsWith('src/uploads/')) {
+        cleanFile = cleanFile.replace(/^src\/uploads\//, 'uploads/')
+      }
+      const fileUrl = `${API_BASE_URL.replace('/api', '')}/${cleanFile}`
       window.open(fileUrl, '_blank')
     } else if (answerKey.answers && answerKey.answers.length > 0) {
       // Show answers in alert or modal

@@ -5,8 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: '0.0.0.0', // external access ke liye
-    port: 7890,
+    port: 9864,
     strictPort: true,
-    allowedHosts: ['marvellousteacher.bhoomi.cloud'],
+    allowedHosts: ['marvellouspanal.blueheavenspa.com'],
   }
 })

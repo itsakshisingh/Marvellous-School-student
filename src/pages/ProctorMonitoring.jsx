@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import AgoraRTC from "agora-rtc-sdk-ng";
+import { API_BASE_URL } from '../config/api';
 
 const ProctorMonitoring = () => {
   const [agoraClient, setAgoraClient] = useState(null);
@@ -8,9 +9,8 @@ const ProctorMonitoring = () => {
   const [activeExams, setActiveExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
+
   const token = localStorage.getItem('accessToken');
-  const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
   // Get active proctoring sessions
   const getActiveSessions = async () => {
@@ -19,36 +19,18 @@ const ProctorMonitoring = () => {
       const response = await fetch(`${API_BASE_URL}/proctor/active-sessions`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      
+
       if (response.ok) {
         const sessions = await response.json();
         setActiveExams(sessions);
         setError(null);
       } else {
-        // If API doesn't exist yet, show mock data for testing
-        console.warn('Active sessions API not available, using mock data');
-        setActiveExams([
-          {
-            examId: "6981a1ad42a6ec5e09976110",
-            examTitle: "Physics Test - Chapter 1",
-            studentName: "John Doe",
-            startTime: new Date().toISOString(),
-            channelName: "exam_6981a1ad42a6ec5e09976110"
-          }
-        ]);
+        console.warn('Active sessions API not available');
+        setActiveExams([]);
       }
     } catch (err) {
       console.error('Failed to get active sessions:', err);
-      // Show mock data for testing
-      setActiveExams([
-        {
-          examId: "6981a1ad42a6ec5e09976110", 
-          examTitle: "Physics Test - Chapter 1",
-          studentName: "John Doe",
-          startTime: new Date().toISOString(),
-          channelName: "exam_6981a1ad42a6ec5e09976110"
-        }
-      ]);
+      setActiveExams([]);
     } finally {
       setLoading(false);
     }
@@ -59,7 +41,7 @@ const ProctorMonitoring = () => {
     try {
       const channelName = `exam_${examId}`;
       console.log("🎥 Teacher joining channel:", channelName);
-      
+
       // Get teacher token
       const res = await fetch(`${API_BASE_URL}/proctor/teacher-token`, {
         method: "POST",
@@ -69,7 +51,7 @@ const ProctorMonitoring = () => {
         },
         body: JSON.stringify({ channelName, role: 'teacher' }),
       });
-      
+
       let data;
       if (res.ok) {
         data = await res.json();
@@ -87,38 +69,38 @@ const ProctorMonitoring = () => {
             uid: 0,
           }),
         });
-        
+
         if (!fallbackRes.ok) {
           throw new Error("Failed to get Agora token");
         }
-        
+
         data = await fallbackRes.json();
       }
-      
+
       console.log("✅ Got teacher token:", data);
-      
+
       const client = AgoraRTC.createClient({
         mode: "rtc",
         codec: "vp8",
       });
-      
+
       // Handle remote user events
       client.on("user-published", async (user, mediaType) => {
         console.log("👤 Student joined:", user.uid, mediaType);
         await client.subscribe(user, mediaType);
-        
+
         if (mediaType === "video") {
           const videoTrack = user.videoTrack;
           console.log("📹 Playing student video...");
           videoTrack.play(`student-video-${user.uid}`);
         }
-        
+
         if (mediaType === "audio") {
           const audioTrack = user.audioTrack;
           console.log("🎤 Playing student audio...");
           audioTrack.play(); // Audio will play through speakers
         }
-        
+
         setRemoteUsers(prev => {
           const existing = prev.find(u => u.uid === user.uid);
           if (existing) {
@@ -128,30 +110,30 @@ const ProctorMonitoring = () => {
           }
         });
       });
-      
+
       client.on("user-unpublished", (user, mediaType) => {
         console.log("👤 Student unpublished:", user.uid, mediaType);
-        setRemoteUsers(prev => prev.map(u => 
+        setRemoteUsers(prev => prev.map(u =>
           u.uid === user.uid ? { ...u, [mediaType]: false } : u
         ));
       });
-      
+
       client.on("user-left", (user) => {
         console.log("👤 Student left:", user.uid);
         setRemoteUsers(prev => prev.filter(u => u.uid !== user.uid));
       });
-      
+
       await client.join(
         import.meta.env.VITE_AGORA_APP_ID,
         channelName,
         data.token,
         null
       );
-      
+
       console.log("✅ Teacher joined channel successfully");
       setAgoraClient(client);
       setJoined(true);
-      
+
     } catch (error) {
       console.error("❌ Failed to join channel:", error);
       alert("Failed to join monitoring session: " + error.message);
@@ -174,7 +156,7 @@ const ProctorMonitoring = () => {
       alert('Please login first');
       return;
     }
-    
+
     getActiveSessions();
     const interval = setInterval(getActiveSessions, 30000); // Refresh every 30s
     return () => clearInterval(interval);
@@ -202,7 +184,7 @@ const ProctorMonitoring = () => {
             Monitor students taking exams in real-time with video and audio streaming
           </p>
         </div>
-        
+
         {!joined ? (
           // Active Sessions List
           <div>
@@ -241,7 +223,7 @@ const ProctorMonitoring = () => {
                         Live
                       </span>
                     </div>
-                    
+
                     <div className="space-y-3 mb-6">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium text-gray-500">Student:</span>
@@ -260,7 +242,7 @@ const ProctorMonitoring = () => {
                         </span>
                       </div>
                     </div>
-                    
+
                     <button
                       onClick={() => joinStudentChannel(exam.examId)}
                       className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 px-4 rounded-lg hover:from-blue-700 hover:to-indigo-700 transition-all shadow-md font-semibold flex items-center justify-center gap-2"
@@ -289,7 +271,7 @@ const ProctorMonitoring = () => {
                 🚪 Leave Session
               </button>
             </div>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {remoteUsers.map((user) => (
                 <div key={user.uid} className="bg-gray-100 rounded-lg p-4 shadow-md">
@@ -308,8 +290,8 @@ const ProctorMonitoring = () => {
                       )}
                     </div>
                   </div>
-                  
-                  <div 
+
+                  <div
                     id={`student-video-${user.uid}`}
                     className="w-full h-48 bg-gray-900 rounded-lg flex items-center justify-center"
                   >
@@ -320,7 +302,7 @@ const ProctorMonitoring = () => {
                       </div>
                     )}
                   </div>
-                  
+
                   <div className="mt-3 flex items-center justify-center gap-4 text-sm">
                     <div className={`flex items-center gap-1 ${user.video ? 'text-green-600' : 'text-gray-400'}`}>
                       📹 Camera {user.video ? 'ON' : 'OFF'}
@@ -331,7 +313,7 @@ const ProctorMonitoring = () => {
                   </div>
                 </div>
               ))}
-              
+
               {remoteUsers.length === 0 && (
                 <div className="col-span-full text-center py-12">
                   <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">

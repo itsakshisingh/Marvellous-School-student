@@ -1,8 +1,8 @@
 import { CheckCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const PreferencesSetup = () => {
   const navigate = useNavigate()
@@ -34,21 +34,59 @@ const PreferencesSetup = () => {
     fetchLevels()
     fetchClasses()
     fetchBatches()
+    fetchExistingPreferences()
   }, [])
 
-  const fetchCategories = async () => {
+  const fetchExistingPreferences = async () => {
     try {
       const token = localStorage.getItem('accessToken')
-      const response = await fetch(`${API_BASE_URL}/categories/allowed-for-student`, {
+      if (!token) return
+      const response = await fetch(`${API_BASE_URL}/students/preferences`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       if (response.ok) {
         const data = await response.json()
-        setCategories(data)
+        const toIds = (arr) => (Array.isArray(arr) ? arr.map(item => item._id || item) : [])
+        if (data.categories?.length) setSelectedCategories(toIds(data.categories))
+        if (data.subCategories?.length) setSelectedSubCategories(toIds(data.subCategories))
+        if (data.subjects?.length) setSelectedSubjects(toIds(data.subjects))
+        if (data.classes?.length) setSelectedClasses(toIds(data.classes))
+        if (data.batches?.length) setSelectedBatches(toIds(data.batches))
+        if (data.levels?.length) setSelectedLevels(toIds(data.levels))
+        if (data.viewCommonExams) setViewCommonExams(true)
       }
     } catch (err) {
-      console.error('Error fetching categories:', err)
+      console.error('Error fetching existing preferences:', err)
     }
+  }
+
+  const fetchCategories = async () => {
+    const token = localStorage.getItem('accessToken')
+    const endpoints = [
+      '/categories/allowed-for-student',
+      '/categories/student-allowed',
+      '/categories/list',
+      '/categories'
+    ]
+
+    for (const endpoint of endpoints) {
+      try {
+        const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (response.ok) {
+          const data = await response.json()
+          const list = Array.isArray(data) ? data : (data?.categories || data?.data || [])
+          if (list.length > 0) {
+            setCategories(list)
+            return
+          }
+        }
+      } catch (err) {
+        console.error(`Error fetching categories from ${endpoint}:`, err)
+      }
+    }
+    setCategories([])
   }
 
   const fetchSubCategories = async () => {
@@ -59,7 +97,8 @@ const PreferencesSetup = () => {
       })
       if (response.ok) {
         const data = await response.json()
-        setSubCategories(data)
+        const list = Array.isArray(data) ? data : (data?.subCategories || data?.subcategories || data?.data || [])
+        setSubCategories(list)
       }
     } catch (err) {
       console.error('Error fetching subcategories:', err)
@@ -74,7 +113,8 @@ const PreferencesSetup = () => {
       })
       if (response.ok) {
         const data = await response.json()
-        setSubjects(data)
+        const list = Array.isArray(data) ? data : (data?.subjects || data?.data || [])
+        setSubjects(list)
       }
     } catch (err) {
       console.error('Error fetching subjects:', err)
@@ -145,53 +185,38 @@ const PreferencesSetup = () => {
 
     try {
       const token = localStorage.getItem('accessToken')
-      
-      // Save categories
-      if (selectedCategories.length > 0) {
-        await fetch(`${API_BASE_URL}/students/categories`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ categories: selectedCategories })
+
+      // Save all 6 preferences (categories, subCategories, subjects, classes, batches, levels) to backend
+      const prefRes = await fetch(`${API_BASE_URL}/students/preferences`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          categories: selectedCategories,
+          subCategories: selectedSubCategories,
+          subjects: selectedSubjects,
+          classes: selectedClasses,
+          batches: selectedBatches,
+          levels: selectedLevels,
+          viewCommonExams
         })
+      })
+
+      if (!prefRes.ok) {
+        const errData = await prefRes.json().catch(() => ({}))
+        throw new Error(errData.message || 'Failed to save preferences')
       }
 
-      // Save subcategories
-      if (selectedSubCategories.length > 0) {
-        await fetch(`${API_BASE_URL}/students/sub-categories`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ subCategories: selectedSubCategories })
-        })
+      // Save exam filters to localStorage for BrowseQuizzes compatibility
+      const filters = {
+        level: selectedLevels[0] || null,
+        class: selectedClasses[0] || null,
+        batch: selectedBatches[0] || null,
+        commonExams: viewCommonExams
       }
-
-      // Save subjects
-      if (selectedSubjects.length > 0) {
-        await fetch(`${API_BASE_URL}/students/subjects`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ subjects: selectedSubjects })
-        })
-      }
-
-      // Save exam filters to localStorage
-      if (selectedLevels.length > 0 || selectedClasses.length > 0 || selectedBatches.length > 0 || viewCommonExams) {
-        const filters = {
-          level: selectedLevels[0] || null,
-          class: selectedClasses[0] || null,
-          batch: selectedBatches[0] || null,
-          commonExams: viewCommonExams
-        }
-        localStorage.setItem('studentFilters', JSON.stringify(filters))
-      }
+      localStorage.setItem('studentFilters', JSON.stringify(filters))
 
       setSuccess('Preferences saved successfully!')
       localStorage.setItem('hasPreferences', 'true')

@@ -13,6 +13,7 @@ import {
   Phone,
   Calendar
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
 const ManageUsers = () => {
   const [searchTerm, setSearchTerm] = useState('')
@@ -54,7 +55,7 @@ const ManageUsers = () => {
       const token = getAuthToken()
       console.log('Fetching student stats...')
 
-      const response = await fetch('https://marv.bhoomi.cloud/api/users/student-stats', {
+      const response = await fetch(`${API_BASE_URL}/users/student-stats`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -94,7 +95,7 @@ const ManageUsers = () => {
 
       console.log('Fetching students with params:', queryParams.toString())
 
-      const response = await fetch(`https://marv.bhoomi.cloud/api/users/all-students?${queryParams}`, {
+      const response = await fetch(`${API_BASE_URL}/users/all-students?${queryParams}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -125,7 +126,7 @@ const ManageUsers = () => {
       const token = getAuthToken()
       console.log('Fetching student details for:', userId)
 
-      const response = await fetch(`https://marv.bhoomi.cloud/api/users/student-details/${userId}`, {
+      const response = await fetch(`${API_BASE_URL}/users/student-details/${userId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -168,7 +169,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
         const token = getAuthToken()
         console.log(`${actionText}ing student:`, userId)
 
-        const response = await fetch(`https://marv.bhoomi.cloud/api/users/student-status/${userId}`, {
+        const response = await fetch(`${API_BASE_URL}/users/student-status/${userId}`, {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -202,7 +203,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
         const token = getAuthToken()
         console.log('Deleting student:', userId)
 
-        const response = await fetch(`https://marv.bhoomi.cloud/api/users/student-delete/${userId}`, {
+        const response = await fetch(`${API_BASE_URL}/users/student-delete/${userId}`, {
           method: 'DELETE',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -245,7 +246,7 @@ Updated: ${userDetails.updatedAt ? new Date(userDetails.updatedAt).toLocaleDateS
       const token = getAuthToken()
       console.log('Updating user:', editingUser._id)
 
-      const response = await fetch(`https://marv.bhoomi.cloud/api/users/update/${editingUser._id}`, {
+      const response = await fetch(`${API_BASE_URL}/users/update/${editingUser._id}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,

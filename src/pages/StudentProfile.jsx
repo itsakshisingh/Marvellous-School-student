@@ -12,8 +12,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import { API_BASE_URL, BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const StudentProfile = () => {
   const { user } = useAuth()
@@ -102,7 +102,7 @@ const StudentProfile = () => {
         let photoUrl = data.photo
         if (!photoUrl.startsWith('http')) {
           photoUrl = photoUrl.replace(/^src\//, '')
-          photoUrl = `https://marv.bhoomi.cloud/src/${photoUrl}`
+          photoUrl = `${BASE_URL}/src/${photoUrl}`
         }
         window.dispatchEvent(new CustomEvent('profilePhotoUpdated', { 
           detail: { photoUrl } 
@@ -177,7 +177,7 @@ const StudentProfile = () => {
         let photoUrl = updatedProfile.photo
         if (!photoUrl.startsWith('http')) {
           photoUrl = photoUrl.replace(/^src\//, '')
-          photoUrl = `https://marv.bhoomi.cloud/src/${photoUrl}`
+          photoUrl = `${BASE_URL}/src/${photoUrl}`
         }
         window.dispatchEvent(new CustomEvent('profilePhotoUpdated', { 
           detail: { photoUrl } 
@@ -205,7 +205,7 @@ const StudentProfile = () => {
       setSubmittingRequest(true)
       setError('')
 
-      const response = await fetch('https://marv.bhoomi.cloud/api/users/profile-edit-request', {
+      const response = await fetch(`${API_BASE_URL}/users/profile-edit-request`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -339,7 +339,7 @@ const StudentProfile = () => {
                   src={
                     profile.photo.startsWith('http')
                       ? profile.photo
-                      : `https://marv.bhoomi.cloud/src/${profile.photo.replace(/^src\//, '')}`
+                      : `${BASE_URL}/src/${profile.photo.replace(/^src\//, '')}`
                   }
                   alt="Profile"
                   className="w-full h-full object-cover"

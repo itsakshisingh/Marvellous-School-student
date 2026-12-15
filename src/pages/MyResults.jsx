@@ -17,8 +17,8 @@ import {
 } from 'lucide-react'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import AnswerKeyViewer from '../components/AnswerKeyViewer'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const MyResults = () => {
   const [searchTerm, setSearchTerm] = useState('')

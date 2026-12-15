@@ -26,6 +26,7 @@ import QuestionBank from './pages/QuestionBank'
 import Questions from './pages/Questions'
 import QuizApprovals from './pages/QuizApprovals'
 import Register from './pages/Register'
+import ForgotPassword from './pages/ForgotPassword'
 import PreferencesSetup from './pages/PreferencesSetup'
 import Results from './pages/Results'
 import Rewards from './pages/Rewards'
@@ -46,9 +47,13 @@ import UserDashboard from './pages/UserDashboard'
 import BrowseQuizzes from './pages/BrowseQuizzes'
 import MyResults from './pages/MyResults'
 import ExamAnalysis from './pages/ExamAnalysis'
+import StudentExamAnalysisList from './pages/StudentExamAnalysisList'
 import RewardWallet from './pages/RewardWallet'
 import TakeQuiz from './pages/TakeQuiz'
 import UserProfile from './pages/UserProfile'
+import AccountSettings from './pages/AccountSettings'
+import AccountLogs from './pages/AccountLogs'
+import Languages from './pages/Languages'
 // Parents Panel Pages
 import Achievements from './pages/Achievements'
 import ActivityLog from './pages/ActivityLog'
@@ -61,6 +66,8 @@ import ProgressReports from './pages/ProgressReports'
 import StudentCategories from './pages/StudentCategories'
 import StudentProfile from './pages/StudentProfile'
 // Notifications Pages
+import Announcements from './pages/Announcements'
+import Messages from './pages/Messages'
 import Notifications from './pages/Notifications'
 import TeacherNotifications from './pages/TeacherNotifications'
 // Enrollment Page
@@ -74,7 +81,18 @@ import ReportedQuestions from './pages/ReportedQuestions'
 import ManageBatches from './pages/ManageBatches'
 import ManageLevels from './pages/ManageLevels'
 import ManageClasses from './pages/ManageClasses'
+import TeacherCategoriesSubjects from './pages/TeacherCategoriesSubjects'
+import TeacherClassesBatchesLevels from './pages/TeacherClassesBatchesLevels'
+import MyInstitution from './pages/MyInstitution'
+import ManagerStudents from './pages/ManagerStudents'
+import ManagerResults from './pages/ManagerResults'
+import ManagerDashboard from './pages/ManagerDashboard'
+import ManagerExams from './pages/ManagerExams'
 import ManageCourses from './pages/ManageCourses'
+import TeacherLearningResources from './pages/TeacherLearningResources'
+import StudentLearningResources from './pages/StudentLearningResources'
+import ManageInstructions from './pages/ManageInstructions'
+import { API_BASE_URL } from './config/api';
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -137,7 +155,7 @@ function EnrollmentProtectedRoute({ children }) {
       // Always verify from API for students - don't trust localStorage
       try {
         const token = localStorage.getItem('accessToken')
-        const response = await fetch('https://marv.bhoomi.cloud/api/enrollment-plans', {
+        const response = await fetch(`${API_BASE_URL}/enrollment-plans`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
 
@@ -230,7 +248,8 @@ function App() {
             {/* Public Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/preferences-setup" element={<ProtectedRoute><PreferencesSetup /></ProtectedRoute>} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/preferences-setup" element={<Navigate to="/dashboard" replace />} />
 
             {/* Enrollment Route - Protected but no Layout */}
             <Route path="/enrollment" element={<ProtectedRoute><Enrollment /></ProtectedRoute>} />
@@ -246,18 +265,28 @@ function App() {
               <Route path="teachers" element={<Teachers />} />
               <Route path="users" element={<ManageUsers />} />
               <Route path="parents" element={<ManageParents />} />
+              <Route path="my-institution" element={<MyInstitution />} />
+              <Route path="manager-dashboard" element={<ManagerDashboard />} />
+              <Route path="manager-exams" element={<ManagerExams />} />
+              <Route path="manager-students" element={<ManagerStudents />} />
+              <Route path="manager-results" element={<ManagerResults />} />
+              <Route path="categories-subjects" element={<TeacherCategoriesSubjects />} />
+              <Route path="classes-batches-levels" element={<TeacherClassesBatchesLevels />} />
               <Route path="categories" element={<Categories />} />
-              <Route path="create-category" element={<CreateCategory />} />
-              <Route path="sub-categories" element={<SubCategory />} />
-              <Route path="create-subject" element={<CreateSubject />} />
+              <Route path="create-category" element={<Navigate to="/categories-subjects" replace />} />
+              <Route path="sub-categories" element={<Navigate to="/categories-subjects" replace />} />
+              <Route path="create-subject" element={<Navigate to="/categories-subjects" replace />} />
               <Route path="subjects" element={<Subjects />} />
               <Route path="exam-types" element={<ExamTypes />} />
-              
+
               {/* Batch, Level, Class, Course Management Routes */}
-              <Route path="manage-batches" element={<ManageBatches />} />
-              <Route path="manage-levels" element={<ManageLevels />} />
-              <Route path="manage-classes" element={<ManageClasses />} />
+              <Route path="manage-batches" element={<Navigate to="/classes-batches-levels" replace />} />
+              <Route path="manage-levels" element={<Navigate to="/classes-batches-levels" replace />} />
+              <Route path="manage-classes" element={<Navigate to="/classes-batches-levels" replace />} />
               <Route path="manage-courses" element={<ManageCourses />} />
+              <Route path="manage-instructions" element={<ManageInstructions />} />
+              <Route path="teacher-learning-resources" element={<TeacherLearningResources />} />
+              <Route path="student-learning-resources" element={<StudentLearningResources />} />
               <Route path="pricing" element={<Pricing />} />
               <Route path="rewards" element={<Rewards />} />
               <Route path="payments" element={<Payments />} />
@@ -284,14 +313,18 @@ function App() {
               <Route path="add-teacher" element={<AddTeacher />} />
 
               {/* User Panel Routes */}
-              <Route path="student-categories" element={<StudentCategories />} />
+              <Route path="student-categories" element={<Navigate to="/dashboard" replace />} />
               <Route path="student-profile" element={<StudentProfile />} />
               <Route path="browse-quizzes" element={<BrowseQuizzes />} />
               <Route path="take-quiz/:examId" element={<TakeQuiz />} />
               <Route path="my-results" element={<MyResults />} />
+              <Route path="exam-analysis" element={<StudentExamAnalysisList />} />
               <Route path="exam-analysis/:attemptId" element={<ExamAnalysis />} />
               <Route path="reward-wallet" element={<RewardWallet />} />
               <Route path="profile" element={<UserProfile />} />
+              <Route path="account-settings" element={<AccountSettings />} />
+              <Route path="account-logs" element={<AccountLogs />} />
+              <Route path="languages" element={<Languages />} />
               <Route path="exam-history" element={<ExamHistory />} />
               <Route path="feedback" element={<Feedback />} />
               <Route path="bookmarks" element={<Bookmarks />} />
@@ -306,6 +339,8 @@ function App() {
               <Route path="activity-log" element={<ActivityLog />} />
               <Route path="parent-reward-wallet" element={<ParentRewardWallet />} />
               <Route path="notifications" element={<NotificationsRoute />} />
+              <Route path="announcements" element={<Announcements />} />
+              <Route path="messages" element={<Messages />} />
               <Route path="parent-settings" element={<ParentSettings />} />
             </Route>
 

@@ -1,7 +1,9 @@
 import {
   BookOpen,
   CheckCircle,
+  Download,
   Edit,
+  Eye,
   FileText,
   Filter,
   Loader,
@@ -10,18 +12,30 @@ import {
   Search,
   Target,
   Trash2,
+  Upload,
   XCircle
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import RichTextEditor from '../components/RichTextEditor'
+import { API_BASE_URL, BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
-const BASE_URL = 'https://marv.bhoomi.cloud'
 
 // Helper function to construct image URL
 const getImageUrl = (imagePath) => {
   if (!imagePath) return null
-  return `${BASE_URL}/${imagePath}`
+  if (imagePath.startsWith('http://') || imagePath.startsWith('https://') || imagePath.startsWith('data:')) {
+    return imagePath
+  }
+  let cleanPath = String(imagePath).replace(/\\/g, '/').replace(/^\/+/, '')
+  if (cleanPath.startsWith('src/uploads/')) {
+    cleanPath = cleanPath.replace(/^src\/uploads\//, 'uploads/')
+  } else if (cleanPath.startsWith('src/')) {
+    cleanPath = cleanPath.replace(/^src\//, '')
+  }
+  if (!cleanPath.startsWith('uploads/')) {
+    cleanPath = `uploads/${cleanPath}`
+  }
+  return `${BASE_URL}/${cleanPath}`
 }
 
 const Questions = () => {
@@ -32,15 +46,22 @@ const Questions = () => {
   const [selectedQuestion, setSelectedQuestion] = useState(null)
   const [showModal, setShowModal] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [showBulkModal, setShowBulkModal] = useState(false)
+  const [bulkFile, setBulkFile] = useState(null)
+  const [bulkLoading, setBulkLoading] = useState(false)
+  const [bulkResult, setBulkResult] = useState(null)
+  const [bulkCategory, setBulkCategory] = useState('')
+  const [bulkSubCategory, setBulkSubCategory] = useState('')
+  const [bulkSubcategories, setBulkSubcategories] = useState([])
   const [showEditModal, setShowEditModal] = useState(false)
   const [loading, setLoading] = useState(false)
   const [questions, setQuestions] = useState([])
   const [categories, setCategories] = useState([])
   const [subcategories, setSubcategories] = useState([])
   const [allSubcategories, setAllSubcategories] = useState([])
+  const [editSubcategories, setEditSubcategories] = useState([])
   const [subjects, setSubjects] = useState([])
   const [editSubjects, setEditSubjects] = useState([])
-  const [editSubcategories, setEditSubcategories] = useState([])
 
   // Form state for adding question
   const [formData, setFormData] = useState({
@@ -95,6 +116,28 @@ const Questions = () => {
     fetchAllSubcategories()
   }, [])
 
+  const fetchSubjectsByCategorySub = async (categoryId, subCategoryId, setter) => {
+    if (!categoryId || !subCategoryId) {
+      setter([])
+      return
+    }
+    try {
+      const token = localStorage.getItem('accessToken')
+      const response = await fetch(`${API_BASE_URL}/subjects/by-category-sub/${categoryId}/${subCategoryId}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+      if (!response.ok) {
+        setter([])
+        return
+      }
+      const data = await response.json()
+      setter(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error('Error fetching subjects:', error)
+      setter([])
+    }
+  }
+
   // Filter subcategories when category changes
   useEffect(() => {
     if (formData.category) {
@@ -104,29 +147,32 @@ const Questions = () => {
     }
   }, [formData.category])
 
-  // Filter subjects when category or subcategory changes
+  // Filter subjects when category or subcategory changes in add form
   useEffect(() => {
-    if (formData.category && formData.subCategory) {
-      fetchSubjectsByCategoryAndSubCategory(formData.category, formData.subCategory)
-    } else {
-      setSubjects([])
-    }
+    fetchSubjectsByCategorySub(formData.category, formData.subCategory, setSubjects)
   }, [formData.category, formData.subCategory])
 
-  // Filter subjects for edit form when category or subcategory changes
+  // Filter subcategories and subjects for edit form when category or subcategory changes
   useEffect(() => {
     if (editFormData.category) {
       fetchSubcategoriesForEdit(editFormData.category)
-      if (editFormData.subCategory) {
-        fetchSubjectsForEdit(editFormData.category, editFormData.subCategory)
-      } else {
-        setEditSubjects([])
-      }
     } else {
-      setEditSubjects([])
       setEditSubcategories([])
     }
+    fetchSubjectsByCategorySub(editFormData.category, editFormData.subCategory, setEditSubjects)
   }, [editFormData.category, editFormData.subCategory])
+
+  useEffect(() => {
+    if (bulkCategory) {
+      const token = localStorage.getItem('accessToken')
+      fetch(`${API_BASE_URL}/sub-categories/by-category/${bulkCategory}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      }).then(r => r.json()).then(d => setBulkSubcategories(Array.isArray(d) ? d : [])).catch(() => setBulkSubcategories([]))
+      setBulkSubCategory('')
+    } else {
+      setBulkSubcategories([])
+    }
+  }, [bulkCategory])
 
   const fetchSubcategoriesForEdit = async (categoryId) => {
     try {
@@ -240,47 +286,9 @@ const Questions = () => {
     }
   }
 
-  const fetchSubjectsByCategoryAndSubCategory = async (categoryId, subCategoryId) => {
-    try {
-      const token = localStorage.getItem('accessToken')
-      const response = await fetch(`${API_BASE_URL}/subjects/by-category-sub/${categoryId}/${subCategoryId}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
-
-      if (!response.ok) throw new Error('Failed to fetch subjects')
-
-      const data = await response.json()
-      setSubjects(data)
-    } catch (error) {
-      console.error('Error fetching subjects by category and subcategory:', error)
-      setSubjects([])
-    }
-  }
-
-  const fetchSubjectsForEdit = async (categoryId, subCategoryId) => {
-    try {
-      const token = localStorage.getItem('accessToken')
-      const response = await fetch(`${API_BASE_URL}/subjects/by-category-sub/${categoryId}/${subCategoryId}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
-
-      if (!response.ok) throw new Error('Failed to fetch subjects for edit')
-
-      const data = await response.json()
-      setEditSubjects(data)
-    } catch (error) {
-      console.error('Error fetching subjects for edit:', error)
-      setEditSubjects([])
-    }
-  }
-
   const handleAddQuestion = async () => {
     try {
-      if (!formData.questionText || !formData.category || !formData.subCategory || !formData.subject) {
+      if (!formData.questionText || !formData.category || !formData.subCategory) {
         alert('Please fill all required fields')
         return
       }
@@ -315,7 +323,7 @@ const Questions = () => {
       formDataToSend.append('type', formData.type)
       formDataToSend.append('category', formData.category)
       formDataToSend.append('subCategory', formData.subCategory)
-      formDataToSend.append('subject', formData.subject)
+      formDataToSend.append('subject', formData.subject || formData.subCategory)
       formDataToSend.append('marks', parseInt(formData.marks) || 1)
       formDataToSend.append('difficulty', formData.difficulty)
       formDataToSend.append('negativeMarks', parseFloat(formData.negativeMarks) || 0)
@@ -386,7 +394,7 @@ const Questions = () => {
 
   const handleEditQuestion = async () => {
     try {
-      if (!editFormData.questionText || !editFormData.category || !editFormData.subCategory || !editFormData.subject) {
+      if (!editFormData.questionText || !editFormData.category || !editFormData.subCategory) {
         alert('Please fill all required fields')
         return
       }
@@ -421,7 +429,7 @@ const Questions = () => {
       formDataToSend.append('type', editFormData.type)
       formDataToSend.append('category', editFormData.category)
       formDataToSend.append('subCategory', editFormData.subCategory)
-      formDataToSend.append('subject', editFormData.subject)
+      formDataToSend.append('subject', editFormData.subject || editFormData.subCategory)
       formDataToSend.append('marks', parseInt(editFormData.marks) || 1)
       formDataToSend.append('difficulty', editFormData.difficulty)
       formDataToSend.append('negativeMarks', parseFloat(editFormData.negativeMarks) || 0)
@@ -533,7 +541,7 @@ const Questions = () => {
       type: question.type,
       category: question.category?._id || '',
       subCategory: question.subCategory?._id || '',
-      subject: question.subject?._id || '',
+      subject: question.subject?._id || question.subject || '',
       options: question.options && question.options.length > 0
         ? question.options.map(opt => ({ text: typeof opt === 'string' ? opt : opt.text || opt }))
         : [{ text: '' }, { text: '' }, { text: '' }, { text: '' }],
@@ -607,6 +615,36 @@ const Questions = () => {
     const newOptions = [...editFormData.options]
     newOptions[index].text = value
     setEditFormData({ ...editFormData, options: newOptions })
+  }
+
+  const handleBulkUpload = async () => {
+    if (!bulkFile) return
+    if (!bulkCategory || !bulkSubCategory) {
+      setBulkResult({ success: false, message: 'Please select category and subcategory' })
+      return
+    }
+    setBulkLoading(true)
+    setBulkResult(null)
+    try {
+      const token = localStorage.getItem('accessToken')
+      const fd = new FormData()
+      fd.append('file', bulkFile)
+      fd.append('category', bulkCategory)
+      fd.append('subCategory', bulkSubCategory)
+      const response = await fetch(`${API_BASE_URL}/questions/bulk-upload`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: fd
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message || 'Bulk upload failed')
+      setBulkResult({ success: true, count: data.count })
+      fetchQuestions()
+    } catch (err) {
+      setBulkResult({ success: false, message: err.message })
+    } finally {
+      setBulkLoading(false)
+    }
   }
 
   const mockQuestions = [
@@ -764,6 +802,11 @@ const Questions = () => {
     return matchesSearch && matchesCategory && matchesType
   })
 
+  const [qPage, setQPage] = useState(1)
+  const qPerPage = 10
+  const totalPages = Math.ceil(filteredQuestions.length / qPerPage)
+  const paginatedQuestions = filteredQuestions.slice((qPage - 1) * qPerPage, qPage * qPerPage)
+
   const QuestionDetailsModal = ({ question, onClose }) => {
     if (!question) return null
 
@@ -782,8 +825,15 @@ const Questions = () => {
           <div className="p-6 space-y-6">
             <div>
               <label className="text-sm font-medium text-gray-600 mb-2 block">Question</label>
-              <div className="p-4 bg-gray-50 rounded-lg">
+              <div className="p-4 bg-gray-50 rounded-lg space-y-3">
                 <div className="text-gray-900 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: question.questionText }} />
+                {question.questionImage && (
+                  <img
+                    src={getImageUrl(question.questionImage)}
+                    alt="Question"
+                    className="max-h-64 rounded-lg border border-gray-200 object-contain"
+                  />
+                )}
               </div>
             </div>
 
@@ -802,10 +852,6 @@ const Questions = () => {
                 <p className="text-gray-900 mt-1">{question.category?.name || 'N/A'}</p>
               </div>
               <div>
-                <label className="text-sm font-medium text-gray-600">Subject</label>
-                <p className="text-gray-900 mt-1">{question.subject?.name || 'N/A'}</p>
-              </div>
-              <div>
                 <label className="text-sm font-medium text-gray-600">Created</label>
                 <p className="text-gray-900 mt-1">{new Date(question.createdAt).toLocaleDateString()}</p>
               </div>
@@ -815,19 +861,20 @@ const Questions = () => {
               <div>
                 <label className="text-sm font-medium text-gray-600 mb-2 block">Options</label>
                 <div className="space-y-2">
-                  {question.options.map((option, index) => (
-                    <div key={index} className={`p-3 rounded-lg border ${option === question.correctAnswer
-                      ? 'border-green-300 bg-green-50'
-                      : 'border-gray-200 bg-white'
-                      }`}>
-                      <div className="flex items-center justify-between">
-                        <span>{option}</span>
-                        {option === question.correctAnswer && (
-                          <CheckCircle className="w-5 h-5 text-green-600" />
-                        )}
+                  {question.options.map((option, index) => {
+                    const optText = typeof option === 'string' ? option : option.text
+                    const isCorrect = Array.isArray(question.correctAnswer)
+                      ? question.correctAnswer.includes(String.fromCharCode(65 + index)) || question.correctAnswer.includes(optText)
+                      : optText === question.correctAnswer
+                    return (
+                      <div key={index} className={`p-3 rounded-lg border ${isCorrect ? 'border-green-300 bg-green-50' : 'border-gray-200 bg-white'}`}>
+                        <div className="flex items-center justify-between">
+                          <span>{String.fromCharCode(65 + index)}. {optText}</span>
+                          {isCorrect && <CheckCircle className="w-5 h-5 text-green-600" />}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )}
@@ -888,6 +935,13 @@ const Questions = () => {
             <span>Export</span>
           </button> */}
           <button
+            onClick={() => setShowBulkModal(true)}
+            className="flex items-center justify-center space-x-2 px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors text-sm"
+          >
+            <Upload className="w-4 h-4" />
+            <span>Bulk Import</span>
+          </button>
+          <button
             onClick={() => setShowAddModal(true)}
             className="flex items-center justify-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
           >
@@ -939,7 +993,7 @@ const Questions = () => {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <select
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
+                onChange={(e) => { setCategoryFilter(e.target.value); setQPage(1) }}
                 className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm w-full"
               >
                 <option value="all">All Categories</option>
@@ -949,7 +1003,7 @@ const Questions = () => {
               </select>
               <select
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
+                onChange={(e) => { setTypeFilter(e.target.value); setQPage(1) }}
                 className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm w-full"
               >
                 <option value="all">All Types</option>
@@ -981,8 +1035,8 @@ const Questions = () => {
       {/* Questions List */}
       <div className="bg-white rounded-xl card-shadow overflow-hidden">
         <div className="divide-y divide-gray-200">
-          {filteredQuestions.map((question) => (
-            <div key={question.id} className="p-4 hover:bg-gray-50 transition-colors">
+          {paginatedQuestions.map((question) => (
+            <div key={question._id || question.id} className="p-4 hover:bg-gray-50 transition-colors">
               <div className="flex items-start justify-between">
                 <div className="flex-1 pr-4">
                   <div className="flex flex-wrap gap-2 mb-3">
@@ -1017,15 +1071,18 @@ const Questions = () => {
                   </div>
 
                   <div className="flex flex-wrap gap-2 text-xs sm:text-sm text-gray-600 mb-3 mt-2">
-                    <div className="flex items-center space-x-1">
-                      <BookOpen className="w-3 h-3 sm:w-4 sm:h-4" />
-                      <span>Subject: {question.subject?.name || 'N/A'}</span>
-                    </div>
                     <span>Created: {new Date(question.createdAt).toLocaleDateString()}</span>
                   </div>
                 </div>
 
                 <div className="flex flex-col space-y-1 sm:flex-row sm:space-y-0 sm:space-x-1 flex-shrink-0">
+                  <button
+                    onClick={() => { setSelectedQuestion(question); setShowModal(true) }}
+                    className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                    title="View Question"
+                  >
+                    <Eye className="w-4 h-4" />
+                  </button>
                   <button
                     onClick={() => openEditModal(question)}
                     className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
@@ -1047,6 +1104,40 @@ const Questions = () => {
           ))}
         </div>
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between bg-white px-4 py-3 rounded-xl card-shadow">
+          <p className="text-sm text-gray-600">
+            Showing {(qPage - 1) * qPerPage + 1}–{Math.min(qPage * qPerPage, filteredQuestions.length)} of {filteredQuestions.length}
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setQPage(p => Math.max(p - 1, 1))}
+              disabled={qPage === 1}
+              className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Previous
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+              <button
+                key={page}
+                onClick={() => setQPage(page)}
+                className={`px-3 py-1 text-sm border rounded-lg ${qPage === page ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-300 hover:bg-gray-50'}`}
+              >
+                {page}
+              </button>
+            ))}
+            <button
+              onClick={() => setQPage(p => Math.min(p + 1, totalPages))}
+              disabled={qPage === totalPages}
+              className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Empty State */}
       {filteredQuestions.length === 0 && !loading && (
@@ -1123,7 +1214,7 @@ const Questions = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">SubCategory *</label>
                 <select
                   value={formData.subCategory}
-                  onChange={(e) => setFormData({ ...formData, subCategory: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, subCategory: e.target.value, subject: '' })}
                   disabled={!formData.category}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none disabled:bg-gray-100"
                 >
@@ -1139,11 +1230,11 @@ const Questions = () => {
 
               {/* Subject */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Subject *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Subject</label>
                 <select
                   value={formData.subject}
                   onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                  disabled={!formData.category || !formData.subCategory}
+                  disabled={!formData.subCategory}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none disabled:bg-gray-100"
                 >
                   <option value="">Select Subject</option>
@@ -1151,9 +1242,6 @@ const Questions = () => {
                     <option key={sub._id} value={sub._id}>{sub.name}</option>
                   ))}
                 </select>
-                {(!formData.category || !formData.subCategory) && (
-                  <p className="text-xs text-gray-500 mt-1">Please select category and subcategory first</p>
-                )}
               </div>
 
               {/* Question Text */}
@@ -1541,7 +1629,7 @@ const Questions = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">SubCategory *</label>
                 <select
                   value={editFormData.subCategory}
-                  onChange={(e) => setEditFormData({ ...editFormData, subCategory: e.target.value })}
+                  onChange={(e) => setEditFormData({ ...editFormData, subCategory: e.target.value, subject: '' })}
                   disabled={!editFormData.category}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none disabled:bg-gray-100"
                 >
@@ -1557,11 +1645,11 @@ const Questions = () => {
 
               {/* Subject */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Subject *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Subject</label>
                 <select
                   value={editFormData.subject}
                   onChange={(e) => setEditFormData({ ...editFormData, subject: e.target.value })}
-                  disabled={!editFormData.category || !editFormData.subCategory}
+                  disabled={!editFormData.subCategory}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none disabled:bg-gray-100"
                 >
                   <option value="">Select Subject</option>
@@ -1569,9 +1657,6 @@ const Questions = () => {
                     <option key={sub._id} value={sub._id}>{sub.name}</option>
                   ))}
                 </select>
-                {(!editFormData.category || !editFormData.subCategory) && (
-                  <p className="text-xs text-gray-500 mt-1">Please select category and subcategory first</p>
-                )}
               </div>
 
               {/* Question Text */}
@@ -1896,6 +1981,103 @@ const Questions = () => {
                   className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors disabled:opacity-50"
                 >
                   Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Import Modal */}
+      {showBulkModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-lg w-full">
+            <div className="p-6 border-b border-gray-200 flex items-center justify-between">
+              <h3 className="text-xl font-semibold text-gray-900">Bulk Import Questions</h3>
+              <button onClick={() => { setShowBulkModal(false); setBulkFile(null); setBulkResult(null); setBulkCategory(''); setBulkSubCategory('') }} className="text-gray-400 hover:text-gray-600">
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {/* Template hint */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <p className="text-sm font-medium text-blue-800 mb-1">Excel Format Required</p>
+                <p className="text-xs text-blue-700">Columns: <code>questionText, type, optionA, optionB, optionC, optionD, correctAnswer, marks, negativeMarks, timeLimit, difficulty, tags</code></p>
+              </div>
+
+              {/* Category */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Category *</label>
+                <select
+                  value={bulkCategory}
+                  onChange={(e) => setBulkCategory(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="">Select Category</option>
+                  {categories.map(cat => (
+                    <option key={cat._id} value={cat._id}>{cat.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* SubCategory */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">SubCategory *</label>
+                <select
+                  value={bulkSubCategory}
+                  onChange={(e) => setBulkSubCategory(e.target.value)}
+                  disabled={!bulkCategory}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-gray-100"
+                >
+                  <option value="">Select SubCategory</option>
+                  {bulkSubcategories.map(sub => (
+                    <option key={sub._id} value={sub._id}>{sub.name}</option>
+                  ))}
+                </select>
+                {!bulkCategory && <p className="text-xs text-gray-500 mt-1">Select a category first</p>}
+              </div>
+
+              {/* File Upload */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Select Excel / CSV File *</label>
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                  <Upload className="mx-auto mb-2 text-gray-400 w-8 h-8" />
+                  <input
+                    type="file"
+                    accept=".xlsx,.csv"
+                    onChange={(e) => { setBulkFile(e.target.files[0]); setBulkResult(null) }}
+                    className="hidden"
+                    id="bulk-upload"
+                  />
+                  <label htmlFor="bulk-upload" className="text-blue-600 font-medium cursor-pointer hover:text-blue-700">
+                    Click to select file
+                  </label>
+                  <p className="text-xs text-gray-500 mt-1">XLSX or CSV only</p>
+                  {bulkFile && <p className="mt-2 text-sm text-green-600">✓ {bulkFile.name}</p>}
+                </div>
+              </div>
+
+              {/* Result */}
+              {bulkResult && (
+                <div className={`p-3 rounded-lg text-sm ${bulkResult.success ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'}`}>
+                  {bulkResult.success ? `✓ ${bulkResult.count} questions imported successfully!` : `✗ ${bulkResult.message}`}
+                </div>
+              )}
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => { setShowBulkModal(false); setBulkFile(null); setBulkResult(null); setBulkCategory(''); setBulkSubCategory('') }}
+                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleBulkUpload}
+                  disabled={!bulkFile || !bulkCategory || !bulkSubCategory || bulkLoading}
+                  className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  {bulkLoading ? <><Loader className="w-4 h-4 animate-spin" /> Uploading...</> : <><Upload className="w-4 h-4" /> Import</>}
                 </button>
               </div>
             </div>

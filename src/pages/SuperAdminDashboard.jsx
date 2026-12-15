@@ -14,6 +14,7 @@ import { LineChart, Line, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Cartesia
 import { useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import SuperAdminRegister from '../components/SuperAdminRegister'
+import { API_BASE_URL } from '../config/api';
 
 const SuperAdminDashboard = () => {
   const navigate = useNavigate()
@@ -51,7 +52,7 @@ const SuperAdminDashboard = () => {
       setActivitiesLoading(true)
       const token = getAuthToken()
 
-      const response = await fetch('https://marv.bhoomi.cloud/api/activities/recent?limit=10', {
+      const response = await fetch(`${API_BASE_URL}/activities/recent?limit=10`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -86,7 +87,7 @@ const SuperAdminDashboard = () => {
       setRecentUsersLoading(true)
       const token = getAuthToken()
 
-      const response = await fetch('https://marv.bhoomi.cloud/api/users/recent?limit=5&days=30', {
+      const response = await fetch(`${API_BASE_URL}/users/recent?limit=5&days=30`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -118,7 +119,7 @@ const SuperAdminDashboard = () => {
     try {
       const token = getAuthToken()
 
-      const response = await fetch('https://marv.bhoomi.cloud/api/payments/recent?limit=10&days=30&status=completed', {
+      const response = await fetch(`${API_BASE_URL}/payments/recent?limit=10&days=30&status=completed`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -141,7 +142,7 @@ const SuperAdminDashboard = () => {
       setRevenueLoading(true)
       const token = getAuthToken()
 
-      const response = await fetch('https://marv.bhoomi.cloud/api/payments/revenue-stats', {
+      const response = await fetch(`${API_BASE_URL}/payments/revenue-stats`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -199,7 +200,7 @@ const SuperAdminDashboard = () => {
       setCategoriesLoading(true)
       const token = getAuthToken()
 
-      const response = await fetch('https://marv.bhoomi.cloud/api/categories/stats', {
+      const response = await fetch(`${API_BASE_URL}/categories/stats`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -250,7 +251,7 @@ const SuperAdminDashboard = () => {
 
       const token = getAuthToken()
 
-      const response = await fetch('https://marv.bhoomi.cloud/api/users/list', {
+      const response = await fetch(`${API_BASE_URL}/users/list`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,

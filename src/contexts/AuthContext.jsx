@@ -79,6 +79,11 @@ export function AuthProvider({ children }) {
         const parsedUser = JSON.parse(savedUser)
         console.log('Loaded user from localStorage:', parsedUser)
         setUser(parsedUser)
+
+        // Ensure accessToken is also synced back to top level for backward compatibility
+        if (parsedUser.accessToken && !localStorage.getItem('accessToken')) {
+          localStorage.setItem('accessToken', parsedUser.accessToken)
+        }
       } catch (e) {
         console.error('Error parsing saved user:', e)
         localStorage.removeItem('user')
@@ -96,6 +101,12 @@ export function AuthProvider({ children }) {
     }
     setUser(userWithToken)
     localStorage.setItem('user', JSON.stringify(userWithToken))
+    if (userWithToken.accessToken) {
+      localStorage.setItem('accessToken', userWithToken.accessToken)
+    }
+    if (userWithToken.refreshToken) {
+      localStorage.setItem('refreshToken', userWithToken.refreshToken)
+    }
   }
 
   const logout = () => {

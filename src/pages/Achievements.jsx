@@ -16,8 +16,8 @@ import {
   CheckCircle,
   XCircle
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const Achievements = () => {
   const [selectedChild, setSelectedChild] = useState('')

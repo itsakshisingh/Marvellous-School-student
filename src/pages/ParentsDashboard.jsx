@@ -21,8 +21,8 @@ import {
   MessageSquare
 } from 'lucide-react'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const ParentsDashboard = () => {
   const navigate = useNavigate()

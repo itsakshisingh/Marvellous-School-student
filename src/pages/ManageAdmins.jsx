@@ -23,6 +23,7 @@ import {
   RefreshCw,
   UserPlus
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
 const ManageAdmins = () => {
   const [searchTerm, setSearchTerm] = useState('')
@@ -64,7 +65,7 @@ const ManageAdmins = () => {
   const fetchAdminStats = async () => {
     try {
       const token = getAuthToken()
-      const response = await fetch('https://marv.bhoomi.cloud/api/users/admin-stats', {
+      const response = await fetch(`${API_BASE_URL}/users/admin-stats`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -110,7 +111,7 @@ const ManageAdmins = () => {
         }
       }
 
-      const response = await fetch(`https://marv.bhoomi.cloud/api/users/all-admins?${queryParams}`, {
+      const response = await fetch(`${API_BASE_URL}/users/all-admins?${queryParams}`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -150,57 +151,16 @@ const ManageAdmins = () => {
         const errorData = await response.json().catch(() => ({ message: 'Unknown error' }))
         console.error('Failed to fetch admins:', response.status, errorData)
         setError(`Failed to fetch admins: ${errorData.message || response.statusText}`)
-
-        // Fallback to existing mock data on error
-        setAdmins(mockAdmins)
+        setAdmins([])
       }
     } catch (error) {
       console.error('Error fetching admins:', error)
       setError('Network error: Please check if backend server is running')
-      // Fallback to existing mock data
-      setAdmins(mockAdmins)
+      setAdmins([])
     } finally {
       setLoading(false)
     }
   }
-
-  // Mock data as fallback
-  const mockAdmins = [
-    {
-      id: 1,
-      name: 'John Smith',
-      email: 'john.smith@admin.com',
-      phone: '+1 (555) 123-4567',
-      role: 'Admin',
-      status: 'active',
-      avatar: 'JS',
-      department: 'Academic',
-      joinedDate: '2023-06-15',
-      lastLogin: '2 hours ago',
-      permissions: ['Quiz Management', 'User Management', 'Content Review'],
-      location: 'New York, NY',
-      managedTeachers: 23,
-      managedStudents: 156,
-      createdQuizzes: 45
-    },
-    {
-      id: 2,
-      name: 'Sarah Johnson',
-      email: 'sarah.johnson@admin.com',
-      phone: '+1 (555) 234-5678',
-      role: 'Senior Admin',
-      status: 'active',
-      avatar: 'SJ',
-      department: 'Technology',
-      joinedDate: '2023-04-10',
-      lastLogin: '1 hour ago',
-      permissions: ['Quiz Management', 'User Management', 'System Settings', 'Analytics'],
-      location: 'California, CA',
-      managedTeachers: 31,
-      managedStudents: 234,
-      createdQuizzes: 67
-    }
-  ]
 
   // Refresh all data
   const refreshData = async () => {
@@ -214,7 +174,7 @@ const ManageAdmins = () => {
   const handleEditAdmin = async (adminId, updateData) => {
     try {
       const token = getAuthToken()
-      const response = await fetch(`https://marv.bhoomi.cloud/api/users/admin-update/${adminId}`, {
+      const response = await fetch(`${API_BASE_URL}/users/admin-update/${adminId}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -265,8 +225,8 @@ const ManageAdmins = () => {
     try {
       const token = getAuthToken()
       const url = forceDelete
-        ? `https://marv.bhoomi.cloud/api/users/admin-delete/${adminId}?forceDelete=true`
-        : `https://marv.bhoomi.cloud/api/users/admin-delete/${adminId}`
+        ? `${API_BASE_URL}/users/admin-delete/${adminId}?forceDelete=true`
+        : `${API_BASE_URL}/users/admin-delete/${adminId}`
 
       const response = await fetch(url, {
         method: 'DELETE',
@@ -531,7 +491,7 @@ const ManageAdmins = () => {
 
       try {
         // API call to backend
-        const response = await fetch('https://marv.bhoomi.cloud/api/auth/register', {
+        const response = await fetch(`${API_BASE_URL}/auth/register`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -708,7 +668,7 @@ const ManageAdmins = () => {
                 <div>
                   <h4 className="text-sm font-medium text-blue-900 mb-1">API Integration</h4>
                   <p className="text-xs text-blue-700">
-                    Connected to: <code className="bg-blue-100 px-1 rounded">https://marv.bhoomi.cloud/api/auth/register</code>
+                    Connected to: <code className="bg-blue-100 px-1 rounded">{`${API_BASE_URL}/auth/register`}</code>
                   </p>
                   <p className="text-xs text-blue-600 mt-1">
                     Make sure your backend server is running on port 5000

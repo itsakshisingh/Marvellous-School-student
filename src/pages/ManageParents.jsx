@@ -15,6 +15,7 @@ import {
   MapPin,
   MoreVertical
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
 const ManageParents = () => {
   const [searchTerm, setSearchTerm] = useState('')
@@ -48,7 +49,7 @@ const ManageParents = () => {
   const fetchParentStats = async () => {
     try {
       const token = getAuthToken()
-      const response = await fetch('https://marv.bhoomi.cloud/api/users/parent-stats', {
+      const response = await fetch(`${API_BASE_URL}/users/parent-stats`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -84,7 +85,7 @@ const ManageParents = () => {
         search: searchTerm || ''
       })
 
-      const response = await fetch(`https://marv.bhoomi.cloud/api/users/all-parents?${queryParams}`, {
+      const response = await fetch(`${API_BASE_URL}/users/all-parents?${queryParams}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -113,7 +114,7 @@ const ManageParents = () => {
   const handleViewParent = async (parentId) => {
     try {
       const token = getAuthToken()
-      const response = await fetch(`https://marv.bhoomi.cloud/api/users/parent-details/${parentId}`, {
+      const response = await fetch(`${API_BASE_URL}/users/parent-details/${parentId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -149,7 +150,7 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
     if (confirm(`Are you sure you want to ${action} this parent?`)) {
       try {
         const token = getAuthToken()
-        const response = await fetch(`https://marv.bhoomi.cloud/api/users/parent-status/${parentId}`, {
+        const response = await fetch(`${API_BASE_URL}/users/parent-status/${parentId}`, {
           method: 'PUT',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -182,7 +183,7 @@ Created: ${parentDetails.createdAt ? new Date(parentDetails.createdAt).toLocaleD
         // Find parent for optimistic update
         const deletedParent = parents.find(p => p._id === parentId)
 
-        const response = await fetch(`https://marv.bhoomi.cloud/api/users/parent-delete/${parentId}`, {
+        const response = await fetch(`${API_BASE_URL}/users/parent-delete/${parentId}`, {
           method: 'DELETE',
           headers: {
             'Authorization': `Bearer ${token}`,

@@ -2,8 +2,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Flag, Loader, AlertCircle, CheckCircle, Eye } from 'lucide-react';
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const ReportedQuestions = () => {
   const navigate = useNavigate();

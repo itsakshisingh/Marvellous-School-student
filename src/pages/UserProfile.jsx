@@ -22,10 +22,11 @@ import {
   Clock,
   Star,
   AlertCircle,
-  Loader
+  Loader,
+  Lock
 } from 'lucide-react'
+import { API_BASE_URL, BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const UserProfile = () => {
   const { user } = useAuth()
@@ -39,6 +40,14 @@ const UserProfile = () => {
   const [successMessage, setSuccessMessage] = useState(null)
   const [selectedPhoto, setSelectedPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
+
+  // Change Password State
+  const [changePasswordStep, setChangePasswordStep] = useState(1) // 1: Send OTP, 2: Verify OTP, 3: New Password
+  const [otp, setOtp] = useState(['', '', '', '', '', ''])
+  const [sendingOtp, setSendingOtp] = useState(false)
+  const [verifyingOtp, setVerifyingOtp] = useState(false)
+  const [passwordError, setPasswordError] = useState('')
+  const [resendTimer, setResendTimer] = useState(0)
 
   // Profile edit request state
   const [showRequestForm, setShowRequestForm] = useState(false)
@@ -62,11 +71,58 @@ const UserProfile = () => {
     fatherName: '',
     schoolName: '',
     className: '',
+    classId: '',
+    batchId: '',
+    batchName: '',
+    levelId: '',
     competitionLevel: '',
     chooseLevel: '',
     chooseTerm: '',
-    billingAddress: ''
+    billingAddress: '',
+    district: '',
+    city: '',
+    state: '',
+    pincode: '',
+    country: 'India'
   })
+  const [classesList, setClassesList] = useState([])
+  const [batchesList, setBatchesList] = useState([])
+  const [levelsList, setLevelsList] = useState([])
+
+  const isManager = (userProfile?.role || user?.role) === 'manager'
+
+  const canEditRestricted =
+    userProfile?.role !== 'student' ||
+    !userProfile?.editAllowedTill ||
+    new Date(userProfile.editAllowedTill) > new Date()
+
+  // Fetch dynamic Class, Batch, Level options
+  useEffect(() => {
+    const fetchAcademicOptions = async () => {
+      try {
+        const [cRes, bRes, lRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/classes`).catch(() => null),
+          fetch(`${API_BASE_URL}/batches`).catch(() => null),
+          fetch(`${API_BASE_URL}/levels`).catch(() => null),
+        ])
+        if (cRes?.ok) {
+          const d = await cRes.json()
+          setClassesList((Array.isArray(d) ? d : d.classes || []).filter(x => x.isActive !== false))
+        }
+        if (bRes?.ok) {
+          const d = await bRes.json()
+          setBatchesList((Array.isArray(d) ? d : d.batches || []).filter(x => x.isActive !== false))
+        }
+        if (lRes?.ok) {
+          const d = await lRes.json()
+          setLevelsList((Array.isArray(d) ? d : d.levels || []).filter(x => x.isActive !== false))
+        }
+      } catch (err) {
+        console.error('Error fetching academic options:', err)
+      }
+    }
+    fetchAcademicOptions()
+  }, [])
 
   // Fetch user profile from API
   useEffect(() => {
@@ -75,10 +131,8 @@ const UserProfile = () => {
         setLoading(true)
         setError(null)
 
-        // Get token directly from localStorage
-        const token = localStorage.getItem('accessToken')
-
-        console.log('Token from localStorage:', token ? 'Found' : 'Not found')
+        // Get token from localStorage with fallback to context
+        const token = localStorage.getItem('accessToken') || user?.accessToken
 
         if (!token) {
           setError('Please login to view profile')
@@ -86,7 +140,7 @@ const UserProfile = () => {
           return
         }
 
-        const response = await fetch(`${API_BASE_URL}/auth/profile`, {
+        const response = await fetch(`${API_BASE_URL}/users/profile`, {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -119,42 +173,69 @@ const UserProfile = () => {
 
         // Update profileData with API data
         if (data) {
-          const nameParts = (data.name || '').split(' ')
+          const isMgr = (data.role || user?.role) === 'manager'
+          let linkedSchoolName = data.schoolName || ''
+          if (isMgr && !linkedSchoolName) {
+            try {
+              const instRes = await fetch(`${API_BASE_URL}/institutions/my-institution`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+              })
+              if (instRes.ok) {
+                const instData = await instRes.json()
+                linkedSchoolName = instData?.institution?.name || ''
+              }
+            } catch {
+              // ignore if institution lookup fails
+            }
+          }
+
+          const firstName = data.firstName || (data.name || '').split(' ')[0] || ''
+          const lastName = data.lastName || (data.name || '').split(' ').slice(1).join(' ') || ''
           setProfileData(prev => ({
             ...prev,
-            firstName: nameParts[0] || 'User',
-            lastName: nameParts.slice(1).join(' ') || '',
+            firstName,
+            lastName,
             email: data.email || prev.email,
             phone: data.phone || '',
             whatsappNumber: data.whatsappNumber || '',
-            designation: data.designation || '',
+            designation: data.designation || (isMgr ? 'Manager' : ''),
             username: data.username || '',
             gender: data.gender || '',
             dateOfBirth: data.dob ? data.dob.split('T')[0] : '',
             fatherName: data.fatherName || '',
-            schoolName: data.schoolName || '',
-            className: data.className || '',
-            competitionLevel: data.competitionLevel || '',
+            address: data.address || '',
+            schoolName: linkedSchoolName,
+            className: data.classId?.name || data.className || '',
+            classId: data.classId?._id || data.classId || '',
+            batchId: data.batchId?._id || data.batchId || '',
+            batchName: data.batchId?.name || '',
+            levelId: data.levelId?._id || data.levelId || '',
+            competitionLevel: data.levelId?.name || data.competitionLevel || '',
             chooseLevel: data.chooseLevel || '',
             chooseTerm: data.chooseTerm || '',
-            billingAddress: data.billingAddress || ''
+            billingAddress: data.billingAddress || '',
+            district: data.district || '',
+            city: data.city || '',
+            state: data.state || '',
+            pincode: data.pincode || '',
+            country: data.country || 'India'
           }))
-          // Set photo preview if exists - construct full URL
-          if (data.photo) {
-            // Photo path from API like: src/uploads/others/filename.png
-            // Server serves files from: https://marv.bhoomi.cloud/uploads/others/filename.png
-            let photoUrl = data.photo
-            if (!photoUrl.startsWith('http')) {
-              // Remove 'src/' prefix if exists
-              photoUrl = photoUrl.replace(/^src\//, '')
-              photoUrl = `https://marv.bhoomi.cloud/src/${photoUrl}`
-            }
+
+          // Set photo preview - prioritize photoUrl if it exists
+          let photoUrl = data.photoUrl || data.photo
+          if (photoUrl && !photoUrl.startsWith('http')) {
+            // Construct URL if it's a relative path
+            photoUrl = photoUrl.replace(/^src\//, '')
+            photoUrl = `${BASE_URL}/src/${photoUrl}`
+          }
+
+          if (photoUrl) {
             console.log('Profile photo URL:', photoUrl)
             setPhotoPreview(photoUrl)
-            
+
             // Dispatch event to notify Header component of photo
-            window.dispatchEvent(new CustomEvent('profilePhotoUpdated', { 
-              detail: { photoUrl } 
+            window.dispatchEvent(new CustomEvent('profilePhotoUpdated', {
+              detail: { photoUrl }
             }))
           }
         }
@@ -289,6 +370,11 @@ const UserProfile = () => {
   }, [userProfile])
 
   const handleInputChange = (field, value) => {
+    // Restrict phone and whatsappNumber to 10 digits
+    if ((field === 'phone' || field === 'whatsappNumber') && value.length > 10) {
+      value = value.slice(0, 10)
+    }
+
     setProfileData(prev => ({
       ...prev,
       [field]: value
@@ -349,24 +435,33 @@ const UserProfile = () => {
       // Create FormData for file upload
       const formData = new FormData()
 
-      // Combine first and last name
-      const fullName = `${profileData.firstName} ${profileData.lastName}`.trim()
-      formData.append('name', fullName)
+      // Restricted fields: only send if within 24h window or admin-approved
+      if (canEditRestricted) {
+        formData.append('firstName', profileData.firstName)
+        formData.append('lastName', profileData.lastName)
+        if (profileData.phone) formData.append('phone', profileData.phone)
+        if (profileData.username) formData.append('username', profileData.username)
+        if (profileData.gender) formData.append('gender', profileData.gender)
+        if (profileData.dateOfBirth) formData.append('dob', profileData.dateOfBirth)
+        if (profileData.fatherName) formData.append('fatherName', profileData.fatherName)
+      }
 
-      // Add all student fields
-      if (profileData.phone) formData.append('phone', profileData.phone)
-      if (profileData.whatsappNumber) formData.append('whatsappNumber', profileData.whatsappNumber)
-      if (profileData.designation) formData.append('designation', profileData.designation)
-      if (profileData.username) formData.append('username', profileData.username)
-      if (profileData.gender) formData.append('gender', profileData.gender)
-      if (profileData.dateOfBirth) formData.append('dob', profileData.dateOfBirth)
-      if (profileData.fatherName) formData.append('fatherName', profileData.fatherName)
-      if (profileData.schoolName) formData.append('schoolName', profileData.schoolName)
-      if (profileData.className) formData.append('className', profileData.className)
-      if (profileData.competitionLevel) formData.append('competitionLevel', profileData.competitionLevel)
-      if (profileData.chooseLevel) formData.append('chooseLevel', profileData.chooseLevel)
-      if (profileData.chooseTerm) formData.append('chooseTerm', profileData.chooseTerm)
-      if (profileData.billingAddress) formData.append('billingAddress', profileData.billingAddress)
+      // Unrestricted fields: student can always edit directly
+      formData.append('whatsappNumber', profileData.whatsappNumber || '')
+      formData.append('designation', profileData.designation || '')
+      formData.append('address', profileData.address || '')
+      formData.append('billingAddress', profileData.address || profileData.billingAddress || '')
+      formData.append('schoolName', profileData.schoolName || '')
+      formData.append('classId', profileData.classId || '')
+      formData.append('className', profileData.className || '')
+      formData.append('batchId', profileData.batchId || '')
+      formData.append('levelId', profileData.levelId || '')
+      formData.append('competitionLevel', profileData.competitionLevel || '')
+      formData.append('district', profileData.district || '')
+      formData.append('city', profileData.city || '')
+      formData.append('state', profileData.state || '')
+      formData.append('pincode', profileData.pincode || '')
+      formData.append('country', profileData.country || 'India')
 
       // Add photo if selected
       if (selectedPhoto) {
@@ -374,12 +469,14 @@ const UserProfile = () => {
       }
 
       console.log('Updating profile with data:', {
-        name: fullName,
+        firstName: profileData.firstName,
+        lastName: profileData.lastName,
         phone: profileData.phone,
         username: profileData.username,
         gender: profileData.gender,
         dob: profileData.dateOfBirth,
         fatherName: profileData.fatherName,
+        address: profileData.address,
         schoolName: profileData.schoolName,
         className: profileData.className,
         competitionLevel: profileData.competitionLevel,
@@ -418,41 +515,55 @@ const UserProfile = () => {
       }
 
       const data = await response.json()
-      console.log('Profile updated successfully:', data)
+      const savedUser = data.user || data
+      console.log('Profile updated successfully:', savedUser)
 
       // Update userProfile with new data
-      setUserProfile(data)
+      setUserProfile(savedUser)
 
       // Update profileData
-      if (data) {
-        const nameParts = (data.name || '').split(' ')
+      if (savedUser) {
+        const firstName = savedUser.firstName || (savedUser.name || '').split(' ')[0] || 'User'
+        const lastName = savedUser.lastName || (savedUser.name || '').split(' ').slice(1).join(' ') || ''
         setProfileData(prev => ({
           ...prev,
-          firstName: nameParts[0] || 'User',
-          lastName: nameParts.slice(1).join(' ') || '',
-          phone: data.phone || prev.phone,
-          username: data.username || prev.username,
-          gender: data.gender || prev.gender,
-          dateOfBirth: data.dob ? data.dob.split('T')[0] : prev.dateOfBirth,
-          fatherName: data.fatherName || prev.fatherName,
-          schoolName: data.schoolName || prev.schoolName,
-          className: data.className || prev.className,
-          competitionLevel: data.competitionLevel || prev.competitionLevel,
-          chooseLevel: data.chooseLevel || prev.chooseLevel,
-          chooseTerm: data.chooseTerm || prev.chooseTerm,
-          billingAddress: data.billingAddress || prev.billingAddress
+          firstName,
+          lastName,
+          phone: savedUser.phone ?? prev.phone,
+          whatsappNumber: savedUser.whatsappNumber ?? prev.whatsappNumber,
+          designation: savedUser.designation ?? prev.designation,
+          username: savedUser.username ?? prev.username,
+          gender: savedUser.gender ?? prev.gender,
+          dateOfBirth: savedUser.dob ? savedUser.dob.split('T')[0] : prev.dateOfBirth,
+          fatherName: savedUser.fatherName ?? prev.fatherName,
+          address: savedUser.address ?? prev.address,
+          schoolName: savedUser.schoolName ?? prev.schoolName,
+          className: savedUser.classId?.name || savedUser.className || prev.className,
+          classId: savedUser.classId?._id || savedUser.classId || prev.classId,
+          batchId: savedUser.batchId?._id || savedUser.batchId || prev.batchId,
+          batchName: savedUser.batchId?.name || prev.batchName,
+          levelId: savedUser.levelId?._id || savedUser.levelId || prev.levelId,
+          competitionLevel: savedUser.levelId?.name || savedUser.competitionLevel || prev.competitionLevel,
+          chooseLevel: savedUser.chooseLevel ?? prev.chooseLevel,
+          chooseTerm: savedUser.chooseTerm ?? prev.chooseTerm,
+          billingAddress: savedUser.billingAddress ?? prev.billingAddress,
+          district: savedUser.district ?? prev.district,
+          city: savedUser.city ?? prev.city,
+          state: savedUser.state ?? prev.state,
+          pincode: savedUser.pincode ?? prev.pincode,
+          country: savedUser.country ?? prev.country
         }))
-        if (data.photo) {
-          let photoUrl = data.photo
+        if (savedUser.photo) {
+          let photoUrl = savedUser.photo
           if (!photoUrl.startsWith('http')) {
             photoUrl = photoUrl.replace(/^src\//, '')
-            photoUrl = `https://marv.bhoomi.cloud/src/${photoUrl}`
+            photoUrl = `${BASE_URL}/src/${photoUrl}`
           }
           setPhotoPreview(photoUrl)
-          
+
           // Dispatch event to notify Header component of photo update
-          window.dispatchEvent(new CustomEvent('profilePhotoUpdated', { 
-            detail: { photoUrl } 
+          window.dispatchEvent(new CustomEvent('profilePhotoUpdated', {
+            detail: { photoUrl }
           }))
         }
       }
@@ -482,7 +593,7 @@ const UserProfile = () => {
       setSubmittingRequest(true)
       setError(null)
 
-      const response = await fetch('https://marv.bhoomi.cloud/api/users/profile-edit-request', {
+      const response = await fetch(`${API_BASE_URL}/users/profile-edit-request`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -517,73 +628,159 @@ const UserProfile = () => {
     }))
   }
 
-  const PasswordModal = () => (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl max-w-md w-full">
-        <div className="p-6 border-b border-gray-200">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-gray-900">Change Password</h3>
-            <button onClick={() => setShowPasswordModal(false)} className="text-gray-400 hover:text-gray-600">
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-        </div>
+  // OTP resend timer
+  useEffect(() => {
+    let interval
+    if (resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer(prev => prev - 1)
+      }, 1000)
+    }
+    return () => clearInterval(interval)
+  }, [resendTimer])
 
-        <div className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Current Password</label>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={passwordData.currentPassword}
-                onChange={(e) => setPasswordData(prev => ({ ...prev, currentPassword: e.target.value }))}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
+  const handleSendOtp = async () => {
+    try {
+      setSendingOtp(true)
+      setPasswordError('')
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">New Password</label>
-            <input
-              type="password"
-              value={passwordData.newPassword}
-              onChange={(e) => setPasswordData(prev => ({ ...prev, newPassword: e.target.value }))}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-            />
-          </div>
+      const token = localStorage.getItem('accessToken')
+      const email = userProfile?.email || user?.email
+      if (!email) {
+        setPasswordError('User email not found')
+        return
+      }
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Confirm New Password</label>
-            <input
-              type="password"
-              value={passwordData.confirmPassword}
-              onChange={(e) => setPasswordData(prev => ({ ...prev, confirmPassword: e.target.value }))}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-            />
-          </div>
+      const response = await fetch(`${API_BASE_URL}/users/send-change-password-otp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ email })
+      })
 
-          <div className="flex space-x-3 pt-4">
-            <button
-              onClick={() => setShowPasswordModal(false)}
-              className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-            >
-              Cancel
-            </button>
-            <button className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
-              Update Password
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
+      if (response.ok) {
+        setChangePasswordStep(2)
+        setResendTimer(60)
+      } else {
+        const data = await response.json()
+        setPasswordError(data.message || 'Failed to send OTP')
+      }
+    } catch (err) {
+      setPasswordError('Network error. Please try again.')
+    } finally {
+      setSendingOtp(false)
+    }
+  }
+
+  const handleVerifyOtp = async () => {
+    const otpString = otp.join('')
+    if (otpString.length !== 6) {
+      setPasswordError('Please enter a 6-digit OTP')
+      return
+    }
+
+    try {
+      setVerifyingOtp(true)
+      setPasswordError('')
+
+      const token = localStorage.getItem('accessToken')
+      const email = userProfile?.email || user?.email
+
+      const response = await fetch(`${API_BASE_URL}/users/verify-change-password-otp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ email, otp: otpString })
+      })
+
+      if (response.ok) {
+        setChangePasswordStep(3)
+      } else {
+        const data = await response.json()
+        setPasswordError(data.message || 'Invalid OTP')
+      }
+    } catch (err) {
+      setPasswordError('Network error. Please try again.')
+    } finally {
+      setVerifyingOtp(false)
+    }
+  }
+
+  const handleUpdatePassword = async () => {
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      setPasswordError('Passwords do not match')
+      return
+    }
+    if (passwordData.newPassword.length < 8) {
+      setPasswordError('Password must be at least 8 characters')
+      return
+    }
+
+    try {
+      setVerifyingOtp(true) // Using same loading state
+      setPasswordError('')
+
+      const token = localStorage.getItem('accessToken')
+      const email = userProfile?.email || user?.email
+
+      const response = await fetch(`${API_BASE_URL}/users/change-password`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: email,
+          password: passwordData.newPassword
+        })
+      })
+
+      if (response.ok) {
+        setSuccessMessage('Password updated successfully!')
+        setShowPasswordModal(false)
+        resetPasswordState()
+      } else {
+        const data = await response.json()
+        setPasswordError(data.message || 'Failed to update password')
+      }
+    } catch (err) {
+      setPasswordError('Network error. Please try again.')
+    } finally {
+      setVerifyingOtp(false)
+    }
+  }
+
+  const resetPasswordState = () => {
+    setChangePasswordStep(1)
+    setOtp(['', '', '', '', '', ''])
+    setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
+    setPasswordError('')
+  }
+
+  const handleOtpChange = (index, value) => {
+    if (value !== '' && isNaN(value)) return
+
+    const newOtp = [...otp]
+    newOtp[index] = value.substring(value.length - 1)
+    setOtp(newOtp)
+
+    if (value && index < 5) {
+      const nextInput = document.getElementById(`otp-${index + 1}`)
+      nextInput?.focus()
+    }
+  }
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otp[index] && index > 0) {
+      const prevInput = document.getElementById(`otp-${index - 1}`)
+      prevInput?.focus()
+    }
+  }
+
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -730,6 +927,13 @@ const UserProfile = () => {
               ) : (
                 <>
                   <button
+                    onClick={() => setShowPasswordModal(true)}
+                    className="flex-1 sm:flex-none px-3 sm:px-4 py-2 border border-blue-600 text-blue-600 rounded-lg hover:bg-blue-50 transition-colors text-sm"
+                  >
+                    <Shield className="w-4 h-4 inline mr-1 sm:mr-2" />
+                    Change Password
+                  </button>
+                  <button
                     onClick={() => setIsEditing(true)}
                     className="flex-1 sm:flex-none px-3 sm:px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm"
                   >
@@ -786,9 +990,9 @@ const UserProfile = () => {
           )}
           */}
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
             {/* Profile Information */}
-            <div className="lg:col-span-2 space-y-4 sm:space-y-6">
+            <div className="xl:col-span-3 space-y-4 sm:space-y-6">
               {/* Basic Information */}
               <div className="bg-white rounded-xl p-4 sm:p-6 card-shadow">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6 gap-2">
@@ -851,10 +1055,10 @@ const UserProfile = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">First Name</label>
-                    {isEditing ? (
+                    {isEditing && canEditRestricted ? (
                       <input
                         type="text"
                         value={profileData.firstName}
@@ -862,13 +1066,16 @@ const UserProfile = () => {
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       />
                     ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">{profileData.firstName}</p>
+                      <>
+                        <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">{profileData.firstName || 'Not provided'}</p>
+                        {isEditing && <p className="text-xs text-amber-600 mt-1">Locked — use Request Edit</p>}
+                      </>
                     )}
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Last Name</label>
-                    {isEditing ? (
+                    {isEditing && canEditRestricted ? (
                       <input
                         type="text"
                         value={profileData.lastName}
@@ -876,13 +1083,16 @@ const UserProfile = () => {
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       />
                     ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">{profileData.lastName}</p>
+                      <>
+                        <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">{profileData.lastName || 'Not provided'}</p>
+                        {isEditing && <p className="text-xs text-amber-600 mt-1">Locked — use Request Edit</p>}
+                      </>
                     )}
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Username</label>
-                    {isEditing ? (
+                    {isEditing && canEditRestricted ? (
                       <input
                         type="text"
                         value={profileData.username}
@@ -890,34 +1100,41 @@ const UserProfile = () => {
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       />
                     ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">{profileData.username || 'Not provided'}</p>
+                      <>
+                        <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">{profileData.username || 'Not provided'}</p>
+                        {isEditing && <p className="text-xs text-amber-600 mt-1">Locked — use Request Edit</p>}
+                      </>
                     )}
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
-                    <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-600">
+                    <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-600 min-h-[42px]">
                       {profileData.email}
                     </p>
                     {isEditing && (
-                      <p className="text-xs text-gray-500 mt-1">Email cannot be changed</p>
+                      <p className="text-xs text-amber-600 mt-1">Locked — use Request Edit</p>
                     )}
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Phone</label>
-                    {isEditing ? (
+                    {isEditing && canEditRestricted ? (
                       <input
                         type="tel"
                         value={profileData.phone}
                         onChange={(e) => handleInputChange('phone', e.target.value)}
                         placeholder="Enter your phone number"
+                        maxLength={10}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       />
                     ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-                        {profileData.phone || 'Not provided'}
-                      </p>
+                      <>
+                        <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                          {profileData.phone || 'Not provided'}
+                        </p>
+                        {isEditing && <p className="text-xs text-amber-600 mt-1">Locked — use Request Edit</p>}
+                      </>
                     )}
                   </div>
 
@@ -929,10 +1146,11 @@ const UserProfile = () => {
                         value={profileData.whatsappNumber}
                         onChange={(e) => handleInputChange('whatsappNumber', e.target.value)}
                         placeholder="Enter your WhatsApp number"
+                        maxLength={10}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       />
                     ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                      <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
                         {profileData.whatsappNumber || 'Not provided'}
                       </p>
                     )}
@@ -949,7 +1167,7 @@ const UserProfile = () => {
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       />
                     ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+                      <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
                         {profileData.designation || 'Not provided'}
                       </p>
                     )}
@@ -957,7 +1175,7 @@ const UserProfile = () => {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Gender</label>
-                    {isEditing ? (
+                    {isEditing && canEditRestricted ? (
                       <select
                         value={profileData.gender}
                         onChange={(e) => handleInputChange('gender', e.target.value)}
@@ -969,15 +1187,18 @@ const UserProfile = () => {
                         <option value="other">Other</option>
                       </select>
                     ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg capitalize">
-                        {profileData.gender || 'Not provided'}
-                      </p>
+                      <>
+                        <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg capitalize min-h-[42px]">
+                          {profileData.gender || 'Not provided'}
+                        </p>
+                        {isEditing && <p className="text-xs text-amber-600 mt-1">Locked — use Request Edit</p>}
+                      </>
                     )}
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Date of Birth</label>
-                    {isEditing ? (
+                    {isEditing && canEditRestricted ? (
                       <input
                         type="date"
                         value={profileData.dateOfBirth}
@@ -985,15 +1206,18 @@ const UserProfile = () => {
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       />
                     ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-                        {profileData.dateOfBirth ? new Date(profileData.dateOfBirth).toLocaleDateString() : 'Not provided'}
-                      </p>
+                      <>
+                        <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                          {profileData.dateOfBirth ? new Date(profileData.dateOfBirth).toLocaleDateString() : 'Not provided'}
+                        </p>
+                        {isEditing && <p className="text-xs text-amber-600 mt-1">Locked — use Request Edit</p>}
+                      </>
                     )}
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Father's Name</label>
-                    {isEditing ? (
+                    {isEditing && canEditRestricted ? (
                       <input
                         type="text"
                         value={profileData.fatherName}
@@ -1001,17 +1225,225 @@ const UserProfile = () => {
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                       />
                     ) : (
-                      <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg">
-                        {profileData.fatherName || 'Not provided'}
+                      <>
+                        <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                          {profileData.fatherName || 'Not provided'}
+                        </p>
+                        {isEditing && <p className="text-xs text-amber-600 mt-1">Locked — use Request Edit</p>}
+                      </>
+                    )}
+                  </div>
+
+                  {!isManager && (
+                    <>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">School Name</label>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={profileData.schoolName}
+                            onChange={(e) => handleInputChange('schoolName', e.target.value)}
+                            placeholder="Enter school name"
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          />
+                        ) : (
+                          <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                            {profileData.schoolName || 'Not provided'}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Class</label>
+                        {isEditing ? (
+                          <select
+                            value={profileData.classId}
+                            onChange={(e) => {
+                              const selected = classesList.find(c => (c._id || c.id) === e.target.value)
+                              setProfileData(prev => ({
+                                ...prev,
+                                classId: e.target.value,
+                                className: selected ? selected.name : ''
+                              }))
+                            }}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          >
+                            <option value="">Select Class</option>
+                            {classesList.map(c => (
+                              <option key={c._id || c.id} value={c._id || c.id}>{c.name}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                            {profileData.className || 'Not provided'}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Batch / Branch</label>
+                        {isEditing ? (
+                          <select
+                            value={profileData.batchId}
+                            onChange={(e) => {
+                              const selected = batchesList.find(b => (b._id || b.id) === e.target.value)
+                              setProfileData(prev => ({
+                                ...prev,
+                                batchId: e.target.value,
+                                batchName: selected ? selected.name : ''
+                              }))
+                            }}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          >
+                            <option value="">Select Batch</option>
+                            {batchesList.map(b => (
+                              <option key={b._id || b.id} value={b._id || b.id}>{b.name}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                            {profileData.batchName || 'Not provided'}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">Level</label>
+                        {isEditing ? (
+                          <select
+                            value={profileData.levelId}
+                            onChange={(e) => {
+                              const selected = levelsList.find(l => (l._id || l.id) === e.target.value)
+                              setProfileData(prev => ({
+                                ...prev,
+                                levelId: e.target.value,
+                                competitionLevel: selected ? selected.name : ''
+                              }))
+                            }}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          >
+                            <option value="">Select Level</option>
+                            {levelsList.map(l => (
+                              <option key={l._id || l.id} value={l._id || l.id}>{l.name}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                            {profileData.competitionLevel || 'Not provided'}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">District</label>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={profileData.district}
+                            onChange={(e) => handleInputChange('district', e.target.value)}
+                            placeholder="Enter district"
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                          />
+                        ) : (
+                          <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                            {profileData.district || 'Not provided'}
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  )}
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">City</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={profileData.city}
+                        onChange={(e) => handleInputChange('city', e.target.value)}
+                        placeholder="Enter city"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                        {profileData.city || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">State</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={profileData.state}
+                        onChange={(e) => handleInputChange('state', e.target.value)}
+                        placeholder="Enter state"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                        {profileData.state || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Pincode</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={profileData.pincode}
+                        onChange={(e) => handleInputChange('pincode', e.target.value)}
+                        placeholder="Enter pincode"
+                        maxLength={10}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                        {profileData.pincode || 'Not provided'}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Country</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={profileData.country}
+                        onChange={(e) => handleInputChange('country', e.target.value)}
+                        placeholder="Enter country"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                        {profileData.country || 'India'}
                       </p>
                     )}
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Role</label>
-                    <p className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg capitalize">
-                      {userProfile?.role || 'Student'}
+                    <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg capitalize min-h-[42px]">
+                      {userProfile?.role || user?.role || 'Student'}
                     </p>
+                  </div>
+
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                    {isEditing ? (
+                      <textarea
+                        value={profileData.address}
+                        onChange={(e) => handleInputChange('address', e.target.value)}
+                        placeholder="Enter your address"
+                        rows="2"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                      />
+                    ) : (
+                      <p className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg min-h-[42px]">
+                        {profileData.address || 'Not provided'}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1212,7 +1644,208 @@ const UserProfile = () => {
           </div>
 
           {/* Password Modal */}
-          {showPasswordModal && <PasswordModal />}
+          {showPasswordModal && (
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-300">
+              <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden transform transition-all animate-in zoom-in-95 duration-300">
+                <div className="p-6 border-b border-gray-100 bg-gray-50/50">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xl font-bold text-gray-900">Change Password</h3>
+                      <p className="text-sm text-gray-500 mt-1">
+                        {changePasswordStep === 1 && 'Authentication Required'}
+                        {changePasswordStep === 2 && 'Verify Your Email'}
+                        {changePasswordStep === 3 && 'Set New Password'}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setShowPasswordModal(false)
+                        resetPasswordState()
+                      }}
+                      className="text-gray-400 hover:text-gray-600 hover:bg-gray-100 p-2 rounded-full transition-colors"
+                    >
+                      <X className="w-6 h-6" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-8">
+                  {passwordError && (
+                    <div className="mb-6 p-4 bg-red-50 border border-red-100 rounded-xl flex items-center space-x-3 text-red-700 animate-in slide-in-from-top-2 duration-300">
+                      <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                      <p className="text-sm font-medium">{passwordError}</p>
+                    </div>
+                  )}
+
+                  {changePasswordStep === 1 && (
+                    <div className="space-y-6">
+                      <div className="text-center">
+                        <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                          <Mail className="w-8 h-8" />
+                        </div>
+                        <h4 className="text-lg font-semibold text-gray-900">Registered Email</h4>
+                        <p className="text-gray-600 mt-2 bg-gray-50 py-3 px-4 rounded-xl border border-gray-100 font-medium tracking-wide">
+                          {userProfile?.email || user?.email || 'N/A'}
+                        </p>
+                        <p className="text-sm text-gray-500 mt-4 leading-relaxed">
+                          We'll send a 6-digit verification code to this email to ensure it's you.
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={handleSendOtp}
+                        disabled={sendingOtp}
+                        className="w-full py-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+                      >
+                        {sendingOtp ? (
+                          <>
+                            <Loader className="w-5 h-5 animate-spin" />
+                            <span>Sending Code...</span>
+                          </>
+                        ) : (
+                          <span>Send OTP</span>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
+                  {changePasswordStep === 2 && (
+                    <div className="space-y-6">
+                      <div className="text-center">
+                        <div className="w-16 h-16 bg-orange-50 text-orange-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                          <Shield className="w-8 h-8" />
+                        </div>
+                        <h4 className="text-lg font-semibold text-gray-900">Check Your Email</h4>
+                        <p className="text-sm text-gray-500 mt-2">
+                          Enter the 6-digit code sent to your email
+                        </p>
+                      </div>
+
+                      <div className="flex justify-between items-center space-x-2 py-4">
+                        {otp.map((digit, idx) => (
+                          <input
+                            key={idx}
+                            id={`otp-${idx}`}
+                            type="text"
+                            maxLength={1}
+                            value={digit}
+                            onChange={(e) => handleOtpChange(idx, e.target.value)}
+                            onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                            className="w-12 h-14 text-center text-2xl font-bold text-blue-600 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-50/50 outline-none transition-all"
+                          />
+                        ))}
+                      </div>
+
+                      <div className="text-center">
+                        {resendTimer > 0 ? (
+                          <p className="text-sm text-gray-500 font-medium">
+                            Resend code in <span className="text-blue-600">{resendTimer}s</span>
+                          </p>
+                        ) : (
+                          <button
+                            onClick={handleSendOtp}
+                            className="text-sm text-blue-600 font-bold hover:text-blue-700 transition-colors"
+                          >
+                            Resend OTP Code
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        onClick={handleVerifyOtp}
+                        disabled={verifyingOtp || otp.join('').length < 6}
+                        className="w-full py-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+                      >
+                        {verifyingOtp ? (
+                          <>
+                            <Loader className="w-5 h-5 animate-spin" />
+                            <span>Verifying...</span>
+                          </>
+                        ) : (
+                          <span>Verify & Continue</span>
+                        )}
+                      </button>
+
+                      <button
+                        onClick={() => setChangePasswordStep(1)}
+                        className="w-full text-sm text-gray-500 font-medium hover:text-gray-700 transition-colors"
+                      >
+                        Back to Email
+                      </button>
+                    </div>
+                  )}
+
+                  {changePasswordStep === 3 && (
+                    <div className="space-y-5">
+                      <div className="text-center mb-6">
+                        <div className="w-16 h-16 bg-green-50 text-green-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                          <Lock className="w-8 h-8" />
+                        </div>
+                        <h4 className="text-lg font-semibold text-gray-900">New Password</h4>
+                        <p className="text-sm text-gray-500 mt-1">Secure your account with a strong password</p>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-sm font-bold text-gray-700 mb-2">New Password</label>
+                          <div className="relative group">
+                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                              <Shield className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                            </div>
+                            <input
+                              type={showPassword ? "text" : "password"}
+                              value={passwordData.newPassword}
+                              onChange={(e) => setPasswordData(prev => ({ ...prev, newPassword: e.target.value }))}
+                              className="w-full pl-10 pr-12 py-3.5 border-2 border-gray-100 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-50/20 outline-none transition-all"
+                              placeholder="••••••••"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(!showPassword)}
+                              className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
+                            >
+                              {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-bold text-gray-700 mb-2">Confirm Password</label>
+                          <div className="relative group">
+                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                              <Shield className="h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                            </div>
+                            <input
+                              type={showPassword ? "text" : "password"}
+                              value={passwordData.confirmPassword}
+                              onChange={(e) => setPasswordData(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                              className="w-full pl-10 pr-12 py-3.5 border-2 border-gray-100 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-50/20 outline-none transition-all"
+                              placeholder="••••••••"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={handleUpdatePassword}
+                        disabled={verifyingOtp || !passwordData.newPassword || passwordData.newPassword !== passwordData.confirmPassword}
+                        className="w-full mt-6 py-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+                      >
+                        {verifyingOtp ? (
+                          <>
+                            <Loader className="w-5 h-5 animate-spin" />
+                            <span>Updating Password...</span>
+                          </>
+                        ) : (
+                          <span>Update Password</span>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Profile Edit Request Modal */}
           {showRequestForm && (

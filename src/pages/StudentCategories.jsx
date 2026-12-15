@@ -13,9 +13,8 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { API_BASE_URL, BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
-const BASE_URL = 'https://marv.bhoomi.cloud'
 
 // Helper function to construct image URL
 const getImageUrl = (imagePath) => {
@@ -199,7 +198,7 @@ const StudentCategories = () => {
       setLoadingSubjects(prev => ({ ...prev, [key]: true }))
 
       // Try the correct endpoint for subjects by category and subcategory
-      const response = await fetch(`https://marv.bhoomi.cloud/api/subjects/by-category-sub/${categoryId}/${subcategoryId}`, {
+      const response = await fetch(`${API_BASE_URL}/subjects/by-category-sub/${categoryId}/${subcategoryId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'

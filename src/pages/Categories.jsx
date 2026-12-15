@@ -10,6 +10,7 @@ import {
   Trash2
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { API_BASE_URL, BASE_URL } from '../config/api';
 
 const Categories = () => {
   const [searchTerm, setSearchTerm] = useState('')
@@ -40,7 +41,6 @@ const Categories = () => {
   const getAuthToken = () => localStorage.getItem('accessToken')
 
   // Base URL for images
-  const BASE_URL = 'https://marv.bhoomi.cloud'
 
   // Helper function to construct image URL
   const getImageUrl = (imagePath) => {
@@ -97,7 +97,7 @@ const Categories = () => {
 
     setSaving(true)
     try {
-      const response = await fetch('https://marv.bhoomi.cloud/api/categories/create', {
+      const response = await fetch(`${API_BASE_URL}/categories/create`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -135,7 +135,7 @@ const Categories = () => {
     const categoryId = selectedCategory._id || selectedCategory.id
     setSaving(true)
     try {
-      const response = await fetch(`https://marv.bhoomi.cloud/api/categories/update/${categoryId}`, {
+      const response = await fetch(`${API_BASE_URL}/categories/update/${categoryId}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -178,7 +178,7 @@ const Categories = () => {
 
     const categoryId = category._id || category.id
     try {
-      const response = await fetch(`https://marv.bhoomi.cloud/api/categories/delete/${categoryId}`, {
+      const response = await fetch(`${API_BASE_URL}/categories/delete/${categoryId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -255,7 +255,7 @@ const Categories = () => {
 
       try {
         // Fetch Categories
-        const catRes = await fetch('https://marv.bhoomi.cloud/api/categories/list', {
+        const catRes = await fetch(`${API_BASE_URL}/categories/list`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
         if (catRes.ok) {
@@ -265,7 +265,7 @@ const Categories = () => {
         }
 
         // Fetch Subjects
-        const subRes = await fetch('https://marv.bhoomi.cloud/api/subjects/list', {
+        const subRes = await fetch(`${API_BASE_URL}/subjects/list`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
         if (subRes.ok) {
@@ -275,7 +275,7 @@ const Categories = () => {
         }
 
         // Fetch Exams
-        const examRes = await fetch('https://marv.bhoomi.cloud/api/exams/list', {
+        const examRes = await fetch(`${API_BASE_URL}/exams/list`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
         if (examRes.ok) {

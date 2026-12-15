@@ -2,8 +2,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bookmark, Loader, AlertCircle, Trash2, BookOpen } from 'lucide-react';
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const Bookmarks = () => {
   const navigate = useNavigate();

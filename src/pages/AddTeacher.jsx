@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AlertCircle, Calendar, CheckCircle, Mail, Phone, User, UserPlus } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const AddTeacher = () => {
   const [formData, setFormData] = useState({

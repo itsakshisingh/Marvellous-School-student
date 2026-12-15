@@ -32,34 +32,17 @@ body {
   box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
 }
 
-/* Custom Scrollbar Styles for Sidebar */
+/* Custom Scrollbar Styles for Sidebar - hidden visually, scrollable via mouse/touch */
 .sidebar-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(168, 85, 247, 0.4) rgba(88, 28, 135, 0.1);
+  scroll-behavior: smooth;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .sidebar-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.sidebar-scroll::-webkit-scrollbar-track {
-  background: rgba(88, 28, 135, 0.1);
-  border-radius: 10px;
-}
-
-.sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(168, 85, 247, 0.4);
-  border-radius: 10px;
-  transition: background 0.3s ease;
-}
-
-.sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(168, 85, 247, 0.6);
-}
-
-/* Smooth scrolling */
-.sidebar-scroll {
-  scroll-behavior: smooth;
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 
@@ -209,4 +192,52 @@ body {
     padding: 8px;
     font-size: 13px;
   }
+}
+
+/* Animation utilities for dropdowns */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-in {
+  animation: fadeIn 0.2s ease-out;
+}
+
+.fade-in {
+  animation-name: fadeIn;
+}
+
+.zoom-in-95 {
+  transform-origin: top;
+}
+
+/* Google Translate custom styling */
+.notranslate {
+  /* Elements with this class won't be translated */
+}
+
+/* Language dropdown scrollbar */
+.language-dropdown::-webkit-scrollbar {
+  width: 4px;
+}
+
+.language-dropdown::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 10px;
+}
+
+.language-dropdown::-webkit-scrollbar-thumb {
+  background: #c7c7c7;
+  border-radius: 10px;
+}
+
+.language-dropdown::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
 }

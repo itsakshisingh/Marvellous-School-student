@@ -18,8 +18,8 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const BrowseQuizzes = () => {
   const { user, loading: authLoading } = useAuth()
@@ -53,6 +53,9 @@ const BrowseQuizzes = () => {
   const [examHistory, setExamHistory] = useState([]) // Store full exam history
   const [purchasedExams, setPurchasedExams] = useState([]) // Store purchased exam IDs
   const [showPurchasedOnly, setShowPurchasedOnly] = useState(false) // Filter toggle
+  const [examTab, setExamTab] = useState('all') // 'all' | 'live' | 'attempted' | 'past'
+  const [currentPage, setCurrentPage] = useState(1)
+  const EXAMS_PER_PAGE = 9
 
   // Questions state for modal
   const [filteredQuestions, setFilteredQuestions] = useState([])
@@ -138,7 +141,8 @@ const BrowseQuizzes = () => {
       })
 
       if (response.ok) {
-        const attempts = await response.json()
+        const raw = await response.json()
+        const attempts = Array.isArray(raw) ? raw : (raw.attempts || raw.data || [])
         console.log('📊 Exam attempt history:', attempts)
         setExamHistory(attempts)
 
@@ -146,10 +150,11 @@ const BrowseQuizzes = () => {
         const attemptCounts = {}
         const hasAttempted = {}
         attempts.forEach(attempt => {
-          const examId = attempt.exam?._id || attempt.exam
+          const examId = attempt.exam?._id || attempt.examId || attempt.exam
           if (examId) {
-            attemptCounts[examId] = (attemptCounts[examId] || 0) + 1
-            hasAttempted[examId] = true
+            const key = String(examId)
+            attemptCounts[key] = (attemptCounts[key] || 0) + 1
+            hasAttempted[key] = true
           }
         })
         console.log('📈 Attempt counts per exam:', attemptCounts)
@@ -182,236 +187,27 @@ const BrowseQuizzes = () => {
           return
         }
 
-        // Check if filters were passed from StudentCategories page
-        let filters = location.state?.filters
-        let commonExams = location.state?.commonExams
-
-        // If no filters in state, try to load from localStorage
-        if (!filters && !commonExams) {
-          const savedFilters = localStorage.getItem('studentFilters')
-          if (savedFilters) {
-            try {
-              const parsedFilters = JSON.parse(savedFilters)
-              console.log('📦 Loaded saved filters from localStorage:', parsedFilters)
-              
-              // Separate commonExams from other filters
-              if (parsedFilters.commonExams) {
-                commonExams = true
-                console.log('🌐 Common exams preference detected')
-              }
-              
-              // Check if there are other filters too
-              if (parsedFilters.level || parsedFilters.class || parsedFilters.batch) {
-                filters = {
-                  level: parsedFilters.level,
-                  class: parsedFilters.class,
-                  batch: parsedFilters.batch
-                }
-                console.log('🔍 Additional filters detected:', filters)
-              }
-            } catch (err) {
-              console.error('Error parsing saved filters:', err)
-            }
-          }
-        }
-
-        let apiUrl = `${API_BASE_URL}/exams/`
         let allExams = []
-        const fetchPromises = []
+        const fetchUrl = `${API_BASE_URL}/exams/list?t=${Date.now()}`
+        const response = await fetch(fetchUrl, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        })
 
-        // Fetch common exams if selected
-        if (commonExams) {
-          console.log('🌐 Fetching common exams...')
-          const commonUrl = `${apiUrl}filter-selection?type=common`
-          console.log('📡 Fetching from:', commonUrl)
-          fetchPromises.push(
-            fetch(commonUrl, {
-              headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json'
-              }
-            }).then(async r => {
-              if (r.ok) {
-                const data = await r.json()
-                return Array.isArray(data) ? data : data.exams || []
-              }
-              return []
-            })
-          )
+        if (!response.ok) {
+          if (response.status === 401) {
+            localStorage.clear()
+            setError('Session expired. Please login again.')
+            setTimeout(() => window.location.href = '/login', 2000)
+            return
+          }
+          throw new Error(`Failed to fetch exams: ${response.status}`)
         }
 
-        // Fetch filtered exams if filters are present
-        if (filters && (filters.level || filters.class || filters.batch)) {
-          console.log('🔍 Fetching filtered exams with:', filters)
-          
-          // Fetch by Level
-          if (filters.level) {
-            const levelUrl = `${apiUrl}filter-selection?levelId=${filters.level}`
-            console.log('📡 Fetching level exams:', levelUrl)
-            fetchPromises.push(
-              fetch(levelUrl, {
-                headers: {
-                  'Authorization': `Bearer ${token}`,
-                  'Content-Type': 'application/json'
-                }
-              }).then(async r => {
-                if (r.ok) {
-                  const data = await r.json()
-                  return Array.isArray(data) ? data : data.exams || []
-                }
-                return []
-              })
-            )
-          }
-          
-          // Fetch by Class
-          if (filters.class) {
-            const classUrl = `${apiUrl}filter-selection?type=class&classId=${filters.class}`
-            console.log('📡 Fetching class exams:', classUrl)
-            fetchPromises.push(
-              fetch(classUrl, {
-                headers: {
-                  'Authorization': `Bearer ${token}`,
-                  'Content-Type': 'application/json'
-                }
-              }).then(async r => {
-                if (r.ok) {
-                  const data = await r.json()
-                  return Array.isArray(data) ? data : data.exams || []
-                }
-                return []
-              })
-            )
-          }
-          
-          // Fetch by Batch
-          if (filters.batch) {
-            const batchUrl = `${apiUrl}filter-selection?type=batch&batchId=${filters.batch}`
-            console.log('📡 Fetching batch exams:', batchUrl)
-            fetchPromises.push(
-              fetch(batchUrl, {
-                headers: {
-                  'Authorization': `Bearer ${token}`,
-                  'Content-Type': 'application/json'
-                }
-              }).then(async r => {
-                if (r.ok) {
-                  const data = await r.json()
-                  return Array.isArray(data) ? data : data.exams || []
-                }
-                return []
-              })
-            )
-          }
-        }
-
-        // If we have any API calls to make
-        if (fetchPromises.length > 0) {
-          // Wait for all API calls to complete
-          const results = await Promise.all(fetchPromises)
-          console.log('📡 All API responses received:', results.map(r => r.length))
-          
-          // Combine all results
-          const combinedExams = []
-          results.forEach(examArray => {
-            if (Array.isArray(examArray)) {
-              combinedExams.push(...examArray)
-            }
-          })
-          
-          console.log('📊 Combined exams count:', combinedExams.length)
-          
-          // If we have both common exams and filters:
-          // - If commonExams is selected WITH filters, we want UNION (show both)
-          // - If only filters (no commonExams), we want INTERSECTION (must match all)
-          
-          if (commonExams && filters && (filters.level || filters.class || filters.batch)) {
-            // UNION: Show both common exams AND filtered exams
-            console.log('📊 Using UNION logic (common exams + filtered exams)')
-            const uniqueExams = new Map()
-            combinedExams.forEach(exam => {
-              const examId = exam._id || exam.id
-              if (!uniqueExams.has(examId)) {
-                uniqueExams.set(examId, exam)
-              }
-            })
-            allExams = Array.from(uniqueExams.values())
-            console.log('📊 Total unique exams (UNION):', allExams.length)
-            
-          } else if (filters && (filters.level || filters.class || filters.batch) && !commonExams) {
-            // INTERSECTION: Show only exams that match ALL selected filters
-            console.log('📊 Using INTERSECTION logic (must match ALL filters)')
-            
-            // Count how many filters we have
-            const filterCount = [filters.level, filters.class, filters.batch].filter(Boolean).length
-            console.log('📊 Number of active filters:', filterCount)
-            
-            // Count occurrences of each exam ID
-            const examOccurrences = {}
-            combinedExams.forEach(exam => {
-              const examId = exam._id || exam.id
-              examOccurrences[examId] = (examOccurrences[examId] || 0) + 1
-            })
-            
-            // Keep only exams that appear in ALL filter results
-            const filteredExamIds = Object.keys(examOccurrences).filter(
-              examId => examOccurrences[examId] >= filterCount
-            )
-            
-            console.log('📊 Exams matching ALL filters:', filteredExamIds.length)
-            
-            // Get unique exams that match all filters
-            const uniqueExams = new Map()
-            combinedExams.forEach(exam => {
-              const examId = exam._id || exam.id
-              if (filteredExamIds.includes(examId) && !uniqueExams.has(examId)) {
-                uniqueExams.set(examId, exam)
-              }
-            })
-            
-            allExams = Array.from(uniqueExams.values())
-            console.log('📊 Final exams after INTERSECTION:', allExams.length)
-            
-          } else if (commonExams && !filters) {
-            // Only common exams selected
-            console.log('📊 Showing only common exams')
-            const uniqueExams = new Map()
-            combinedExams.forEach(exam => {
-              const examId = exam._id || exam.id
-              if (!uniqueExams.has(examId)) {
-                uniqueExams.set(examId, exam)
-              }
-            })
-            allExams = Array.from(uniqueExams.values())
-          }
-          
-        } else {
-          // Default: fetch student's category-subcategory exams
-          const timestamp = new Date().getTime()
-          console.log('🔍 Fetching student exams from category-subcategory-exams API...')
-          const fetchUrl = `${apiUrl}student/category-subcategory-exams?t=${timestamp}`
-          console.log('📡 Fetching from:', fetchUrl)
-
-          const response = await fetch(fetchUrl, {
-            headers: {
-              'Authorization': `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            }
-          })
-
-          if (!response.ok) {
-            if (response.status === 401) {
-              localStorage.clear()
-              setError('Session expired. Please login again.')
-              setTimeout(() => window.location.href = '/login', 2000)
-              return
-            }
-            throw new Error(`Failed to fetch exams: ${response.status}`)
-          }
-
-          const examData = await response.json()
-          allExams = Array.isArray(examData) ? examData : examData.exams || []
-        }
+        const examData = await response.json()
+        allExams = Array.isArray(examData) ? examData : examData.exams || []
 
         console.log('✅ Final exams to display:', allExams.length)
         const exams = allExams
@@ -479,7 +275,14 @@ const BrowseQuizzes = () => {
               createdAt: exam.createdAt,
               updatedAt: exam.updatedAt,
               hasAttempted: false,
-              isCommonExam: exam.isCommonExam || false
+              isCommonExam: exam.isCommonExam || false,
+              classes: Array.isArray(exam.allowedClasses)
+                ? exam.allowedClasses.map(c => c?.name || c).filter(Boolean)
+                : [],
+              batches: Array.isArray(exam.batches)
+                ? exam.batches.map(b => b?.name || b).filter(Boolean)
+                : [],
+              levelName: exam.level?.name || (typeof exam.level === 'string' ? exam.level : ''),
             }
           })
 
@@ -517,7 +320,7 @@ const BrowseQuizzes = () => {
         return
       }
 
-      const apiUrl = `https://marv.bhoomi.cloud/api/exams/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`
+      const apiUrl = `${API_BASE_URL}/exams/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`
       console.log('Making API call to:', apiUrl)
 
       const response = await fetch(apiUrl, {
@@ -611,7 +414,7 @@ const BrowseQuizzes = () => {
       }
 
       const response = await fetch(
-        `https://marv.bhoomi.cloud/api/questions/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`,
+        `${API_BASE_URL}/questions/filter?category=${categoryId}&subCategory=${subCategoryId}&subject=${subjectId}`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -1068,6 +871,16 @@ const BrowseQuizzes = () => {
       />
     ))
 
+  const isQuizAttempted = (quiz) => Boolean(userAttempts[String(quiz.id)]) || Boolean(quiz.hasAttempted)
+  const isQuizEnded = (quiz) => quiz.status === 'completed' || (quiz.endTime && new Date(quiz.endTime) < new Date())
+
+  const tabCounts = {
+    all: quizzes.length,
+    live: quizzes.filter(q => !isQuizEnded(q)).length,
+    attempted: quizzes.filter(q => isQuizAttempted(q)).length,
+    past: quizzes.filter(q => isQuizEnded(q) && !isQuizAttempted(q)).length,
+  }
+
   const filteredAndSortedQuizzes = quizzes
     .filter(quiz => {
       const search = searchTerm.toLowerCase()
@@ -1082,7 +895,16 @@ const BrowseQuizzes = () => {
       // Filter by purchased status if showPurchasedOnly is true
       const matchesPurchased = !showPurchasedOnly || isExamPurchased(quiz.id)
 
-      return matchesSearch && matchesCategory && matchesDifficulty && matchesPurchased
+      // Filter by Live / Attempted / Past tab
+      const attempted = isQuizAttempted(quiz)
+      const ended = isQuizEnded(quiz)
+      const matchesTab =
+        examTab === 'all' ? true :
+        examTab === 'live' ? !ended :
+        examTab === 'attempted' ? attempted :
+        examTab === 'past' ? (ended && !attempted) : true
+
+      return matchesSearch && matchesCategory && matchesDifficulty && matchesPurchased && matchesTab
     })
     .sort((a, b) => {
       switch (sortBy) {
@@ -1095,6 +917,13 @@ const BrowseQuizzes = () => {
         default: return 0
       }
     })
+
+  const totalPages = Math.ceil(filteredAndSortedQuizzes.length / EXAMS_PER_PAGE)
+  const safePage = totalPages > 0 ? Math.min(currentPage, totalPages) : 1
+  const paginatedQuizzes = filteredAndSortedQuizzes.slice(
+    (safePage - 1) * EXAMS_PER_PAGE,
+    safePage * EXAMS_PER_PAGE
+  )
 
   // ────────────────────────────────────────────────
   //                 QUIZ CARD COMPONENT
@@ -1127,47 +956,88 @@ const BrowseQuizzes = () => {
     }
 
     return (
-      <div className="bg-white rounded-xl p-6 shadow hover:shadow-lg transition-all duration-200">
-        <div className="mb-4">
-          <h3 className="font-semibold text-gray-900 mb-1">{quiz.title}</h3>
-          <p className="text-sm text-gray-600">{quiz.subject}</p>
-          <p className="text-xs text-gray-500 mt-1">by {quiz.instructor}</p>
-        </div>
-
-
-
-        <p className="text-sm text-gray-600 mb-4 line-clamp-2">{quiz.description}</p>
-
-        <div className="grid grid-cols-3 gap-3 text-xs text-gray-600 mb-4">
-          <div className="flex items-center space-x-1">
-            <BookOpen className="w-3 h-3" />
-            <span>{quiz.questions} Qs</span>
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-lg hover:border-blue-100 transition-all duration-200 flex flex-col justify-between">
+        <div>
+          <div className="flex items-start justify-between gap-2 mb-3">
+            <div className="min-w-0">
+              <h3 className="font-bold text-gray-900 text-base leading-snug truncate" title={quiz.title}>
+                {quiz.title}
+              </h3>
+              <p className="text-xs font-medium text-blue-600 mt-0.5">{quiz.subject}</p>
+            </div>
+            <div className="flex flex-col items-end gap-1 shrink-0">
+              {quiz.isCommonExam && (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                  Common Exam
+                </span>
+              )}
+              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${quiz.dbStatus === 'published' ? 'bg-green-100 text-green-800' :
+                quiz.dbStatus === 'scheduled' ? 'bg-blue-100 text-blue-800' :
+                  quiz.dbStatus === 'draft' ? 'bg-gray-100 text-gray-800' :
+                    'bg-yellow-100 text-yellow-800'
+                }`}>
+                {quiz.dbStatus === 'published' ? 'Live' :
+                  quiz.dbStatus === 'scheduled' ? 'Scheduled' :
+                    quiz.dbStatus === 'draft' ? 'Draft' :
+                      quiz.dbStatus}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center space-x-1">
-            <Clock className="w-3 h-3" />
-            <span>{quiz.duration}m</span>
-          </div>
-          <div className="flex items-center space-x-1">
-            <Award className="w-3 h-3" />
-            <span>{quiz.totalMarks} marks</span>
-          </div>
-        </div>
 
-        {/* Fee + Negative Marking */}
-        <div className="grid grid-cols-2 gap-2 text-xs mb-4 p-3 bg-blue-50 rounded-lg border border-blue-100">
-          <div>
-            <span className="text-gray-600">Fee:</span>
-            <p className="font-semibold text-blue-700">{quiz.fee > 0 ? `₹${quiz.fee}` : 'Free'}</p>
-          </div>
-          <div>
-            <span className="text-gray-600">Negative:</span>
-            <p className="font-semibold text-blue-700">{quiz.negativeMarking}x</p>
-          </div>
-        </div>
+          <p className="text-xs text-gray-600 mb-3 line-clamp-2">{quiz.description}</p>
 
-        {/* Exam Settings */}
-        <div className="text-xs mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
-          <div className="flex flex-wrap gap-2">
+          {/* Class, Batch & Level Badges */}
+          <div className="mb-3 p-2.5 bg-gradient-to-r from-slate-50 to-indigo-50/60 rounded-xl border border-slate-200/80 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-gray-500 font-medium">Class:</span>
+              <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 font-semibold truncate max-w-[180px]">
+                {quiz.classes?.length > 0 ? quiz.classes.join(', ') : (quiz.isCommonExam ? 'All Classes' : '—')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-gray-500 font-medium">Batch:</span>
+              <span className="px-2 py-0.5 rounded-md bg-sky-100 text-sky-700 font-semibold truncate max-w-[180px]">
+                {quiz.batches?.length > 0 ? quiz.batches.join(', ') : (quiz.isCommonExam ? 'All Batches' : '—')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-gray-500 font-medium">Level:</span>
+              <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 font-semibold truncate max-w-[180px]">
+                {quiz.levelName ? quiz.levelName : (quiz.isCommonExam ? 'All Levels' : '—')}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-xs text-gray-600 mb-3 bg-gray-50 rounded-lg p-2">
+            <div className="flex items-center justify-center space-x-1">
+              <BookOpen className="w-3.5 h-3.5 text-blue-500" />
+              <span className="font-medium">{quiz.questions} Qs</span>
+            </div>
+            <div className="flex items-center justify-center space-x-1">
+              <Clock className="w-3.5 h-3.5 text-amber-500" />
+              <span className="font-medium">{quiz.duration}m</span>
+            </div>
+            <div className="flex items-center justify-center space-x-1">
+              <Award className="w-3.5 h-3.5 text-purple-500" />
+              <span className="font-medium">{quiz.totalMarks} marks</span>
+            </div>
+          </div>
+
+          {/* Fee + Negative Marking */}
+          <div className="grid grid-cols-2 gap-2 text-xs mb-3 p-2.5 bg-blue-50/70 rounded-xl border border-blue-100">
+            <div>
+              <span className="text-gray-500">Fee:</span>
+              <p className="font-bold text-blue-700">{quiz.fee > 0 ? `₹${quiz.fee}` : 'Free'}</p>
+            </div>
+            <div>
+              <span className="text-gray-500">Negative:</span>
+              <p className="font-bold text-blue-700">{quiz.negativeMarking}x</p>
+            </div>
+          </div>
+
+          {/* Exam Settings */}
+          <div className="text-xs mb-3 p-2.5 bg-gray-50 rounded-xl border border-gray-200/80">
+            <div className="flex flex-wrap gap-1.5">
             {quiz.fullscreenRequired && (
               <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded-full">Fullscreen</span>
             )}
@@ -1298,24 +1168,14 @@ const BrowseQuizzes = () => {
           </div>
         )}
 
-        <div className="flex items-center justify-between text-xs text-gray-500 mb-4">
+        <div className="flex items-center justify-between text-xs text-gray-500 mb-3">
           <div className="flex items-center space-x-2">
-            <span className="px-2 py-1 bg-gray-100 rounded-full">{quiz.category}</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <span className={`px-2 py-1 rounded-full text-xs font-medium ${quiz.dbStatus === 'published' ? 'bg-green-100 text-green-800' :
-              quiz.dbStatus === 'scheduled' ? 'bg-blue-100 text-blue-800' :
-                quiz.dbStatus === 'draft' ? 'bg-gray-100 text-gray-800' :
-                  'bg-yellow-100 text-yellow-800'
-              }`}>
-              {quiz.dbStatus === 'published' ? 'Live' :
-                quiz.dbStatus === 'scheduled' ? 'Scheduled' :
-                  quiz.dbStatus === 'draft' ? 'Draft' :
-                    quiz.dbStatus}
-            </span>
+            <span className="px-2.5 py-0.5 bg-gray-100 rounded-full font-medium">{quiz.category}</span>
           </div>
         </div>
+        </div>
 
+        <div>
         <div className="flex space-x-2">
           <button
             onClick={() => { setSelectedQuiz(quiz); setShowModal(true) }}
@@ -1354,6 +1214,7 @@ const BrowseQuizzes = () => {
             Request Reattempt
           </button>
         )}
+        </div>
       </div>
     )
   }
@@ -1392,6 +1253,36 @@ const BrowseQuizzes = () => {
             <span className="text-sm font-semibold">Refresh</span>
           </button>
         </div>
+      </div>
+
+      {/* 3 Status Filter Tabs: All, Live Exams, Attempted Exams, Past Exams */}
+      <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl shadow-sm border border-gray-100">
+        {[
+          { key: 'all', label: 'All Exams', count: tabCounts.all, activeClass: 'bg-gray-900 text-white shadow-sm' },
+          { key: 'live', label: 'Live Exams', count: tabCounts.live, activeClass: 'bg-emerald-600 text-white shadow-sm' },
+          { key: 'attempted', label: 'Attempted Exams', count: tabCounts.attempted, activeClass: 'bg-blue-600 text-white shadow-sm' },
+          { key: 'past', label: 'Past Exams', count: tabCounts.past, activeClass: 'bg-amber-600 text-white shadow-sm' },
+        ].map(tab => (
+          <button
+            key={tab.key}
+            onClick={() => {
+              setExamTab(tab.key)
+              setCurrentPage(1)
+            }}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${
+              examTab === tab.key
+                ? tab.activeClass
+                : 'text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            <span>{tab.label}</span>
+            <span className={`px-2 py-0.5 rounded-full text-xs ${
+              examTab === tab.key ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'
+            }`}>
+              {tab.count}
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* Filters - COMMENTED OUT */}
@@ -1470,10 +1361,58 @@ const BrowseQuizzes = () => {
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredAndSortedQuizzes.map(quiz => (
+            {paginatedQuizzes.map(quiz => (
               <QuizCard key={quiz.id} quiz={quiz} />
             ))}
           </div>
+
+          {filteredAndSortedQuizzes.length > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-gray-200">
+              <p className="text-sm text-gray-600">
+                Showing <span className="font-semibold">{(safePage - 1) * EXAMS_PER_PAGE + 1}</span>–
+                <span className="font-semibold">{Math.min(safePage * EXAMS_PER_PAGE, filteredAndSortedQuizzes.length)}</span> of{' '}
+                <span className="font-semibold">{filteredAndSortedQuizzes.length}</span> exams
+              </p>
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                <button
+                  onClick={() => {
+                    setCurrentPage(p => Math.max(1, p - 1))
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  disabled={safePage === 1}
+                  className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Previous
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                  <button
+                    key={page}
+                    onClick={() => {
+                      setCurrentPage(page)
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }}
+                    className={`w-9 h-9 rounded-lg text-sm font-semibold transition-colors ${
+                      safePage === page
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+                <button
+                  onClick={() => {
+                    setCurrentPage(p => Math.min(totalPages, p + 1))
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  disabled={safePage === totalPages}
+                  className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
 
           {filteredAndSortedQuizzes.length === 0 && (
             <div className="text-center py-12">
@@ -1497,12 +1436,6 @@ const BrowseQuizzes = () => {
                   </button>
                 ) : (
                   <>
-                    <button
-                      onClick={() => navigate('/categories')}
-                      className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium"
-                    >
-                      Update Preferences
-                    </button>
                     <button
                       onClick={() => window.location.reload()}
                       className="bg-gray-100 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-200 transition-colors font-medium"
@@ -1618,124 +1551,206 @@ const BrowseQuizzes = () => {
 
       {/* Quiz Start Modal with Permission Flow */}
       {showStartModal && selectedQuiz && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl font-bold text-gray-900">Start Quiz</h2>
-                <button
-                  onClick={() => setShowStartModal(false)}
-                  className="text-gray-400 hover:text-gray-600 transition-colors"
-                >
-                  ✕
-                </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            {/* Gradient Header */}
+            <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-blue-600 px-6 py-5 text-white flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/20">
+                    Start Exam
+                  </span>
+                  {(examDetails?.isCommonExam || selectedQuiz.isCommonExam) && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-400/25 text-white">
+                      Common Exam
+                    </span>
+                  )}
+                  {(examDetails?.isMock || selectedQuiz.isMock) && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-400/25 text-white">
+                      Mock Test
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-xl font-bold truncate">{examDetails?.title || selectedQuiz.title}</h2>
+                <p className="text-xs text-white/85 mt-0.5">
+                  {[
+                    examDetails?.category?.name || selectedQuiz.category,
+                    examDetails?.subCategory?.name,
+                    examDetails?.subject?.name || selectedQuiz.subject,
+                    examDetails?.level?.name || selectedQuiz.levelName
+                  ].filter(Boolean).join(' • ') || 'General Exam'}
+                </p>
               </div>
+              <button
+                onClick={() => setShowStartModal(false)}
+                className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors flex-shrink-0"
+              >
+                ✕
+              </button>
+            </div>
 
-              {/* Quiz Information */}
-              <div className="bg-gray-50 p-4 rounded-lg mb-6">
-                <h3 className="font-semibold text-lg mb-2">{selectedQuiz.title}</h3>
-                {loadingExamDetails ? (
-                  <div className="flex items-center space-x-2 text-gray-500">
-                    <Loader className="w-4 h-4 animate-spin" />
-                    <span className="text-sm">Loading exam details...</span>
-                  </div>
-                ) : (
-                  <>
-                    <p className="text-gray-600 mb-3 whitespace-pre-line">
+            <div className="p-6 overflow-y-auto space-y-5">
+              {loadingExamDetails ? (
+                <div className="flex items-center justify-center py-10 text-gray-500">
+                  <Loader className="w-6 h-6 animate-spin text-indigo-600" />
+                  <span className="ml-2.5 text-sm">Loading exam details &amp; instructions...</span>
+                </div>
+              ) : (
+                <>
+                  {/* Description */}
+                  {(examDetails?.description || selectedQuiz.description) && (
+                    <p className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-xl p-3.5 whitespace-pre-line">
                       {examDetails?.description || selectedQuiz.description}
                     </p>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                      <div>
-                        <span className="text-gray-500">Questions:</span>
-                        <p className="font-medium">{selectedQuiz.questions}</p>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Duration:</span>
-                        <p className="font-medium">{selectedQuiz.duration} min</p>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Total Marks:</span>
-                        <p className="font-medium">{selectedQuiz.totalMarks}</p>
-                      </div>
-                      <div>
-                        <span className="text-gray-500">Fee:</span>
-                        <p className="font-medium">{selectedQuiz.fee > 0 ? `₹${selectedQuiz.fee}` : 'Free'}</p>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Step 1: Agreement */}
-              {permissionStep === 'agreement' && (
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-lg">Quiz Instructions & Rules</h3>
-                  
-                  {loadingExamDetails ? (
-                    <div className="bg-blue-50 p-4 rounded-lg flex items-center justify-center">
-                      <Loader className="w-6 h-6 animate-spin text-blue-600" />
-                      <span className="ml-2 text-gray-600">Loading instructions...</span>
-                    </div>
-                  ) : (
-                    <div className="bg-blue-50 p-4 rounded-lg space-y-3 text-sm">
-                      {examDetails?.instructions ? (
-                        <div className="whitespace-pre-line">{examDetails.instructions}</div>
-                      ) : (
-                        <>
-                          <p>• Read all questions carefully before answering</p>
-                          <p>• Each question has only one correct answer</p>
-                          <p>• Once you submit, you cannot change your answer</p>
-                          {selectedQuiz.cameraRequired && (
-                            <p>• Camera monitoring is required for exam integrity</p>
-                          )}
-                          {selectedQuiz.microphoneRequired && (
-                            <p>• Microphone monitoring is required for exam integrity</p>
-                          )}
-                          {selectedQuiz.fullscreenRequired && (
-                            <p>• You must stay in fullscreen mode during the exam</p>
-                          )}
-                          {selectedQuiz.tabSwitchLimit > 0 && (
-                            <p>• Tab switching allowed only {selectedQuiz.tabSwitchLimit} times</p>
-                          )}
-                          <p>• You have {selectedQuiz.duration} minutes to complete the quiz</p>
-                          <p>• Maximum attempts allowed: {selectedQuiz.isMock ? 'Unlimited' : selectedQuiz.maxAttempts}</p>
-                          {selectedQuiz.negativeMarking > 0 && (
-                            <p className="text-red-600">• Negative marking: {selectedQuiz.negativeMarking}x for wrong answers</p>
-                          )}
-                          {selectedQuiz.showInstantResult && (
-                            <p className="text-green-600">• Results will be shown immediately after submission</p>
-                          )}
-                        </>
-                      )}
-                    </div>
                   )}
 
-                  <label className="flex items-center space-x-3">
-                    <input
-                      type="checkbox"
-                      checked={agreedToTerms}
-                      onChange={(e) => setAgreedToTerms(e.target.checked)}
-                      className="w-4 h-4 text-blue-600"
-                    />
-                    <span className="text-sm">I have read and agree to all the quiz rules and instructions</span>
-                  </label>
-
-                  <div className="flex space-x-3 pt-4">
-                    <button
-                      onClick={() => setShowStartModal(false)}
-                      className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={proceedToQuiz}
-                      disabled={!agreedToTerms}
-                      className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      I Agree & Start Quiz
-                    </button>
+                  {/* Dynamic Exam Stats Grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-100">
+                      <span className="text-[11px] font-semibold text-gray-500 uppercase">Questions</span>
+                      <p className="text-base font-bold text-gray-900 mt-0.5">
+                        {examDetails?.questions?.length ?? selectedQuiz.questions ?? 0}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100">
+                      <span className="text-[11px] font-semibold text-gray-500 uppercase">Duration</span>
+                      <p className="text-base font-bold text-gray-900 mt-0.5">
+                        {examDetails?.duration ?? selectedQuiz.duration ?? 0} min
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-purple-50/70 border border-purple-100">
+                      <span className="text-[11px] font-semibold text-gray-500 uppercase">Total Marks</span>
+                      <p className="text-base font-bold text-gray-900 mt-0.5">
+                        {examDetails?.totalMarks ?? selectedQuiz.totalMarks ?? 0}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                      <span className="text-[11px] font-semibold text-gray-500 uppercase">Pass % / Fee</span>
+                      <p className="text-base font-bold text-gray-900 mt-0.5">
+                        {examDetails?.passPercentage ?? selectedQuiz.passPercentage ?? 40}% •{' '}
+                        {(examDetails?.fee ?? selectedQuiz.fee ?? 0) > 0
+                          ? `₹${examDetails?.fee ?? selectedQuiz.fee}`
+                          : 'Free'}
+                      </p>
+                    </div>
                   </div>
-                </div>
+
+                  {/* Dynamic Schedule, Eligibility & Proctoring Badges */}
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {Array.isArray(examDetails?.allowedClasses) && examDetails.allowedClasses.length > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
+                        Class: {examDetails.allowedClasses.map((c) => c?.name || c).join(', ')}
+                      </span>
+                    )}
+                    {Array.isArray(examDetails?.batches) && examDetails.batches.length > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-700 font-medium">
+                        Batch: {examDetails.batches.map((b) => b?.name || b).join(', ')}
+                      </span>
+                    )}
+                    {(examDetails?.fullscreenRequired ?? selectedQuiz.fullscreenRequired) && (
+                      <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-medium">
+                        🖥️ Fullscreen Required
+                      </span>
+                    )}
+                    {(examDetails?.cameraRequired ?? selectedQuiz.cameraRequired) && (
+                      <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-medium">
+                        📷 Camera Required
+                      </span>
+                    )}
+                    {(examDetails?.microphoneRequired ?? selectedQuiz.microphoneRequired) && (
+                      <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-medium">
+                        🎤 Mic Required
+                      </span>
+                    )}
+                    {(examDetails?.negativeMarking ?? selectedQuiz.negativeMarking ?? 0) > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-semibold">
+                        Negative: -{examDetails?.negativeMarking ?? selectedQuiz.negativeMarking}x
+                      </span>
+                    )}
+                    {(examDetails?.showInstantResult ?? selectedQuiz.showInstantResult) && (
+                      <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-medium">
+                        ⚡ Instant Result
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Step 1: Agreement */}
+                  {permissionStep === 'agreement' && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-bold text-sm text-gray-900 uppercase tracking-wider">
+                          {examDetails?.instructionTemplate?.title || 'Quiz Instructions & Rules'}
+                        </h3>
+                        <span className="text-xs text-gray-500">
+                          Attempts: {(examDetails?.isMock ?? selectedQuiz.isMock) ? 'Unlimited' : (examDetails?.maxAttempts ?? selectedQuiz.maxAttempts ?? 1)}
+                        </span>
+                      </div>
+
+                      <div className="bg-blue-50/70 border border-blue-100 p-4 rounded-xl space-y-2.5 text-sm text-gray-700">
+                        {examDetails?.instructionTemplate?.content ? (
+                          <div
+                            className="prose prose-sm max-w-none whitespace-pre-line"
+                            dangerouslySetInnerHTML={{ __html: examDetails.instructionTemplate.content }}
+                          />
+                        ) : examDetails?.instructions ? (
+                          <div className="whitespace-pre-line">{examDetails.instructions}</div>
+                        ) : null}
+
+                        <ul className="space-y-1.5 text-xs text-gray-700 pt-1 border-t border-blue-100/80">
+                          <li>• You have <strong>{examDetails?.duration ?? selectedQuiz.duration ?? 0} minutes</strong> to complete this exam.</li>
+                          <li>• Passing score required: <strong>{examDetails?.passPercentage ?? selectedQuiz.passPercentage ?? 40}%</strong>.</li>
+                          <li>• Maximum attempts allowed: <strong>{(examDetails?.isMock ?? selectedQuiz.isMock) ? 'Unlimited' : (examDetails?.maxAttempts ?? selectedQuiz.maxAttempts ?? 1)}</strong>.</li>
+                          {(examDetails?.tabSwitchLimit ?? selectedQuiz.tabSwitchLimit ?? 0) > 0 && (
+                            <li>• Tab switching allowed up to <strong>{examDetails?.tabSwitchLimit ?? selectedQuiz.tabSwitchLimit}</strong> time(s).</li>
+                          )}
+                          {(examDetails?.fullscreenRequired ?? selectedQuiz.fullscreenRequired) && (
+                            <li>• Exam must remain in fullscreen mode throughout.</li>
+                          )}
+                          {(examDetails?.negativeMarking ?? selectedQuiz.negativeMarking ?? 0) > 0 && (
+                            <li className="text-red-600 font-medium">
+                              • Negative marking applies: {examDetails?.negativeMarking ?? selectedQuiz.negativeMarking}x per wrong answer.
+                            </li>
+                          )}
+                          {(examDetails?.startTime || examDetails?.endTime) && (
+                            <li>
+                              • Window: {examDetails?.startTime ? new Date(examDetails.startTime).toLocaleString('en-IN') : 'Open'}
+                              {' → '}
+                              {examDetails?.endTime ? new Date(examDetails.endTime).toLocaleString('en-IN') : 'No End Limit'}
+                            </li>
+                          )}
+                        </ul>
+                      </div>
+
+                      <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={agreedToTerms}
+                          onChange={(e) => setAgreedToTerms(e.target.checked)}
+                          className="w-4 h-4 accent-indigo-600"
+                        />
+                        <span className="text-xs sm:text-sm font-medium text-gray-800">
+                          I have read and agree to all the exam rules and instructions
+                        </span>
+                      </label>
+
+                      <div className="flex gap-3 pt-1">
+                        <button
+                          onClick={() => setShowStartModal(false)}
+                          className="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 text-sm font-semibold rounded-xl hover:bg-gray-50 transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={proceedToQuiz}
+                          disabled={!agreedToTerms}
+                          className="flex-1 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-semibold rounded-xl hover:from-indigo-700 hover:to-blue-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-all"
+                        >
+                          I Agree &amp; Start Quiz
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
 
               {/* Step 2: Camera/Mic Permissions - COMMENTED OUT */}

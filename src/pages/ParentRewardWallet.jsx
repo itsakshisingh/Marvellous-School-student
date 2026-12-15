@@ -13,6 +13,7 @@ import {
   Target,
   Clock
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
 const ParentRewardWallet = () => {
   const [selectedTab, setSelectedTab] = useState('overview')
@@ -43,7 +44,7 @@ const ParentRewardWallet = () => {
         }
 
         // Fetch wallet data
-        const walletResponse = await fetch('https://marv.bhoomi.cloud/api/parents/children/wallets', {
+        const walletResponse = await fetch(`${API_BASE_URL}/parents/children/wallets`, {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -79,7 +80,7 @@ const ParentRewardWallet = () => {
         }
 
         // Fetch transactions data
-        const transactionsResponse = await fetch('https://marv.bhoomi.cloud/api/parents/children/transactions', {
+        const transactionsResponse = await fetch(`${API_BASE_URL}/parents/children/transactions`, {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${token}`,

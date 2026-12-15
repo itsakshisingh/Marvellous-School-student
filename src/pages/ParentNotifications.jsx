@@ -17,6 +17,7 @@ import {
   Target,
   Loader
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
 const ParentNotifications = () => {
   const [selectedChild, setSelectedChild] = useState('')
@@ -62,7 +63,7 @@ const ParentNotifications = () => {
           return;
         }
 
-        const response = await fetch('https://marv.bhoomi.cloud/api/notification/my', {
+        const response = await fetch(`${API_BASE_URL}/notification/my`, {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${token}`,

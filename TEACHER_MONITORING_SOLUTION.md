@@ -21,7 +21,7 @@ const ProctorMonitoring = () => {
   const [activeExams, setActiveExams] = useState([]);
   
   const token = localStorage.getItem('accessToken');
-  const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
+  const API_BASE_URL = 'https://marvellousbackend.blueheavenspa.com/api';
 
   // Get active proctoring sessions
   const getActiveSessions = async () => {

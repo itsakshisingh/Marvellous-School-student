@@ -15,8 +15,8 @@ import {
   Star,
   Award
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const RewardWallet = () => {
   const [selectedTab, setSelectedTab] = useState('recharge')

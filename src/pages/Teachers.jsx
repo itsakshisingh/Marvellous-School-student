@@ -15,6 +15,7 @@ import {
   UserPlus,
   RefreshCw
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
 const Teachers = () => {
   const [searchTerm, setSearchTerm] = useState('')
@@ -59,7 +60,7 @@ const Teachers = () => {
   const fetchTeacherStats = async () => {
     try {
       const token = getAuthToken()
-      const response = await fetch('https://marv.bhoomi.cloud/api/users/teacher-stats', {
+      const response = await fetch(`${API_BASE_URL}/users/teacher-stats`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -90,7 +91,7 @@ const Teachers = () => {
 
       // Check if user is Manager - use different API endpoint
       if (userRole === 'manager') {
-        const response = await fetch('https://marv.bhoomi.cloud/api/auth/my-teachers', {
+        const response = await fetch(`${API_BASE_URL}/auth/my-teachers`, {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -162,7 +163,7 @@ const Teachers = () => {
         queryParams.append('search', filters.search)
       }
 
-      const response = await fetch(`https://marv.bhoomi.cloud/api/users/all-teachers?${queryParams}`, {
+      const response = await fetch(`${API_BASE_URL}/users/all-teachers?${queryParams}`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -203,123 +204,17 @@ const Teachers = () => {
         const errorData = await response.json().catch(() => ({ message: 'Unknown error' }))
         console.error('Failed to fetch teachers:', response.status, errorData)
         setError(`Failed to fetch teachers: ${errorData.message || response.statusText}`)
-
-        // Fallback to mock data on error
-        setTeachers(mockTeachers)
+        setTeachers([])
       }
     } catch (error) {
       console.error('Error fetching teachers:', error)
       setError('Network error: Please check if backend server is running')
-      // Fallback to mock data
-      setTeachers(mockTeachers)
+      setTeachers([])
     } finally {
       setLoading(false)
     }
   }
 
-  // Mock data as fallback
-  const mockTeachers = [
-    {
-      id: 1,
-      name: 'Dr. Sarah Johnson',
-      email: 'sarah.johnson@school.edu',
-      phone: '+1 (555) 123-4567',
-      avatar: 'SJ',
-      department: 'Mathematics',
-      subjects: ['Calculus', 'Algebra', 'Statistics'],
-      status: 'active',
-      joinedDate: '2023-08-15',
-      experience: '8 years',
-      rating: 4.9,
-      studentsCount: 1250,
-      quizzesCreated: 45,
-      approvalRate: 98,
-      lastActive: '2 minutes ago',
-      bio: 'Experienced mathematics professor with expertise in calculus and statistical analysis.',
-      qualifications: ['Ph.D. Mathematics - MIT', 'M.S. Statistics - Stanford'],
-      location: 'New York, NY'
-    },
-    {
-      id: 2,
-      name: 'Prof. Michael Chen',
-      email: 'michael.chen@school.edu',
-      phone: '+1 (555) 234-5678',
-      avatar: 'MC',
-      department: 'Science',
-      subjects: ['Physics', 'Chemistry'],
-      status: 'active',
-      joinedDate: '2023-09-20',
-      experience: '12 years',
-      rating: 4.8,
-      studentsCount: 1180,
-      quizzesCreated: 42,
-      approvalRate: 96,
-      lastActive: '5 minutes ago',
-      bio: 'Physics and Chemistry professor with focus on practical applications.',
-      qualifications: ['Ph.D. Physics - Caltech', 'B.S. Chemistry - UCLA'],
-      location: 'Los Angeles, CA'
-    },
-    {
-      id: 3,
-      name: 'Ms. Emily Davis',
-      email: 'emily.davis@school.edu',
-      phone: '+1 (555) 345-6789',
-      avatar: 'ED',
-      department: 'Literature',
-      subjects: ['English Literature', 'Creative Writing'],
-      status: 'pending',
-      joinedDate: '2024-01-10',
-      experience: '5 years',
-      rating: 4.7,
-      studentsCount: 850,
-      quizzesCreated: 28,
-      approvalRate: 94,
-      lastActive: '1 hour ago',
-      bio: 'English literature specialist with passion for creative writing and analysis.',
-      qualifications: ['M.A. English Literature - Harvard', 'B.A. Creative Writing - Columbia'],
-      location: 'Boston, MA'
-    },
-    {
-      id: 4,
-      name: 'Mr. Robert Wilson',
-      email: 'robert.wilson@school.edu',
-      phone: '+1 (555) 456-7890',
-      avatar: 'RW',
-      department: 'History',
-      subjects: ['World History', 'American History'],
-      status: 'active',
-      joinedDate: '2023-07-05',
-      experience: '15 years',
-      rating: 4.6,
-      studentsCount: 980,
-      quizzesCreated: 35,
-      approvalRate: 92,
-      lastActive: '30 minutes ago',
-      bio: 'History professor specializing in world and American historical events.',
-      qualifications: ['Ph.D. History - Yale', 'M.A. American Studies - Georgetown'],
-      location: 'Washington, DC'
-    },
-    {
-      id: 5,
-      name: 'Dr. Lisa Anderson',
-      email: 'lisa.anderson@school.edu',
-      phone: '+1 (555) 567-8901',
-      avatar: 'LA',
-      department: 'Science',
-      subjects: ['Biology', 'Environmental Science'],
-      status: 'inactive',
-      joinedDate: '2023-06-12',
-      experience: '10 years',
-      rating: 4.5,
-      studentsCount: 720,
-      quizzesCreated: 31,
-      approvalRate: 89,
-      lastActive: '3 days ago',
-      bio: 'Biology professor with focus on environmental science and sustainability.',
-      qualifications: ['Ph.D. Biology - UC Berkeley', 'M.S. Environmental Science - Stanford'],
-      location: 'San Francisco, CA'
-    }
-  ]
 
   // Initial data fetch
   useEffect(() => {
@@ -352,7 +247,7 @@ const Teachers = () => {
   const handleGetTeacherDetails = async (teacherId) => {
     try {
       const token = getAuthToken()
-      const response = await fetch(`https://marv.bhoomi.cloud/api/users/teacher-details/${teacherId}`, {
+      const response = await fetch(`${API_BASE_URL}/users/teacher-details/${teacherId}`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -383,8 +278,8 @@ const Teachers = () => {
 
       // Use Manager-specific API if user is Manager
       const apiUrl = userRole === 'manager'
-        ? `https://marv.bhoomi.cloud/api/auth/my-teachers/${teacherId}`
-        : `https://marv.bhoomi.cloud/api/users/teacher-update/${teacherId}`
+        ? `${API_BASE_URL}/auth/my-teachers/${teacherId}`
+        : `${API_BASE_URL}/users/teacher-update/${teacherId}`
 
       const response = await fetch(apiUrl, {
         method: 'PUT',
@@ -446,11 +341,11 @@ const Teachers = () => {
       // Use Manager-specific API if user is Manager
       let url
       if (userRole === 'manager') {
-        url = `https://marv.bhoomi.cloud/api/auth/my-teachers/${teacherId}`
+        url = `${API_BASE_URL}/auth/my-teachers/${teacherId}`
       } else {
         url = forceDelete
-          ? `https://marv.bhoomi.cloud/api/users/teacher-delete/${teacherId}?forceDelete=true`
-          : `https://marv.bhoomi.cloud/api/users/teacher-delete/${teacherId}`
+          ? `${API_BASE_URL}/users/teacher-delete/${teacherId}?forceDelete=true`
+          : `${API_BASE_URL}/users/teacher-delete/${teacherId}`
       }
 
       const response = await fetch(url, {

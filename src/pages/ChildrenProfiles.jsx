@@ -24,8 +24,8 @@ import {
   X,
   Trash2,
 } from 'lucide-react';
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'; // ← correct domain from your curl example
 
 // Modal Components (moved outside to prevent re-mounting)
 const ChildModal = ({ child, onClose, subjects = [] }) => {

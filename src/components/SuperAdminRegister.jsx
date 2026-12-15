@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Eye, EyeOff, Lock, Mail, User, Shield, UserPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { API_BASE_URL } from '../config/api';
 
 const SuperAdminRegister = ({ onClose }) => {
   const [formData, setFormData] = useState({
@@ -39,7 +40,7 @@ const SuperAdminRegister = ({ onClose }) => {
 
     try {
       // API call to backend
-      const response = await fetch('https://marv.bhoomi.cloud/api/auth/register', {
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -265,7 +266,7 @@ const SuperAdminRegister = ({ onClose }) => {
               <div>
                 <h4 className="text-sm font-medium text-blue-900 mb-1">API Integration</h4>
                 <p className="text-xs text-blue-700">
-                  Connected to: <code className="bg-blue-100 px-1 rounded">https://marv.bhoomi.cloud/api/auth/register</code>
+                  Connected to: <code className="bg-blue-100 px-1 rounded">{`${API_BASE_URL}/auth/register`}</code>
                 </p>
                 <p className="text-xs text-blue-600 mt-1">
                   Make sure your backend server is running on port 5000

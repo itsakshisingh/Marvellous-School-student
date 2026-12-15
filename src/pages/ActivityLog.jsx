@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { 
-  Activity, 
+import { useState, useEffect } from 'react'
+import {
+  Activity,
   Clock,
   Calendar,
   User,
@@ -14,19 +14,105 @@ import {
   Filter,
   Search,
   Download,
-  Eye
+  Eye,
+  Loader2
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
+
 
 const ActivityLog = () => {
-  const [selectedChild, setSelectedChild] = useState('john')
+  const [children, setChildren] = useState([])
+  const [activities, setActivities] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [selectedChild, setSelectedChild] = useState('')
   const [filterBy, setFilterBy] = useState('all')
   const [dateFilter, setDateFilter] = useState('week')
   const [searchTerm, setSearchTerm] = useState('')
 
-  const children = [
-    { id: 'john', name: 'John Smith', grade: '10th Grade' },
-    { id: 'sarah', name: 'Sarah Smith', grade: '8th Grade' }
-  ]
+  const fetchActivityData = async () => {
+    try {
+      setLoading(true)
+      const token = localStorage.getItem('accessToken')
+
+      if (!token) {
+        setError('Please login to view activity logs')
+        setLoading(false)
+        return
+      }
+
+      // 1. Fetch children
+      const childrenRes = await fetch(`${API_BASE_URL}/teacher/students`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      if (childrenRes.ok) {
+        const childrenData = await childrenRes.json()
+        const formattedChildren = (Array.isArray(childrenData) ? childrenData : (childrenData.students || [])).map(c => ({
+          id: c._id || c.id,
+          name: c.name,
+          grade: c.className || c.grade || 'N/A'
+        }))
+        setChildren(formattedChildren)
+
+        if (formattedChildren.length > 0) {
+          const firstChildId = formattedChildren[0].id
+          setSelectedChild(firstChildId)
+
+          // 2. Fetch activities for the first child
+          await fetchChildActivities(firstChildId, token)
+        }
+      } else {
+        setError('Failed to load children profiles')
+      }
+    } catch (err) {
+      console.error('Error fetching activity data:', err)
+      setError('An error occurred while loading data')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchChildActivities = async (childId, token) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/exam-attempts/user/${childId}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      })
+
+      if (res.ok) {
+        const data = await res.json()
+        const formattedActivities = data.map(item => ({
+          id: item._id,
+          type: 'quiz',
+          action: item.status === 'submitted' ? 'Completed Quiz' : 'Started Quiz',
+          title: item.exam?.title || 'Exam',
+          description: item.status === 'submitted' ? `Scored ${item.score}%` : 'In progress',
+          score: item.score,
+          timestamp: item.updatedAt || item.createdAt,
+          status: item.status === 'submitted' ? 'completed' : 'in_progress',
+          subject: item.exam?.category?.name || 'Academic'
+        }))
+
+        setActivities(prev => ({
+          ...prev,
+          [childId]: formattedActivities
+        }))
+      }
+    } catch (err) {
+      console.error('Error fetching child activities:', err)
+    }
+  }
+
+  useEffect(() => {
+    fetchActivityData()
+  }, [])
+
+  useEffect(() => {
+    if (selectedChild && !activities[selectedChild]) {
+      const token = localStorage.getItem('accessToken')
+      fetchChildActivities(selectedChild, token)
+    }
+  }, [selectedChild])
 
   const activityTypes = [
     { id: 'all', name: 'All Activities', icon: Activity },
@@ -36,177 +122,19 @@ const ActivityLog = () => {
     { id: 'study', name: 'Study Sessions', icon: Target }
   ]
 
-  const activities = {
-    john: [
-      {
-        id: 1,
-        type: 'quiz',
-        action: 'Completed Quiz',
-        title: 'Advanced Mathematics Quiz #12',
-        description: 'Scored 92% in 38 minutes',
-        score: 92,
-        duration: 38,
-        timestamp: '2024-01-09 14:30:00',
-        status: 'completed',
-        points: 100,
-        subject: 'Mathematics'
-      },
-      {
-        id: 2,
-        type: 'achievement',
-        action: 'Achievement Unlocked',
-        title: 'Math Wizard Badge',
-        description: 'Scored 90+ in 5 consecutive Math quizzes',
-        timestamp: '2024-01-09 14:31:00',
-        status: 'unlocked',
-        points: 500,
-        rarity: 'Epic'
-      },
-      {
-        id: 3,
-        type: 'quiz',
-        action: 'Started Quiz',
-        title: 'Physics Fundamentals Quiz #8',
-        description: 'Quiz in progress',
-        timestamp: '2024-01-09 10:15:00',
-        status: 'in_progress',
-        subject: 'Physics'
-      },
-      {
-        id: 4,
-        type: 'login',
-        action: 'Logged In',
-        title: 'User Login',
-        description: 'Logged in from desktop',
-        timestamp: '2024-01-09 10:00:00',
-        status: 'success',
-        device: 'Desktop',
-        ip: '192.168.1.100'
-      },
-      {
-        id: 5,
-        type: 'quiz',
-        action: 'Completed Quiz',
-        title: 'Chemistry Basics Quiz #15',
-        description: 'Scored 95% in 22 minutes',
-        score: 95,
-        duration: 22,
-        timestamp: '2024-01-08 16:45:00',
-        status: 'completed',
-        points: 120,
-        subject: 'Chemistry'
-      },
-      {
-        id: 6,
-        type: 'study',
-        action: 'Study Session',
-        title: 'Mathematics Study Session',
-        description: 'Studied for 45 minutes',
-        duration: 45,
-        timestamp: '2024-01-08 15:30:00',
-        status: 'completed',
-        subject: 'Mathematics'
-      },
-      {
-        id: 7,
-        type: 'quiz',
-        action: 'Failed Quiz',
-        title: 'English Literature Quiz #6',
-        description: 'Scored 65% - needs improvement',
-        score: 65,
-        duration: 32,
-        timestamp: '2024-01-08 11:20:00',
-        status: 'failed',
-        points: 30,
-        subject: 'English'
-      },
-      {
-        id: 8,
-        type: 'login',
-        action: 'Logged Out',
-        title: 'User Logout',
-        description: 'Session ended after 3 hours',
-        timestamp: '2024-01-08 18:00:00',
-        status: 'success',
-        sessionDuration: 180
-      }
-    ],
-    sarah: [
-      {
-        id: 1,
-        type: 'quiz',
-        action: 'Completed Quiz',
-        title: 'Algebra Fundamentals Quiz #9',
-        description: 'Scored 96% in 25 minutes',
-        score: 96,
-        duration: 25,
-        timestamp: '2024-01-09 15:20:00',
-        status: 'completed',
-        points: 130,
-        subject: 'Mathematics'
-      },
-      {
-        id: 2,
-        type: 'achievement',
-        action: 'Achievement Unlocked',
-        title: 'Top Performer Badge',
-        description: 'Ranked in top 5 for 3 consecutive weeks',
-        timestamp: '2024-01-09 15:21:00',
-        status: 'unlocked',
-        points: 500,
-        rarity: 'Epic'
-      },
-      {
-        id: 3,
-        type: 'quiz',
-        action: 'Completed Quiz',
-        title: 'Science Fundamentals Quiz #12',
-        description: 'Scored 94% in 28 minutes',
-        score: 94,
-        duration: 28,
-        timestamp: '2024-01-09 11:30:00',
-        status: 'completed',
-        points: 110,
-        subject: 'Science'
-      },
-      {
-        id: 4,
-        type: 'study',
-        action: 'Study Session',
-        title: 'History Study Session',
-        description: 'Studied for 35 minutes',
-        duration: 35,
-        timestamp: '2024-01-08 14:00:00',
-        status: 'completed',
-        subject: 'History'
-      },
-      {
-        id: 5,
-        type: 'login',
-        action: 'Logged In',
-        title: 'User Login',
-        description: 'Logged in from tablet',
-        timestamp: '2024-01-08 13:45:00',
-        status: 'success',
-        device: 'Tablet',
-        ip: '192.168.1.101'
-      }
-    ]
-  }
-
   const selectedChildData = children.find(child => child.id === selectedChild)
   const currentActivities = activities[selectedChild] || []
 
   const filteredActivities = currentActivities.filter(activity => {
     const matchesFilter = filterBy === 'all' || activity.type === filterBy
     const matchesSearch = activity.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         activity.description.toLowerCase().includes(searchTerm.toLowerCase())
-    
+      activity.description.toLowerCase().includes(searchTerm.toLowerCase())
+
     // Date filtering
     const activityDate = new Date(activity.timestamp)
     const now = new Date()
     let dateMatch = true
-    
+
     if (dateFilter === 'today') {
       dateMatch = activityDate.toDateString() === now.toDateString()
     } else if (dateFilter === 'week') {
@@ -216,16 +144,16 @@ const ActivityLog = () => {
       const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
       dateMatch = activityDate >= monthAgo
     }
-    
+
     return matchesFilter && matchesSearch && dateMatch
   })
 
   const getActivityIcon = (type, status) => {
     switch (type) {
       case 'quiz':
-        return status === 'completed' ? CheckCircle : 
-               status === 'failed' ? XCircle : 
-               status === 'in_progress' ? PlayCircle : Book
+        return status === 'completed' ? CheckCircle :
+          status === 'failed' ? XCircle :
+            status === 'in_progress' ? PlayCircle : Book
       case 'achievement':
         return Trophy
       case 'login':
@@ -277,6 +205,29 @@ const ActivityLog = () => {
     quizzesCompleted: filteredActivities.filter(a => a.type === 'quiz' && a.status === 'completed').length,
     achievementsUnlocked: filteredActivities.filter(a => a.type === 'achievement').length,
     totalStudyTime: filteredActivities.filter(a => a.type === 'study').reduce((sum, a) => sum + (a.duration || 0), 0)
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+        <h3 className="text-lg font-medium text-red-900 mb-2">Error Loading Activity Log</h3>
+        <p className="text-red-700">{error}</p>
+        <button
+          onClick={fetchActivityData}
+          className="mt-4 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+        >
+          Try Again
+        </button>
+      </div>
+    )
   }
 
   return (
@@ -387,11 +338,10 @@ const ActivityLog = () => {
                 <button
                   key={type.id}
                   onClick={() => setFilterBy(type.id)}
-                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
-                    filterBy === type.id
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
+                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${filterBy === type.id
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
                 >
                   <Icon className="w-4 h-4" />
                   <span className="hidden sm:inline">{type.name}</span>

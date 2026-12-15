@@ -4,6 +4,7 @@ import {
   BookOpen,
   Camera,
   CheckCircle,
+  Copy,
   Edit3,
   Loader,
   RefreshCw,
@@ -14,6 +15,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { API_BASE_URL, BASE_URL } from '../config/api';
 
 const CreateCategory = () => {
   const navigate = useNavigate()
@@ -22,25 +24,26 @@ const CreateCategory = () => {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
+    visibility: 'age',
     minAge: '',
     maxAge: '',
-    minClass: '',
-    maxClass: '',
     image: null
   })
   const [imagePreview, setImagePreview] = useState(null)
   const [categories, setCategories] = useState([])
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 10
   const [editingCategory, setEditingCategory] = useState(null)
   const [editFormData, setEditFormData] = useState({
     name: '',
     description: '',
+    visibility: 'age',
     minAge: '',
     maxAge: '',
-    minClass: '',
-    maxClass: '',
     image: null
   })
   const [editImagePreview, setEditImagePreview] = useState(null)
+  const [imageRemovedInEdit, setImageRemovedInEdit] = useState(false)
   const [loading, setLoading] = useState(false)
   const [categoriesLoading, setCategoriesLoading] = useState(true)
   const [updateLoading, setUpdateLoading] = useState(false)
@@ -50,9 +53,8 @@ const CreateCategory = () => {
   const [deleteConfirm, setDeleteConfirm] = useState(null)
 
   // API base URLs
-  const CREATE_API_URL = 'https://marv.bhoomi.cloud/api'
-  const MANAGE_API_URL = 'https://marv.bhoomi.cloud/api'
-  const BASE_URL = 'https://marv.bhoomi.cloud'
+  const CREATE_API_URL = API_BASE_URL
+  const MANAGE_API_URL = API_BASE_URL
 
   // Get token from localStorage
   const getToken = () => localStorage.getItem('accessToken')
@@ -60,8 +62,9 @@ const CreateCategory = () => {
   // Helper function to construct image URL
   const getImageUrl = (imagePath) => {
     if (!imagePath) return null
-    // Keep the path as is, just prepend base URL
-    return `${BASE_URL}/${imagePath}`
+    // Normalize backslashes and remove leading 'src/' from path
+    const normalizedPath = imagePath.replace(/\\/g, '/').replace(/^src\//, '')
+    return `${BASE_URL}/${normalizedPath}`
   }
 
   // Fetch categories list
@@ -80,6 +83,7 @@ const CreateCategory = () => {
         const data = await response.json()
         console.log('📚 Categories from API:', data)
         setCategories(data)
+        setCurrentPage(1)
       } else {
         console.error('Failed to fetch categories')
       }
@@ -98,19 +102,15 @@ const CreateCategory = () => {
       return
     }
 
-    if (!editFormData.minAge || !editFormData.maxAge) {
-      setError('Both minimum and maximum age are required')
-      return
-    }
-
-    if (!editFormData.minClass || !editFormData.maxClass) {
-      setError('Both minimum and maximum class are required')
-      return
-    }
-
-    if (parseInt(editFormData.minAge) >= parseInt(editFormData.maxAge)) {
-      setError('Maximum age must be greater than minimum age')
-      return
+    if (editFormData.visibility === 'age') {
+      if (!editFormData.minAge || !editFormData.maxAge) {
+        setError('Both minimum and maximum age are required')
+        return
+      }
+      if (parseInt(editFormData.minAge) >= parseInt(editFormData.maxAge)) {
+        setError('Maximum age must be greater than minimum age')
+        return
+      }
     }
 
     try {
@@ -122,38 +122,21 @@ const CreateCategory = () => {
       const formDataToSend = new FormData()
       formDataToSend.append('name', editFormData.name.trim())
       formDataToSend.append('description', editFormData.description?.trim() || '')
-      formDataToSend.append('minAge', parseInt(editFormData.minAge))
-      formDataToSend.append('maxAge', parseInt(editFormData.maxAge))
+      formDataToSend.append('visibility', editFormData.visibility)
 
-      // Add allowedClasses array - now handling text inputs
-      const allowedClasses = []
-      if (editFormData.minClass && editFormData.maxClass) {
-        // If both are numbers, create range
-        const minClassNum = parseInt(editFormData.minClass)
-        const maxClassNum = parseInt(editFormData.maxClass)
-        
-        if (!isNaN(minClassNum) && !isNaN(maxClassNum)) {
-          for (let i = minClassNum; i <= maxClassNum; i++) {
-            allowedClasses.push(`${i}th`)
-          }
-        } else {
-          // If not numbers, add as individual classes
-          allowedClasses.push(editFormData.minClass)
-          if (editFormData.minClass !== editFormData.maxClass) {
-            allowedClasses.push(editFormData.maxClass)
-          }
-        }
+      if (editFormData.visibility === 'age') {
+        formDataToSend.append('minAge', parseInt(editFormData.minAge))
+        formDataToSend.append('maxAge', parseInt(editFormData.maxAge))
       }
-      
-      allowedClasses.forEach(cls => {
-        formDataToSend.append('allowedClasses', cls)
-      })
 
       formDataToSend.append('isActive', 'true')
 
-      // Add image if selected (new image)
+      // Add image if selected (new image), or indicate removal if image was removed
       if (editFormData.image) {
         formDataToSend.append('image', editFormData.image)
+      } else if (imageRemovedInEdit) {
+        // Explicitly mark image for removal by sending empty string
+        formDataToSend.append('image', '')
       }
 
       console.log('🔄 Updating category:', categoryId)
@@ -226,25 +209,15 @@ const CreateCategory = () => {
 
     // Clear any previous errors
     setError('')
-
-    // Extract min and max class from allowedClasses array
-    let minClass = ''
-    let maxClass = ''
-
-    if (category.allowedClasses && category.allowedClasses.length > 0) {
-      // Use first and last elements directly (handles both numeric and non-numeric classes)
-      minClass = category.allowedClasses[0]
-      maxClass = category.allowedClasses[category.allowedClasses.length - 1]
-    }
+    setImageRemovedInEdit(false)
 
     setEditingCategory(category)
     setEditFormData({
       name: category.name || '',
       description: category.description || '',
+      visibility: category.visibility || 'age',
       minAge: category.minAge || '',
       maxAge: category.maxAge || '',
-      minClass: minClass,
-      maxClass: maxClass,
       image: null
     })
     
@@ -256,6 +229,49 @@ const CreateCategory = () => {
     }
     
     setEditModal(true)
+  }
+
+  // Copy category
+  const handleCopyCategory = async (category) => {
+    try {
+      setLoading(true)
+      setError('')
+      const token = getToken()
+
+      const formDataToSend = new FormData()
+      formDataToSend.append('name', `${category.name} (Copy ${Date.now()})`)
+      formDataToSend.append('description', category.description || '')
+      formDataToSend.append('visibility', category.visibility || 'age')
+      if ((category.visibility || 'age') === 'age') {
+        formDataToSend.append('minAge', category.minAge)
+        formDataToSend.append('maxAge', category.maxAge)
+      }
+
+      if (category.allowedClasses?.length) {
+        category.allowedClasses.forEach(cls => formDataToSend.append('allowedClasses', cls))
+      }
+      formDataToSend.append('isActive', 'true')
+
+      const response = await fetch(`${CREATE_API_URL}/categories/create`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: formDataToSend
+      })
+
+      if (response.ok) {
+        setSuccess(true)
+        fetchCategories()
+        setTimeout(() => setSuccess(false), 3000)
+      } else {
+        const errorData = await response.json()
+        setError(errorData.message || 'Failed to copy category')
+      }
+    } catch (err) {
+      console.error('Error copying category:', err)
+      setError('Network error. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -292,19 +308,15 @@ const CreateCategory = () => {
       return false
     }
 
-    if (!formData.minAge || !formData.maxAge) {
-      setError('Both minimum and maximum age are required')
-      return false
-    }
-
-    if (!formData.minClass || !formData.maxClass) {
-      setError('Both minimum and maximum class are required')
-      return false
-    }
-
-    if (parseInt(formData.minAge) >= parseInt(formData.maxAge)) {
-      setError('Maximum age must be greater than minimum age')
-      return false
+    if (formData.visibility === 'age') {
+      if (!formData.minAge || !formData.maxAge) {
+        setError('Both minimum and maximum age are required')
+        return false
+      }
+      if (parseInt(formData.minAge) >= parseInt(formData.maxAge)) {
+        setError('Maximum age must be greater than minimum age')
+        return false
+      }
     }
 
     return true
@@ -327,32 +339,12 @@ const CreateCategory = () => {
       const formDataToSend = new FormData()
       formDataToSend.append('name', formData.name)
       formDataToSend.append('description', formData.description || '')
-      formDataToSend.append('minAge', parseInt(formData.minAge))
-      formDataToSend.append('maxAge', parseInt(formData.maxAge))
+      formDataToSend.append('visibility', formData.visibility)
 
-      // Add allowedClasses array - now handling text inputs
-      const allowedClasses = []
-      if (formData.minClass && formData.maxClass) {
-        // If both are numbers, create range
-        const minClassNum = parseInt(formData.minClass)
-        const maxClassNum = parseInt(formData.maxClass)
-        
-        if (!isNaN(minClassNum) && !isNaN(maxClassNum)) {
-          for (let i = minClassNum; i <= maxClassNum; i++) {
-            allowedClasses.push(`${i}th`)
-          }
-        } else {
-          // If not numbers, add as individual classes
-          allowedClasses.push(formData.minClass)
-          if (formData.minClass !== formData.maxClass) {
-            allowedClasses.push(formData.maxClass)
-          }
-        }
+      if (formData.visibility === 'age') {
+        formDataToSend.append('minAge', parseInt(formData.minAge))
+        formDataToSend.append('maxAge', parseInt(formData.maxAge))
       }
-      
-      allowedClasses.forEach(cls => {
-        formDataToSend.append('allowedClasses', cls)
-      })
 
       formDataToSend.append('isActive', 'true')
 
@@ -377,10 +369,9 @@ const CreateCategory = () => {
         setFormData({
           name: '',
           description: '',
+          visibility: 'age',
           minAge: '',
           maxAge: '',
-          minClass: '',
-          maxClass: '',
           image: null
         })
         setImagePreview(null)
@@ -420,14 +411,22 @@ const CreateCategory = () => {
         </div>
       </div>
 
-      {/* Success Message */}
+      {/* Success Modal Popup */}
       {success && (
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-          <div className="flex items-center">
-            <CheckCircle className="w-5 h-5 text-green-600" />
-            <div className="ml-3">
-              <h3 className="text-sm font-medium text-green-800">Success!</h3>
-              <p className="mt-1 text-sm text-green-700">Category created successfully. Redirecting to categories page...</p>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-8 max-w-sm w-full mx-4 shadow-lg animate-in">
+            <div className="flex flex-col items-center text-center">
+              <div className="bg-green-100 rounded-full p-3 mb-4">
+                <CheckCircle className="w-8 h-8 text-green-600" />
+              </div>
+              <h2 className="text-xl font-bold text-gray-900 mb-2">Success!</h2>
+              <p className="text-gray-600 mb-6">Category created successfully. Redirecting to categories page...</p>
+              <button
+                onClick={() => setSuccess(false)}
+                className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+              >
+                OK
+              </button>
             </div>
           </div>
         </div>
@@ -517,7 +516,27 @@ const CreateCategory = () => {
             <p className="text-xs text-gray-500 mt-1">Upload an image for this category (JPG, PNG, GIF)</p>
           </div>
 
-          {/* Age Range */}
+          {/* Visibility */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Visibility *
+            </label>
+            <select
+              name="visibility"
+              value={formData.visibility}
+              onChange={handleInputChange}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+            >
+              <option value="age">Age Based</option>
+              <option value="other">Other</option>
+            </select>
+            <p className="text-xs text-gray-500 mt-1">
+              {formData.visibility === 'age' ? 'Students will be filtered by age range' : 'No age-based filtering applied'}
+            </p>
+          </div>
+
+          {/* Age Range - only when visibility is age */}
+          {formData.visibility === 'age' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -530,7 +549,6 @@ const CreateCategory = () => {
                 onChange={handleInputChange}
                 placeholder="e.g., 10"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-                required
               />
             </div>
             <div>
@@ -544,58 +562,9 @@ const CreateCategory = () => {
                 onChange={handleInputChange}
                 placeholder="e.g., 18"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-                required
               />
             </div>
           </div>
-
-          {/* Class Range */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Minimum Class *
-              </label>
-              <input
-                type="text"
-                name="minClass"
-                value={formData.minClass}
-                onChange={handleInputChange}
-                placeholder="e.g., 6th, KG, Nursery"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Maximum Class *
-              </label>
-              <input
-                type="text"
-                name="maxClass"
-                value={formData.maxClass}
-                onChange={handleInputChange}
-                placeholder="e.g., 12th, Graduate"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-                required
-              />
-            </div>
-          </div>
-
-          {/* Preview Card */}
-          {formData.name && (
-            <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-              <h3 className="text-sm font-medium text-gray-700 mb-3 flex items-center">
-                <BookOpen className="w-4 h-4 mr-2" />
-                Category Preview
-              </h3>
-              <div className="bg-white rounded-lg p-4 border">
-                <h4 className="font-semibold text-gray-900">{formData.name}</h4>
-                <div className="mt-2 space-y-1 text-sm text-gray-600">
-                  <p>Age: {formData.minAge || '?'} - {formData.maxAge || '?'} years</p>
-                  <p>Class: {formData.minClass || '?'} - {formData.maxClass || '?'}</p>
-                </div>
-              </div>
-            </div>
           )}
 
           {/* Form Actions */}
@@ -686,7 +655,7 @@ const CreateCategory = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {categories.map((category) => (
+                {categories.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((category) => (
                   <tr key={category._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       {category.image ? (
@@ -712,6 +681,13 @@ const CreateCategory = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <button
+                        onClick={() => handleCopyCategory(category)}
+                        className="text-green-600 hover:text-green-900 mr-4"
+                        title="Copy category"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                      <button
                         onClick={() => openEditModal(category)}
                         className="text-blue-600 hover:text-blue-900 mr-4"
                       >
@@ -728,6 +704,40 @@ const CreateCategory = () => {
                 ))}
               </tbody>
             </table>
+
+            {/* Pagination */}
+            {categories.length > itemsPerPage && (
+              <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 mt-2">
+                <p className="text-sm text-gray-600">
+                  Showing {(currentPage - 1) * itemsPerPage + 1}–{Math.min(currentPage * itemsPerPage, categories.length)} of {categories.length}
+                </p>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setCurrentPage(p => Math.max(p - 1, 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Previous
+                  </button>
+                  {Array.from({ length: Math.ceil(categories.length / itemsPerPage) }, (_, i) => i + 1).map(page => (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`px-3 py-1 text-sm border rounded-lg ${currentPage === page ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-300 hover:bg-gray-50'}`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setCurrentPage(p => Math.min(p + 1, Math.ceil(categories.length / itemsPerPage)))}
+                    disabled={currentPage === Math.ceil(categories.length / itemsPerPage)}
+                    className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -744,6 +754,7 @@ const CreateCategory = () => {
                     setEditModal(false)
                     setEditingCategory(null)
                     setEditImagePreview(null)
+                    setImageRemovedInEdit(false)
                     setError('')
                   }}
                   className="text-gray-400 hover:text-gray-600"
@@ -827,6 +838,7 @@ const CreateCategory = () => {
                         onClick={() => {
                           setEditFormData({ ...editFormData, image: null })
                           setEditImagePreview(null)
+                          setImageRemovedInEdit(true)
                         }}
                         className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
                       >
@@ -840,7 +852,26 @@ const CreateCategory = () => {
                 </p>
               </div>
 
+              {/* Visibility */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Select Type *
+                </label>
+                <select
+                  value={editFormData.visibility}
+                  onChange={(e) => setEditFormData({ ...editFormData, visibility: e.target.value, minAge: '', maxAge: '' })}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                >
+                  <option value="age">Age Based</option>
+                  <option value="other">Other</option>
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  {editFormData.visibility === 'age' ? 'Students will be filtered by age range' : 'No age-based filtering applied'}
+                </p>
+              </div>
+
               {/* Age Range */}
+              {editFormData.visibility === 'age' && (
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -851,7 +882,6 @@ const CreateCategory = () => {
                     value={editFormData.minAge}
                     onChange={(e) => setEditFormData({ ...editFormData, minAge: parseInt(e.target.value) || '' })}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                    required
                   />
                 </div>
                 <div>
@@ -863,40 +893,10 @@ const CreateCategory = () => {
                     value={editFormData.maxAge}
                     onChange={(e) => setEditFormData({ ...editFormData, maxAge: parseInt(e.target.value) || '' })}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                    required
                   />
                 </div>
               </div>
-
-              {/* Class Range */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Minimum Class *
-                  </label>
-                  <input
-                    type="text"
-                    value={editFormData.minClass}
-                    onChange={(e) => setEditFormData({ ...editFormData, minClass: e.target.value })}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                    placeholder="e.g., 6th, KG, Nursery"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Maximum Class *
-                  </label>
-                  <input
-                    type="text"
-                    value={editFormData.maxClass}
-                    onChange={(e) => setEditFormData({ ...editFormData, maxClass: e.target.value })}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-                    placeholder="e.g., 12th, Graduate"
-                    required
-                  />
-                </div>
-              </div>
+              )}
 
               <div className="flex space-x-3 pt-4">
                 <button

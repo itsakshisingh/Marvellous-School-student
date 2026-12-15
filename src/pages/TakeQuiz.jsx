@@ -9,8 +9,8 @@ import {
 } from 'lucide-react';
 import Calculator from '../components/Calculator';
 import AgoraRTC from "agora-rtc-sdk-ng";
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const TakeQuiz = () => {
   const { examId } = useParams();
@@ -67,7 +67,11 @@ const TakeQuiz = () => {
   const token = localStorage.getItem('accessToken');
 
   // Initialize exam
+  const initExamRef = useRef(null);
+
   useEffect(() => {
+    if (initExamRef.current === examId) return;
+    initExamRef.current = examId;
     const initializeExam = async () => {
       try {
         if (!token) {
@@ -964,9 +968,8 @@ const TakeQuiz = () => {
       // Stop Agora proctoring before submitting
       await stopAgora();
 
-      // Use attemptData._id if available, otherwise use examId
-      const submitId = attemptData?._id || examId;
-      console.log('📡 Calling submit API with ID:', submitId, '(type:', attemptData?._id ? 'attemptId' : 'examId', ')');
+      const submitId = examId || attemptData?.exam?._id || attemptData?.exam;
+      console.log('📡 Calling submit API with examId:', submitId);
       
       const res = await fetch(`${API_BASE_URL}/exam-attempts/submit/${submitId}`, {
         method: 'POST',

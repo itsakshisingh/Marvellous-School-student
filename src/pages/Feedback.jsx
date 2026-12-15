@@ -1,8 +1,8 @@
 import { Loader, MessageSquare, Send, Star, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const Feedback = () => {
     const { user } = useAuth()

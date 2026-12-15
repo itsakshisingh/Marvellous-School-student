@@ -1,7 +1,7 @@
 import { Plus, Edit2, Trash2, Search, RefreshCw, Calendar, CheckCircle, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const ManageBatches = () => {
   const [batches, setBatches] = useState([])

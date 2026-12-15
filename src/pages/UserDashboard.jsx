@@ -21,8 +21,8 @@ import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import AnswerKeyViewer from '../components/AnswerKeyViewer'
 import { useAuth } from '../contexts/AuthContext'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 // Create a simple categories preview component
 const CategoriesPreview = () => {
@@ -669,81 +669,235 @@ const UserDashboard = () => {
         </div>
       )}
 
-      {/* Welcome Header */}
-      <div className=" rounded-xl p-6 text-black">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Welcome back, {profileData?.name || 'Student'}!</h1>
-            <p className="text-black mt-1">Ready to take on new challenges and improve your scores?</p>
-          </div>
-          <div className="hidden md:flex items-center space-x-4">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-black">
-                {dashboardSummary?.totalAttempts || analyticsData?.totalAttempts || examHistory.length}
-              </div>
-              <div className="text-xs text-black">Total Attempts</div>
+      {/* Welcome Hero Banner */}
+      <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-blue-600 rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/20 text-white mb-2">
+            Student Portal
+            {profileData?.className ? ` • ${profileData.className}` : ''}
+            {profileData?.schoolName ? ` • ${profileData.schoolName}` : ''}
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-bold">
+            Welcome back, {profileData?.name || user?.name || 'Student'}!
+          </h1>
+          <p className="text-sm text-white/85 mt-1">
+            Ready to take on new challenges, track your rank, and improve your scores?
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="px-4 py-2.5 rounded-xl bg-white/15 backdrop-blur-sm text-center min-w-[96px]">
+            <div className="text-xl font-bold">
+              {dashboardSummary?.totalAttempts || analyticsData?.totalAttempts || examHistory.length}
             </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-black">
-                {dashboardSummary?.rewardPoints || analyticsData?.rewardPoints || walletBalance}
-              </div>
-              <div className="text-xs text-black">Total Points</div>
-            </div>
+            <div className="text-[11px] text-white/80">Attempts</div>
           </div>
+          <div className="px-4 py-2.5 rounded-xl bg-white/15 backdrop-blur-sm text-center min-w-[96px]">
+            <div className="text-xl font-bold">
+              {dashboardSummary?.rewardPoints || analyticsData?.rewardPoints || walletBalance}
+            </div>
+            <div className="text-[11px] text-white/80">Points</div>
+          </div>
+          <button
+            onClick={() => navigate('/browse-quizzes')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-sm font-semibold shadow-sm transition-colors"
+          >
+            <Play className="w-4 h-4" />
+            Browse Quizzes
+          </button>
         </div>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {userStats.map((stat, index) => {
           const Icon = stat.icon
+          const targetRoutes = ['/my-results', '/my-results', '/my-results', '/reward-wallet']
           return (
-            <div key={index} className="bg-white rounded-xl p-6 card-shadow hover:card-shadow-lg transition-all duration-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">{stat.title}</p>
-                  <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
-                  <p className="text-sm text-green-600 mt-1">{stat.change}</p>
-                </div>
-                <div className={`${stat.color} p-3 rounded-lg`}>
-                  <Icon className="w-6 h-6 text-white" />
-                </div>
+            <button
+              key={index}
+              type="button"
+              onClick={() => navigate(targetRoutes[index] || '/dashboard')}
+              className="text-left bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md hover:border-indigo-200 transition-all duration-200 flex items-center justify-between"
+            >
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">{stat.title}</p>
+                <p className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1">{stat.value}</p>
+                <p className="text-xs text-emerald-600 font-medium mt-1">{stat.change}</p>
               </div>
-            </div>
+              <div className={`${stat.color} w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm`}>
+                <Icon className="w-6 h-6 text-white" />
+              </div>
+            </button>
           )
         })}
       </div>
 
       {/* Quick Actions */}
-      <div className="bg-white rounded-xl p-6 card-shadow">
-        <h2 className="text-xl font-semibold text-gray-900 mb-6">Quick Actions</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-bold text-gray-900">Quick Actions</h2>
+          <span className="text-xs text-gray-400">Shortcuts to your daily tools</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <button
             onClick={() => navigate('/browse-quizzes')}
-            className="p-4 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors text-left"
+            className="group p-4 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 rounded-xl hover:shadow-md hover:border-blue-300 transition-all text-left"
           >
-            <BookOpen className="w-8 h-8 text-blue-600 mb-2" />
-            <h3 className="font-semibold text-gray-900">Browse Quizzes</h3>
-            <p className="text-sm text-gray-600">Find new quizzes to attempt</p>
-          </button>
-
-          <button
-            onClick={() => navigate('/reward-wallet')}
-            className="p-4 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors text-left"
-          >
-            <Wallet className="w-8 h-8 text-purple-600 mb-2" />
-            <h3 className="font-semibold text-gray-900">Transaction</h3>
-            <p className="text-sm text-gray-600">Manage your earnings</p>
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <h3 className="font-semibold text-gray-900 text-sm">Browse Quizzes</h3>
+            <p className="text-xs text-gray-600 mt-0.5">Find new live &amp; practice quizzes</p>
           </button>
 
           <button
             onClick={() => navigate('/my-results')}
-            className="p-4 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors text-left"
+            className="group p-4 bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-100 rounded-xl hover:shadow-md hover:border-indigo-300 transition-all text-left"
           >
-            <Target className="w-8 h-8 text-indigo-600 mb-2" />
-            <h3 className="font-semibold text-gray-900">My Results</h3>
-            <p className="text-sm text-gray-600">View scores & analysis</p>
+            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <Target className="w-5 h-5" />
+            </div>
+            <h3 className="font-semibold text-gray-900 text-sm">My Results</h3>
+            <p className="text-xs text-gray-600 mt-0.5">View scores, rank &amp; analysis</p>
           </button>
+
+          <button
+            onClick={() => navigate('/student-learning-resources')}
+            className="group p-4 bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 rounded-xl hover:shadow-md hover:border-emerald-300 transition-all text-left"
+          >
+            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <FileText className="w-5 h-5" />
+            </div>
+            <h3 className="font-semibold text-gray-900 text-sm">Learning Resources</h3>
+            <p className="text-xs text-gray-600 mt-0.5">Study notes, PDFs &amp; materials</p>
+          </button>
+
+          <button
+            onClick={() => navigate('/reward-wallet')}
+            className="group p-4 bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100 rounded-xl hover:shadow-md hover:border-amber-300 transition-all text-left"
+          >
+            <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+              <Wallet className="w-5 h-5" />
+            </div>
+            <h3 className="font-semibold text-gray-900 text-sm">Wallet &amp; Transactions</h3>
+            <p className="text-xs text-gray-600 mt-0.5">Check rewards &amp; payments</p>
+          </button>
+        </div>
+      </div>
+
+      {/* Available Exams & Recent Attempts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Available Exams */}
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-blue-600" />
+              <h3 className="text-base font-bold text-gray-900">Available Exams</h3>
+            </div>
+            <button
+              onClick={() => navigate('/browse-quizzes')}
+              className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
+            >
+              View All <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {exams.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
+              <BookOpen className="w-9 h-9 text-gray-300 mb-2" />
+              <p className="text-sm text-gray-500">No quizzes available right now.</p>
+              <button
+                onClick={() => navigate('/browse-quizzes')}
+                className="mt-2 text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Explore Quizzes →
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {exams.slice(0, 4).map((exam) => (
+                <div
+                  key={exam._id}
+                  className="p-3.5 rounded-xl border border-gray-100 bg-gray-50/70 hover:bg-blue-50/40 hover:border-blue-200 transition-all flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{exam.title}</p>
+                    <p className="text-xs text-gray-500 mt-0.5 truncate">
+                      {exam.subject?.name || exam.category?.name || 'General'} • {exam.duration || 0} min • {exam.fee > 0 ? `₹${exam.fee}` : 'Free'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setSelectedQuiz(exam)}
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 flex-shrink-0"
+                  >
+                    Start
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Recent Exam History */}
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <History className="w-5 h-5 text-purple-600" />
+              <h3 className="text-base font-bold text-gray-900">Recent Attempts</h3>
+            </div>
+            <button
+              onClick={() => navigate('/my-results')}
+              className="text-xs font-semibold text-purple-600 hover:underline flex items-center gap-1"
+            >
+              All Results <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {examHistory.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
+              <Trophy className="w-9 h-9 text-gray-300 mb-2" />
+              <p className="text-sm text-gray-500">You haven&apos;t attempted any quiz yet.</p>
+              <p className="text-xs text-gray-400 mt-1">Start a quiz to see your scores here.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {examHistory.slice(0, 4).map((attempt, idx) => {
+                const isSubmitted = attempt.status === 'submitted' || attempt.status === 'completed'
+                const scoreVal = attempt.summary?.score ?? attempt.score
+                const totalVal = attempt.summary?.totalMarks ?? attempt.totalMarks
+                return (
+                  <div
+                    key={attempt._id || idx}
+                    className="p-3.5 rounded-xl border border-gray-100 bg-gray-50/70 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-gray-900 truncate">
+                        {attempt.exam?.title || attempt.examTitle || 'Exam'}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {attempt.createdAt ? new Date(attempt.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {scoreVal !== undefined && totalVal ? (
+                        <span className="text-xs font-bold text-gray-800">
+                          {scoreVal}/{totalVal}
+                        </span>
+                      ) : null}
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                          isSubmitted ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {attempt.status || 'completed'}
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       </div>
 

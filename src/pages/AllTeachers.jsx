@@ -26,7 +26,7 @@ const AllTeachers = () => {
     const [deletingTeacher, setDeletingTeacher] = useState(null)
     const [deleteLoading, setDeleteLoading] = useState(false)
 
-    const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://marv.bhoomi.cloud/api'
+    const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://marvellousbackend.blueheavenspa.com/api'
 
     // Fetch all teachers
     const fetchTeachers = async () => {

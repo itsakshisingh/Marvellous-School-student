@@ -31,8 +31,8 @@ import {
   RadialBarChart,
   RadialBar
 } from 'recharts'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const ExamAnalysis = () => {
   const { attemptId } = useParams()
@@ -68,7 +68,8 @@ const ExamAnalysis = () => {
         throw new Error('Failed to fetch exam analysis')
       }
 
-      const attempts = await response.json()
+      const raw = await response.json()
+      const attempts = Array.isArray(raw) ? raw : (raw.attempts || raw.data || [])
       console.log('All attempts:', attempts)
 
       // Find the specific attempt
@@ -296,52 +297,63 @@ const ExamAnalysis = () => {
         {/* Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Pie Chart - Question Distribution */}
-        <div className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition-shadow border border-gray-100">
-          <div className="flex items-center space-x-3 mb-6">
-            <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-3 rounded-xl shadow-md">
-              <PieChart className="w-6 h-6 text-white" />
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
+          <div className="flex items-center space-x-3 mb-4">
+            <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-2.5 rounded-xl shadow-sm">
+              <PieChart className="w-5 h-5 text-white" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900">Question Distribution</h3>
+            <div>
+              <h3 className="text-lg font-bold text-gray-900">Question Distribution</h3>
+              <p className="text-xs text-gray-500">Score: {analysisData.score} / {analysisData.totalMarks} marks</p>
+            </div>
           </div>
-          <ResponsiveContainer width="100%" height={300}>
-            <RechartsPie>
-              <Pie
-                data={[
-                  { name: 'Correct', value: analysisData.correctCount, color: '#10b981' },
-                  { name: 'Wrong', value: analysisData.wrongCount, color: '#ef4444' },
-                  { name: 'Unattempted', value: analysisData.unattemptedQuestions, color: '#9ca3af' }
-                ]}
-                cx="50%"
-                cy="50%"
-                labelLine={false}
-                label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                outerRadius={100}
-                fill="#8884d8"
-                dataKey="value"
-              >
-                {[
-                  { name: 'Correct', value: analysisData.correctCount, color: '#10b981' },
-                  { name: 'Wrong', value: analysisData.wrongCount, color: '#ef4444' },
-                  { name: 'Unattempted', value: analysisData.unattemptedQuestions, color: '#9ca3af' }
-                ].map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip />
-              <Legend />
-            </RechartsPie>
-          </ResponsiveContainer>
+          {(() => {
+            const pieData = [
+              { name: 'Correct', value: analysisData.correctCount, color: '#10b981' },
+              { name: 'Wrong', value: analysisData.wrongCount, color: '#ef4444' },
+              { name: 'Unattempted', value: analysisData.unattemptedQuestions, color: '#9ca3af' }
+            ].filter(d => d.value > 0)
+            if (pieData.length === 0) {
+              return <div className="h-[260px] flex items-center justify-center text-sm text-gray-400">No question data</div>
+            }
+            return (
+              <ResponsiveContainer width="100%" height={260}>
+                <RechartsPie>
+                  <Pie
+                    data={pieData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={55}
+                    outerRadius={95}
+                    paddingAngle={pieData.length > 1 ? 3 : 0}
+                    dataKey="value"
+                  >
+                    {pieData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </RechartsPie>
+              </ResponsiveContainer>
+            )
+          })()}
         </div>
 
         {/* Bar Chart - Performance Comparison */}
-        <div className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition-shadow border border-gray-100">
-          <div className="flex items-center space-x-3 mb-6">
-            <div className="bg-gradient-to-br from-blue-500 to-cyan-600 p-3 rounded-xl shadow-md">
-              <BarChart3 className="w-6 h-6 text-white" />
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
+          <div className="flex items-center space-x-3 mb-4">
+            <div className="bg-gradient-to-br from-blue-500 to-cyan-600 p-2.5 rounded-xl shadow-sm">
+              <BarChart3 className="w-5 h-5 text-white" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900">Performance Overview</h3>
+            <div>
+              <h3 className="text-lg font-bold text-gray-900">Performance Overview</h3>
+              <p className="text-xs text-gray-500">
+                Rank: {analysisData.rank ? `#${analysisData.rank} of ${analysisData.totalParticipants}` : '—'} • Accuracy: {Number(analysisData.accuracy || 0).toFixed(1)}%
+              </p>
+            </div>
           </div>
-          <ResponsiveContainer width="100%" height={300}>
+          <ResponsiveContainer width="100%" height={260}>
             <BarChart
               data={[
                 {
@@ -354,7 +366,7 @@ const ExamAnalysis = () => {
             >
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
               <XAxis dataKey="name" />
-              <YAxis />
+              <YAxis allowDecimals={false} />
               <Tooltip />
               <Legend />
               <Bar dataKey="Correct" fill="#10b981" radius={[8, 8, 0, 0]} />
@@ -476,6 +488,50 @@ const ExamAnalysis = () => {
           </div>
         </div>
       </div>
+
+      {/* Question-by-Question Review */}
+      {Array.isArray(analysisData.answers) && analysisData.answers.length > 0 && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-bold text-gray-900">Question-wise Review</h3>
+            <span className="text-xs text-gray-500">{analysisData.answers.length} answered</span>
+          </div>
+          <div className="space-y-3">
+            {analysisData.answers.map((ans, idx) => (
+              <div
+                key={ans.questionId || idx}
+                className={`p-4 rounded-xl border ${
+                  ans.isCorrect ? 'bg-emerald-50/50 border-emerald-200' : 'bg-rose-50/50 border-rose-200'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-gray-900">
+                      Q{idx + 1}. {ans.questionText || 'Question'}
+                    </p>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Your Answer:{' '}
+                      <span className="font-semibold text-gray-900">
+                        {Array.isArray(ans.studentAnswer) ? ans.studentAnswer.join(', ') : (ans.studentAnswer || '—')}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="text-xs text-gray-500">{ans.timeTaken || 0}s</span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                        ans.isCorrect ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                      }`}
+                    >
+                      {ans.isCorrect ? `+${ans.marksObtained || 0} Correct` : 'Wrong'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Action Buttons */}
       <div className="flex items-center justify-center gap-4">

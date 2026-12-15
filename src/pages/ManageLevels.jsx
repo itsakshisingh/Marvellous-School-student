@@ -1,7 +1,7 @@
 import { Plus, Edit2, Trash2, Search, RefreshCw, TrendingUp, CheckCircle, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const ManageLevels = () => {
   const [levels, setLevels] = useState([])

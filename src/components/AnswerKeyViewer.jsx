@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Download, X, AlertCircle } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { API_BASE_URL, BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api';
 
 const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
   const [answerKey, setAnswerKey] = useState(null);
@@ -97,7 +97,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
 
   const parseExcelFile = async (filePath) => {
     try {
-      const fileUrl = `https://marv.bhoomi.cloud/${filePath}`;
+      const fileUrl = `${BASE_URL}/${filePath}`;
 
       // Try with auth token first
       const token = localStorage.getItem('accessToken');
@@ -129,7 +129,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
 
   const handleDownload = () => {
     if (answerKey?.file) {
-      const fileUrl = `https://marv.bhoomi.cloud/${answerKey.file}`;
+      const fileUrl = `${BASE_URL}/${answerKey.file}`;
       window.open(fileUrl, '_blank');
     }
   };
@@ -233,7 +233,7 @@ const AnswerKeyViewer = ({ examId, examTitle, onClose }) => {
     }
 
     const fileType = answerKey.fileType?.toLowerCase();
-    const fileUrl = `https://marv.bhoomi.cloud/${answerKey.file}`;
+    const fileUrl = `${BASE_URL}/${answerKey.file}`;
 
     // For Excel files
     if (fileType === 'xls' || fileType === 'xlsx') {

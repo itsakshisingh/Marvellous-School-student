@@ -13,6 +13,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { API_BASE_URL } from '../config/api';
 
 const SubCategory = () => {
   const navigate = useNavigate()
@@ -24,13 +25,15 @@ const SubCategory = () => {
   const [formData, setFormData] = useState({
     category: '',
     name: '',
-    type: 'batch',
+    type: 'other',
     batchValue: '',
     startAge: '',
     endAge: ''
   })
   const [categories, setCategories] = useState([])
   const [subcategories, setSubcategories] = useState([])
+  const [subCurrentPage, setSubCurrentPage] = useState(1)
+  const subItemsPerPage = 10
   const [editingSubcategory, setEditingSubcategory] = useState(null)
   const [editFormData, setEditFormData] = useState({
     name: '',
@@ -50,8 +53,8 @@ const SubCategory = () => {
   const [deleteConfirm, setDeleteConfirm] = useState(null)
 
   // API URLs - using same pattern as CreateCategory
-  const CREATE_API_URL = 'https://marv.bhoomi.cloud/api'
-  const MANAGE_API_URL = 'https://marv.bhoomi.cloud/api'
+  const CREATE_API_URL = API_BASE_URL
+  const MANAGE_API_URL = API_BASE_URL
 
   // Get token from localStorage
   const getToken = () => localStorage.getItem('accessToken')
@@ -114,6 +117,7 @@ const SubCategory = () => {
         console.log('📦 isActive values:', mergedData.map(item => ({ name: item.name, isActive: item.isActive })))
         
         setSubcategories(mergedData)
+        setSubCurrentPage(1)
       } else {
         const errorText = await response.text()
         console.error('❌ Failed to fetch subcategories:', response.status, errorText)
@@ -234,7 +238,7 @@ const SubCategory = () => {
       }
 
       // Add type-specific fields
-      if (formData.type === 'batch') {
+      if (formData.type === 'other') {
         payload.batchValue = formData.batchValue
       } else if (formData.type === 'age') {
         payload.startAge = parseInt(formData.startAge)
@@ -260,7 +264,7 @@ const SubCategory = () => {
         setFormData({
           category: '',
           name: '',
-          type: 'batch',
+          type: 'other',
           batchValue: '',
           startAge: '',
           endAge: ''
@@ -321,7 +325,7 @@ const SubCategory = () => {
         }
 
         // Add type-specific fields based on type
-        if (editFormData.type === 'batch') {
+        if (editFormData.type === 'other') {
           payload.batchValue = editFormData.batchValue
         } else if (editFormData.type === 'age') {
           payload.startAge = parseInt(editFormData.startAge)
@@ -481,7 +485,7 @@ const SubCategory = () => {
         }
 
         // Add type-specific fields
-        if (subcategory.type === 'batch') {
+        if (subcategory.type === 'other') {
           payload.batchValue = subcategory.batchValue
         } else if (subcategory.type === 'age') {
           payload.startAge = subcategory.startAge
@@ -608,7 +612,7 @@ const SubCategory = () => {
       return false
     }
 
-    if (formData.type === 'batch' && !formData.batchValue.trim()) {
+    if (formData.type === 'other' && !formData.batchValue.trim()) {
       setError('Batch value is required for batch type')
       return false
     }
@@ -748,13 +752,13 @@ const SubCategory = () => {
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
               required
             >
-              <option value="batch">Batch</option>
+              <option value="other">Other</option>
               <option value="age">Age Group</option>
             </select>
           </div>
 
           {/* Conditional Fields based on Type */}
-          {formData.type === 'batch' && (
+          {formData.type === 'other' && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Batch Value *
@@ -893,7 +897,7 @@ const SubCategory = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {subcategories.map((subcategory) => (
+                {subcategories.slice((subCurrentPage - 1) * subItemsPerPage, subCurrentPage * subItemsPerPage).map((subcategory) => (
                   <tr key={subcategory._id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="font-medium text-gray-900">{subcategory.name}</div>
@@ -902,13 +906,13 @@ const SubCategory = () => {
                       <div className="text-gray-600">{getCategoryName(subcategory.category)}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${subcategory.type === 'batch' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${subcategory.type === 'other' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
                         }`}>
                         {subcategory.type}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                      {subcategory.type === 'batch' ?
+                      {subcategory.type === 'other' ?
                         subcategory.batchValue :
                         `${subcategory.startAge}-${subcategory.endAge} years`
                       }
@@ -954,6 +958,40 @@ const SubCategory = () => {
                 ))}
               </tbody>
             </table>
+
+            {/* Pagination */}
+            {subcategories.length > subItemsPerPage && (
+              <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 mt-2">
+                <p className="text-sm text-gray-600">
+                  Showing {(subCurrentPage - 1) * subItemsPerPage + 1}–{Math.min(subCurrentPage * subItemsPerPage, subcategories.length)} of {subcategories.length}
+                </p>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setSubCurrentPage(p => Math.max(p - 1, 1))}
+                    disabled={subCurrentPage === 1}
+                    className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Previous
+                  </button>
+                  {Array.from({ length: Math.ceil(subcategories.length / subItemsPerPage) }, (_, i) => i + 1).map(page => (
+                    <button
+                      key={page}
+                      onClick={() => setSubCurrentPage(page)}
+                      className={`px-3 py-1 text-sm border rounded-lg ${subCurrentPage === page ? 'bg-blue-600 text-white border-blue-600' : 'border-gray-300 hover:bg-gray-50'}`}
+                    >
+                      {page}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setSubCurrentPage(p => Math.min(p + 1, Math.ceil(subcategories.length / subItemsPerPage)))}
+                    disabled={subCurrentPage === Math.ceil(subcategories.length / subItemsPerPage)}
+                    className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1021,13 +1059,13 @@ const SubCategory = () => {
                   required
                 >
                   <option value="">Select type</option>
-                  <option value="batch">Batch</option>
+                  <option value="other">Other</option>
                   <option value="age">Age Group</option>
                 </select>
               </div>
 
               {/* Conditional Fields based on Type */}
-              {editFormData.type === 'batch' && (
+              {editFormData.type === 'other' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Batch Value *

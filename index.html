@@ -7,6 +7,78 @@
     <title>marvellous</title>
     <!-- Razorpay SDK -->
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    
+    <!-- Google Translate Styles - Hide default bar, use custom UI -->
+    <style>
+      /* Hide default Google Translate top banner completely */
+      .goog-te-banner-frame,
+      .goog-te-banner-frame.skiptranslate,
+      #goog-gt-tt,
+      .goog-te-balloon-frame,
+      div#goog-gt-,
+      .goog-tooltip,
+      .goog-tooltip:hover,
+      .goog-te-gadget-icon,
+      .skiptranslate,
+      iframe.goog-te-banner-frame,
+      iframe.skiptranslate {
+        display: none !important;
+        visibility: hidden !important;
+        height: 0 !important;
+        width: 0 !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+
+      /* Fix body positioning - Google Translate pushes body down */
+      body {
+        top: 0px !important;
+        position: static !important;
+        margin-top: 0 !important;
+      }
+
+      /* Also target html element */
+      html.translated-ltr, html.translated-rtl {
+        margin-top: 0 !important;
+      }
+
+      /* Hide "Powered by Google" text in widget */
+      .goog-logo-link,
+      .goog-te-gadget span {
+        display: none !important;
+      }
+
+      /* Style adjustments for translated content */
+      .goog-te-menu-value span:first-child {
+        display: none;
+      }
+
+      /* Remove Google branding from translated elements */
+      font[style*="background-color"] {
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      /* Hide the default dropdown, we use custom one */
+      #google_translate_element {
+        display: none !important;
+      }
+
+      /* Ensure smooth page transitions during translation */
+      .translated-ltr, .translated-rtl {
+        transition: none !important;
+      }
+
+      /* RTL support for Arabic, Urdu, etc. */
+      .translated-rtl {
+        direction: rtl;
+      }
+
+      /* Override any inline styles Google might inject */
+      body[style*="top"] {
+        top: 0 !important;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

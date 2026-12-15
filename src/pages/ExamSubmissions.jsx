@@ -18,8 +18,8 @@ import {
   Loader,
   FileQuestion
 } from 'lucide-react'
+import { API_BASE_URL } from '../config/api';
 
-const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
 const ExamSubmissions = () => {
   const { examId } = useParams()

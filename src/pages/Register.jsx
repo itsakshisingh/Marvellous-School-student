@@ -1,8 +1,7 @@
 import { AlertCircle, ArrowLeft, ArrowRight, BookOpen, Calendar, Camera, CheckCircle, Eye, EyeOff, Lock, Mail, MapPin, Phone, School, Shield, Trophy, User, UserPlus, Users } from 'lucide-react'
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://marv.bhoomi.cloud/api'
+import { API_BASE_URL } from '../config/api'
 
 const Register = () => {
   const [currentStep, setCurrentStep] = useState(1)
@@ -24,11 +23,60 @@ const Register = () => {
     chooseLevel: '',
     chooseTerm: '',
     className: '',
+    classId: '',
+    batchId: '',
+    levelId: '',
     schoolName: '',
     billingAddress: '',
     competitionLevel: '',
     photo: null
   })
+  const [classes, setClasses] = useState([])
+  const [batches, setBatches] = useState([])
+  const [levels, setLevels] = useState([])
+  const [schools, setSchools] = useState([])
+  const [isOtherSchool, setIsOtherSchool] = useState(false)
+  const [loadingOptions, setLoadingOptions] = useState(false)
+
+  useEffect(() => {
+    const fetchAcademicOptions = async () => {
+      try {
+        setLoadingOptions(true)
+        const [classesRes, batchesRes, levelsRes, schoolsRes] = await Promise.all([
+          fetch(`${API_BASE_URL}/classes`).catch(() => null),
+          fetch(`${API_BASE_URL}/batches`).catch(() => null),
+          fetch(`${API_BASE_URL}/levels`).catch(() => null),
+          fetch(`${API_BASE_URL}/institutions/public-list`).catch(() => null),
+        ])
+
+        if (classesRes?.ok) {
+          const data = await classesRes.json()
+          const list = Array.isArray(data) ? data : data.classes || []
+          setClasses(list.filter((c) => c.isActive !== false))
+        }
+        if (batchesRes?.ok) {
+          const data = await batchesRes.json()
+          const list = Array.isArray(data) ? data : data.batches || []
+          setBatches(list.filter((b) => b.isActive !== false))
+        }
+        if (levelsRes?.ok) {
+          const data = await levelsRes.json()
+          const list = Array.isArray(data) ? data : data.levels || []
+          setLevels(list.filter((l) => l.isActive !== false))
+        }
+        if (schoolsRes?.ok) {
+          const data = await schoolsRes.json()
+          const list = Array.isArray(data) ? data : data.institutions || []
+          setSchools(list)
+        }
+      } catch (err) {
+        console.error('Error loading class/batch/level options:', err)
+      } finally {
+        setLoadingOptions(false)
+      }
+    }
+    fetchAcademicOptions()
+  }, [])
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -133,7 +181,7 @@ const Register = () => {
 
     
     if (step === 4 && formData.role === 'student') {
-      if (!formData.className) {
+      if (!formData.classId && !formData.className) {
         setError('Class is required')
         return false
       }
@@ -149,8 +197,8 @@ const Register = () => {
         setError('Address is required')
         return false
       }
-      if (!formData.competitionLevel) {
-        setError('Competition Level is required')
+      if (!formData.levelId && !formData.competitionLevel) {
+        setError('Level is required')
         return false
       }
       return true
@@ -224,6 +272,9 @@ const Register = () => {
         studentFormData.append('chooseLevel', formData.chooseLevel)
         studentFormData.append('chooseTerm', formData.chooseTerm)
         studentFormData.append('className', formData.className)
+        if (formData.classId) studentFormData.append('classId', formData.classId)
+        if (formData.batchId) studentFormData.append('batchId', formData.batchId)
+        if (formData.levelId) studentFormData.append('levelId', formData.levelId)
         studentFormData.append('schoolName', formData.schoolName)
         studentFormData.append('phone', formData.phone)
         studentFormData.append('billingAddress', formData.billingAddress)
@@ -233,12 +284,12 @@ const Register = () => {
           studentFormData.append('photo', formData.photo)
         }
 
-        response = await fetch('https://marv.bhoomi.cloud/api/auth/student-register', {
+        response = await fetch(`${API_BASE_URL}/auth/student-register`, {
           method: 'POST',
           body: studentFormData
         })
       } else if (formData.role === 'teacher') {
-        response = await fetch('https://marv.bhoomi.cloud/api/auth/register', {
+        response = await fetch(`${API_BASE_URL}/auth/register`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -256,7 +307,7 @@ const Register = () => {
           })
         })
       } else if (formData.role === 'manager') {
-        response = await fetch('https://marv.bhoomi.cloud/api/auth/register-manager', {
+        response = await fetch(`${API_BASE_URL}/auth/register-manager`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -272,7 +323,7 @@ const Register = () => {
           })
         })
       } else {
-        response = await fetch('https://marv.bhoomi.cloud/api/auth/register', {
+        response = await fetch(`${API_BASE_URL}/auth/register`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -339,19 +390,19 @@ const Register = () => {
 
   return (
     <div className="flex items-center justify-center min-h-screen px-4 py-8 bg-gradient-to-br from-blue-50 via-white to-purple-50 sm:px-6 lg:px-8">
-      <div className="w-full max-w-2xl space-y-6">
+      <div className="w-full max-w-xl space-y-3">
         <div className="text-center">
-          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-r from-blue-600 to-purple-600">
-            <Shield className="w-8 h-8 text-white" />
+          <div className="flex items-center justify-center w-12 h-12 mx-auto mb-2 rounded-full bg-gradient-to-r from-blue-600 to-purple-600">
+            <Shield className="w-6 h-6 text-white" />
           </div>
-          <h2 className="text-3xl font-bold text-gray-900">Create Account</h2>
-          <p className="mt-2 text-sm text-gray-600">
+          <h2 className="text-2xl font-bold text-gray-900">Create Account</h2>
+          <p className="mt-1 text-sm text-gray-600">
             Register to access the Marvellous Dashboard
           </p>
         </div>
 
-        <div className="p-6 bg-white shadow-lg rounded-2xl">
-          <div className="flex items-center justify-between mb-8">
+        <div className="px-4 py-3 bg-white shadow-lg rounded-2xl">
+          <div className="flex items-center justify-between mb-2">
             {Array.from({ length: totalSteps }).map((_, index) => {
               const stepNumber = index + 1
               const isActive = stepNumber === currentStep
@@ -361,7 +412,7 @@ const Register = () => {
                 <div key={stepNumber} className="flex items-center flex-1">
                   <div className="flex flex-col items-center flex-1">
                     <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold transition-all duration-300 ${
+                      className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold transition-all duration-300 text-sm ${
                         isCompleted
                           ? 'bg-green-500 text-white'
                           : isActive
@@ -369,7 +420,7 @@ const Register = () => {
                           : 'bg-gray-200 text-gray-500'
                       }`}
                     >
-                      {isCompleted ? <CheckCircle className="w-5 h-5" /> : stepNumber}
+                      {isCompleted ? <CheckCircle className="w-4 h-4" /> : stepNumber}
                     </div>
                     <span className={`text-xs mt-2 font-medium ${isActive ? 'text-blue-600' : 'text-gray-500'}`}>
                       {stepNumber === 1 && 'Basic Info'}
@@ -392,9 +443,9 @@ const Register = () => {
           </div>
         </div>
 
-        <div className="p-8 bg-white shadow-xl rounded-2xl">
+        <div className="p-5 bg-white shadow-xl rounded-2xl">
           <form 
-            className="space-y-6" 
+            className="space-y-4" 
             onSubmit={handleSubmit}
             onKeyDown={(e) => {
               // Prevent Enter key from submitting form except on final step
@@ -423,11 +474,11 @@ const Register = () => {
             )}
 
             {currentStep === 1 && (
-              <div className="space-y-5">
+              <div className="space-y-3">
                 <h3 className="mb-4 text-xl font-semibold text-gray-800">Basic Information</h3>
                 
                 <div>
-                  <label htmlFor="role" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="role" className="block mb-1 text-xs font-medium text-gray-700">
                     Register as
                   </label>
                   <div className="relative">
@@ -437,18 +488,18 @@ const Register = () => {
                       name="role"
                       value={formData.role}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                     >
                       <option value="student">Student</option>
                       <option value="parent">Parent</option>
-                      <option value="teacher">Teacher</option>
+                      <option value="teacher">School Teacher</option>
                       <option value="manager">Institute Manager</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="name" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="name" className="block mb-1 text-xs font-medium text-gray-700">
                     Full Name
                   </label>
                   <div className="relative">
@@ -460,7 +511,7 @@ const Register = () => {
                       required
                       value={formData.name}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                       placeholder="Enter your full name"
                     />
                   </div>
@@ -468,7 +519,7 @@ const Register = () => {
 
 
                 <div>
-                  <label htmlFor="email" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="email" className="block mb-1 text-xs font-medium text-gray-700">
                     Email Address
                   </label>
                   <div className="relative">
@@ -481,7 +532,7 @@ const Register = () => {
                       required
                       value={formData.email}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                       placeholder="Enter your email address"
                     />
                   </div>
@@ -490,13 +541,13 @@ const Register = () => {
             )}
 
             {currentStep === 2 && (
-              <div className="space-y-5">
+              <div className="space-y-3">
                 <h3 className="mb-4 text-xl font-semibold text-gray-800">
                   {formData.role === 'student' ? 'Set Password' : 'Complete Registration'}
                 </h3>
                 
                 <div>
-                  <label htmlFor="password" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="password" className="block mb-1 text-xs font-medium text-gray-700">
                     Password
                   </label>
                   <div className="relative">
@@ -509,10 +560,10 @@ const Register = () => {
                       required
                       value={formData.password}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-12 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          className="w-full py-1.5 pl-10 pr-12 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                       placeholder="Create a strong password"
                     />
-                    <button
+                      <button
                       type="button"
                       className="absolute text-gray-400 transform -translate-y-1/2 right-3 top-1/2 hover:text-gray-600"
                       onClick={() => setShowPassword(!showPassword)}
@@ -550,7 +601,7 @@ const Register = () => {
                 </div>
 
                 <div>
-                  <label htmlFor="confirmPassword" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="confirmPassword" className="block mb-1 text-xs font-medium text-gray-700">
                     Confirm Password
                   </label>
                   <div className="relative">
@@ -563,10 +614,10 @@ const Register = () => {
                       required
                       value={formData.confirmPassword}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-12 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          className="w-full py-1.5 pl-10 pr-12 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                       placeholder="Confirm your password"
                     />
-                    <button
+                      <button
                       type="button"
                       className="absolute text-gray-400 transform -translate-y-1/2 right-3 top-1/2 hover:text-gray-600"
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
@@ -580,7 +631,7 @@ const Register = () => {
                 {(formData.role === 'teacher' || formData.role === 'manager') && (
                   <>
                     <div>
-                      <label htmlFor="phone" className="block mb-2 text-sm font-medium text-gray-700">
+                      <label htmlFor="phone" className="block mb-1 text-xs font-medium text-gray-700">
                         Phone Number
                       </label>
                       <div className="relative">
@@ -592,14 +643,14 @@ const Register = () => {
                           required
                           value={formData.phone}
                           onChange={handleChange}
-                          className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                           placeholder="Enter phone number"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label htmlFor="whatsappNumber" className="block mb-2 text-sm font-medium text-gray-700">
+                      <label htmlFor="whatsappNumber" className="block mb-1 text-xs font-medium text-gray-700">
                         WhatsApp Number <span className="text-xs text-gray-400">(Optional)</span>
                       </label>
                       <div className="relative">
@@ -610,14 +661,14 @@ const Register = () => {
                           type="tel"
                           value={formData.whatsappNumber}
                           onChange={handleChange}
-                          className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                           placeholder="Enter WhatsApp number"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label htmlFor="designation" className="block mb-2 text-sm font-medium text-gray-700">
+                      <label htmlFor="designation" className="block mb-1 text-xs font-medium text-gray-700">
                         Designation <span className="text-xs text-gray-400">(Optional)</span>
                       </label>
                       <div className="relative">
@@ -628,14 +679,14 @@ const Register = () => {
                           type="text"
                           value={formData.designation}
                           onChange={handleChange}
-                          className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                           placeholder="e.g., Senior Teacher, Principal"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label htmlFor="address" className="block mb-2 text-sm font-medium text-gray-700">
+                      <label htmlFor="address" className="block mb-1 text-xs font-medium text-gray-700">
                         Address <span className="text-xs text-gray-400">(Optional)</span>
                       </label>
                       <div className="relative">
@@ -646,7 +697,7 @@ const Register = () => {
                           rows="3"
                           value={formData.address}
                           onChange={handleChange}
-                          className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                           placeholder="Enter your full address"
                         />
                       </div>
@@ -654,7 +705,7 @@ const Register = () => {
 
 
                     <div>
-                      <label htmlFor="dob" className="block mb-2 text-sm font-medium text-gray-700">
+                      <label htmlFor="dob" className="block mb-1 text-xs font-medium text-gray-700">
                         Date of Birth
                       </label>
                       <div className="relative">
@@ -666,7 +717,7 @@ const Register = () => {
                           required
                           value={formData.dob}
                           onChange={handleChange}
-                          className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                         />
                       </div>
                     </div>
@@ -676,11 +727,11 @@ const Register = () => {
             )}
 
             {currentStep === 3 && formData.role === 'student' && (
-              <div className="space-y-5">
+              <div className="space-y-3">
                 <h3 className="mb-4 text-xl font-semibold text-gray-800">Personal Information</h3>
                 
                 <div>
-                  <label htmlFor="username" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="username" className="block mb-1 text-xs font-medium text-gray-700">
                     Username
                   </label>
                   <div className="relative">
@@ -692,14 +743,14 @@ const Register = () => {
                       required
                       value={formData.username}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                       placeholder="Enter unique username"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="gender" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="gender" className="block mb-1 text-xs font-medium text-gray-700">
                     Gender
                   </label>
                   <div className="relative">
@@ -710,7 +761,7 @@ const Register = () => {
                       value={formData.gender}
                       onChange={handleChange}
                       required
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                     >
                       <option value="">Select Gender</option>
                       <option value="male">Male</option>
@@ -722,7 +773,7 @@ const Register = () => {
 
 
                 <div>
-                  <label htmlFor="dob" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="dob" className="block mb-1 text-xs font-medium text-gray-700">
                     Date of Birth
                   </label>
                   <div className="relative">
@@ -734,13 +785,13 @@ const Register = () => {
                       required
                       value={formData.dob}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="fatherName" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="fatherName" className="block mb-1 text-xs font-medium text-gray-700">
                     Father's Name
                   </label>
                   <div className="relative">
@@ -752,7 +803,7 @@ const Register = () => {
                       required
                       value={formData.fatherName}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                       placeholder="Enter father's name"
                     />
                   </div>
@@ -761,46 +812,101 @@ const Register = () => {
             )}
 
             {currentStep === 4 && formData.role === 'student' && (
-              <div className="space-y-5">
+              <div className="space-y-3">
                 <h3 className="mb-4 text-xl font-semibold text-gray-800">Academic Information</h3>
                 
                 <div>
-                  <label htmlFor="className" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="classId" className="block mb-1 text-xs font-medium text-gray-700">
                     Class
                   </label>
                   <div className="relative">
                     <BookOpen className="absolute w-5 h-5 text-gray-400 transform -translate-y-1/2 left-3 top-1/2" />
                     <select
-                      id="className"
-                      name="className"
-                      value={formData.className}
-                      onChange={handleChange}
+                      id="classId"
+                      name="classId"
+                      value={formData.classId}
+                      onChange={(e) => {
+                        const selected = classes.find((c) => (c._id || c.id) === e.target.value)
+                        setFormData((prev) => ({
+                          ...prev,
+                          classId: e.target.value,
+                          className: selected ? selected.name : ''
+                        }))
+                        if (error) setError('')
+                      }}
                       required
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      disabled={loadingOptions}
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                     >
-                      <option value="">Select Class</option>
-                      <option value="1st">1st</option>
-                      <option value="2nd">2nd</option>
-                      <option value="3rd">3rd</option>
-                      <option value="4th">4th</option>
-                      <option value="5th">5th</option>
-                      <option value="6th">6th</option>
-                      <option value="7th">7th</option>
-                      <option value="8th">8th</option>
-                      <option value="9th">9th</option>
-                      <option value="10th">10th</option>
-                      <option value="11th">11th</option>
-                      <option value="12th">12th</option>
+                      <option value="">{loadingOptions ? 'Loading classes...' : 'Select Class'}</option>
+                      {classes.map((cls) => (
+                        <option key={cls._id || cls.id} value={cls._id || cls.id}>
+                          {cls.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="schoolName" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="batchId" className="block mb-1 text-xs font-medium text-gray-700">
+                    Batch
+                  </label>
+                  <div className="relative">
+                    <Users className="absolute w-5 h-5 text-gray-400 transform -translate-y-1/2 left-3 top-1/2" />
+                    <select
+                      id="batchId"
+                      name="batchId"
+                      value={formData.batchId}
+                      onChange={handleChange}
+                      disabled={loadingOptions}
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
+                    >
+                      <option value="">{loadingOptions ? 'Loading batches...' : 'Select Batch (Optional)'}</option>
+                      {batches.map((batch) => (
+                        <option key={batch._id || batch.id} value={batch._id || batch.id}>
+                          {batch.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="schoolSelect" className="block mb-1 text-xs font-medium text-gray-700">
                     School Name
                   </label>
                   <div className="relative">
-                    <School className="absolute w-5 h-5 text-gray-400 transform -translate-y-1/2 left-3 top-1/2" />
+                    <School className="absolute w-5 h-5 text-gray-400 transform -translate-y-1/2 left-3 top-1/2 pointer-events-none" />
+                    <select
+                      id="schoolSelect"
+                      value={isOtherSchool ? '__other__' : formData.schoolName}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        if (val === '__other__') {
+                          setIsOtherSchool(true)
+                          setFormData((prev) => ({ ...prev, schoolName: '' }))
+                        } else {
+                          setIsOtherSchool(false)
+                          setFormData((prev) => ({ ...prev, schoolName: val }))
+                        }
+                      }}
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs bg-white"
+                      required={!isOtherSchool}
+                    >
+                      <option value="">{loadingOptions ? 'Loading schools...' : 'Select School'}</option>
+                      {schools.map((inst) => {
+                        const label = inst.institutionName || inst.name || '';
+                        return (
+                          <option key={inst._id} value={label}>
+                            {label}{inst.city ? ` (${inst.city})` : ''}
+                          </option>
+                        );
+                      })}
+                      <option value="__other__">Other (Enter manually)</option>
+                    </select>
+                  </div>
+                  {isOtherSchool && (
                     <input
                       id="schoolName"
                       name="schoolName"
@@ -808,14 +914,14 @@ const Register = () => {
                       required
                       value={formData.schoolName}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter school name"
+                      className="mt-2 w-full py-1.5 px-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
+                      placeholder="Enter your school name"
                     />
-                  </div>
+                  )}
                 </div>
 
                 <div>
-                  <label htmlFor="phone" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="phone" className="block mb-1 text-xs font-medium text-gray-700">
                     Phone Number
                   </label>
                   <div className="relative">
@@ -827,14 +933,14 @@ const Register = () => {
                       required
                       value={formData.phone}
                       onChange={handleChange}
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                       placeholder="Enter phone number"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="billingAddress" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="billingAddress" className="block mb-1 text-xs font-medium text-gray-700">
                     Address
                   </label>
                   <div className="relative">
@@ -853,31 +959,41 @@ const Register = () => {
                 </div>
 
                 <div>
-                  <label htmlFor="competitionLevel" className="block mb-2 text-sm font-medium text-gray-700">
-                    Competition Level
+                  <label htmlFor="levelId" className="block mb-1 text-xs font-medium text-gray-700">
+                    Level
                   </label>
                   <div className="relative">
                     <Trophy className="absolute w-5 h-5 text-gray-400 transform -translate-y-1/2 left-3 top-1/2" />
                     <select
-                      id="competitionLevel"
-                      name="competitionLevel"
-                      value={formData.competitionLevel}
-                      onChange={handleChange}
+                      id="levelId"
+                      name="levelId"
+                      value={formData.levelId}
+                      onChange={(e) => {
+                        const selected = levels.find((l) => (l._id || l.id) === e.target.value)
+                        setFormData((prev) => ({
+                          ...prev,
+                          levelId: e.target.value,
+                          competitionLevel: selected ? selected.name : ''
+                        }))
+                        if (error) setError('')
+                      }}
                       required
-                      className="w-full py-3 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      disabled={loadingOptions}
+                      className="w-full py-1.5 pl-10 pr-4 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-xs"
                     >
-                      <option value="">Select Competition Level</option>
-                      <option value="District">District</option>
-                      <option value="State">State</option>
-                      <option value="National">National</option>
-                      <option value="International">International</option>
+                      <option value="">{loadingOptions ? 'Loading levels...' : 'Select Level'}</option>
+                      {levels.map((lvl) => (
+                        <option key={lvl._id || lvl.id} value={lvl._id || lvl.id}>
+                          {lvl.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
 
 
                 <div>
-                  <label htmlFor="photo" className="block mb-2 text-sm font-medium text-gray-700">
+                  <label htmlFor="photo" className="block mb-1 text-xs font-medium text-gray-700">
                     Profile Photo <span className="text-xs text-gray-400">(Optional)</span>
                   </label>
                   <div className="relative">
@@ -901,7 +1017,7 @@ const Register = () => {
                 <button
                   type="button"
                   onClick={prevStep}
-                  className="flex items-center px-6 py-3 space-x-2 text-gray-700 transition-colors border border-gray-300 rounded-lg hover:bg-gray-50"
+                  className="flex items-center px-4 py-2 space-x-2 text-gray-700 transition-colors border border-gray-300 rounded-lg hover:bg-gray-50 text-sm"
                 >
                   <ArrowLeft className="w-5 h-5" />
                   <span>Previous</span>
@@ -917,7 +1033,7 @@ const Register = () => {
                     console.log('Next button clicked, currentStep:', currentStep, 'totalSteps:', totalSteps)
                     nextStep()
                   }}
-                  className="flex items-center px-6 py-3 ml-auto space-x-2 text-white transition-all rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+                  className="flex items-center px-4 py-2 ml-auto space-x-2 text-white transition-all rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-sm"
                 >
                   <span>Next</span>
                   <ArrowRight className="w-5 h-5" />
@@ -939,7 +1055,7 @@ const Register = () => {
                       return false
                     }
                   }}
-                  className="flex items-center px-6 py-3 ml-auto space-x-2 text-white transition-all rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center px-4 py-2 ml-auto space-x-2 text-white transition-all rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
                 >
                   {loading ? (
                     <div className="w-5 h-5 border-2 border-white rounded-full border-t-transparent animate-spin"></div>

@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { API_BASE_URL } from '../config/api';
 
 const CreateSubject = () => {
   const navigate = useNavigate()
@@ -51,7 +52,6 @@ const CreateSubject = () => {
   const [viewAllSubjects, setViewAllSubjects] = useState(false)
 
   // API URLs
-  const API_BASE_URL = 'https://marv.bhoomi.cloud/api'
 
   // Get token from localStorage
   const getToken = () => localStorage.getItem('accessToken')
@@ -145,7 +145,7 @@ const CreateSubject = () => {
 
         // Fetch subcategories for all unique categories found in subjects
         const uniqueCategoryIds = [...new Set(data.map(subject =>
-          typeof subject.category === 'object' ? subject.category._id : subject.category
+          subject.category && typeof subject.category === 'object' ? subject.category._id : subject.category
         ).filter(Boolean))]
 
         // Fetch subcategories for each unique category
